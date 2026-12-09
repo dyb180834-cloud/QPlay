@@ -1,0 +1,20 @@
+name: Sync from upstream
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git remote add upstream https://github.com/原作者/原仓库.git
+          git fetch upstream
+          git merge upstream/main -m "sync upstream"
+          git push origin HEAD
