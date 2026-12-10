@@ -304,6 +304,8 @@ class MainActivity : BaseActivity() {
      */
     private fun startIcocaLink(attempt: Int = 0) {
         if (isFinishing || isDestroyed) return
+        // 延迟重试期间用户可能切到了 HiCar tab，落笔前再判一次门禁。
+        if (!icocaAllowed()) return
         val size = DeviceDisplay.realSizePx(this)
         if (size[0] <= 0 || size[1] <= 0) {
             // 窗口还没 attach 时 WindowManager 给不出尺寸。这时要<b>重试</b>，不能拿一个
@@ -341,15 +343,28 @@ class MainActivity : BaseActivity() {
      *
      * @return true = 链路已起（本次或之前）；false = 被权限挡下（权限弹窗会接管）。
      */
-    private fun ensureIcocaStarted(): Boolean {
-        val bridge = App.provide(this).icocaBridge
-        // 模式门（2026-12-03）：CarLife / CarPlay 模式下**不**起 ICCOA 链路。
-        // 切模式时已经把它停掉，这里若再起一次，手机会在 CarLife 模式下继续弹 CarWith 配对，
-        // 而车机主页显示的是 CarLife —— 用户看到的就是「两个模式互相打架」。
+    /**
+     * ICCOA 起链门禁（2026-12-10：HiCar/CarLink 各自 tab 只唤醒各自的）。
+     *
+     * HiCar tab 不属于 [ProjectionMode]，选中后 `current` 仍是 CARLINK —— 旧逻辑只判模式，
+     * 于是在 HiCar tab 下 onCreate/onResume 照常起 ICCOA，手机端跟着弹 CarWith 配对，
+     * 用户看到的就是「点 HiCar 却唤醒了 CarLink」。这里补第二道门。
+     */
+    private fun icocaAllowed(): Boolean {
         if (ProjectionMode.current(this) != ProjectionMode.CARLINK) {
             AppLog.i("ICCOA: 当前投屏模式不是 CarLink —— 不起链")
             return false
         }
+        if (com.qplay.hicar.WirelessPreferences(this).homeHiCarTab) {
+            AppLog.i("ICCOA: 当前选中的是 HiCar Tab —— 不起 CarLink 链")
+            return false
+        }
+        return true
+    }
+
+    private fun ensureIcocaStarted(): Boolean {
+        val bridge = App.provide(this).icocaBridge
+        if (!icocaAllowed()) return false
         if (bridge.isStarted) {
             // 只刷新「等待热点 / 热点就绪」这个界面状态：**不自动起链**（起链会让 SDK 接管热点）。
             // 用户从系统设置回来时，主屏会从「等待开启热点」变成「点连接继续」。
@@ -384,6 +399,7 @@ class MainActivity : BaseActivity() {
      * 这是热点模式下**唯一**会拉起 SDK 广播的用户动作 —— 在此之前 QPlay 不碰热点、不广播。
      */
     fun startLinkFromReady() {
+        if (!icocaAllowed()) return
         val bridge = App.provide(this).icocaBridge
         if (!bridge.isStarted) {
             ensureIcocaStarted()

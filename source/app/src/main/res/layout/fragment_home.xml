@@ -436,6 +436,35 @@
                     android:textColor="@color/da_accent"
                     android:textSize="12sp" />
 
+                <!-- 原车 HiCar 冲突提示（2026-12-09 用户要求）：检测到原厂 HiCar 包时显示，停用后自动隐藏。 -->
+                <LinearLayout
+                    android:id="@+id/hicar_native_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/da_card"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/hicar_native_title"
+                        android:textColor="@color/da_warn"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/hicar_native_message"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:lineSpacingExtra="3dp"
+                        android:text="@string/hicar_native_hint"
+                        android:textColor="@color/da_text"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
                 <!-- HiCar 连接方式选择（2026-12-08 用户要求）：与 CarLink 的档位一样直接放在 Tab 下。 -->
                 <com.google.android.material.button.MaterialButtonToggleGroup

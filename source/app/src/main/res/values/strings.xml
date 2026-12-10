@@ -1195,6 +1195,10 @@
 
     <!-- HiCar panel on the home screen (2026-12-05) -->
     <string name="hicar_panel_label">HiCar connection</string>
+    <!-- Native HiCar conflict notice: the stock car HiCar must be disabled before QPlay can take over -->
+    <string name="hicar_native_title">Disable the car\'s built-in HiCar first</string>
+    <string name="hicar_native_hint">This head unit has a stock HiCar installed. It will compete for Bluetooth and the pairing channel, so QPlay\'s HiCar will not connect. Disable the stock HiCar in the car settings, or run adb shell pm disable-user --user 0 &lt;package&gt;, then come back here.</string>
+    <string name="hicar_native_detected">Stock HiCar detected: %1$s. Disable it first with adb shell pm disable-user --user 0 %1$s, then come back to connect.</string>
     <string name="hicar_wireless">æ— çº¿</string>
     <string name="hicar_wired">Wired (USB)</string>
     <string name="hicar_car_hotspot">Use the car\'s own hotspot (turn it on in the car settings first)</string>
@@ -1216,7 +1220,7 @@
     <string name="hicar_bt_invalid">Invalid address; expected AA:BB:CC:DD:EE:FF.</string>
     <string name="hicar_band_value_24">2.4G</string>
     <string name="hicar_band_value_5">5G</string>
-    <string name="hicar_hotspot_need_config">ÏÈÔÚ¡¸Á¬½ÓÉèÖÃ ¡ú ³µÔØÈÈµã¡¹ÀïÌîºÃÈÈµãÃû³ÆºÍÃÜÂë</string>
+    <string name="hicar_hotspot_need_config">ï¿½ï¿½ï¿½Ú¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½Èµã¡¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Èµï¿½ï¿½ï¿½ï¿½Æºï¿½ï¿½ï¿½ï¿½ï¿½</string>
     <!-- æ‚¬æµ®çƒ -->
     <string name="floating_ball_title">æ‚¬æµ®çƒ</string>
     <string name="floating_ball_description">åŠé€æ˜å°çƒï¼šå•å‡»å› QPlayï¼ŒåŒå‡»å›æ¡Œé¢ï¼Œå¯æ‹–åŠ¨ã€‚éœ€ã€Œæ˜¾ç¤ºåœ¨å…¶ä»–åº”ç”¨ä¸Šå±‚ã€æƒé™</string>

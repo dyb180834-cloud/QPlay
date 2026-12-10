@@ -44,7 +44,7 @@ GRADLE_DIR="$REPO_ROOT/source"
 BUILD_FILE="$GRADLE_DIR/app/build.gradle.kts"
 APK="$GRADLE_DIR/app/build/outputs/apk/github/release/QPlay-$VERSION.apk"
 GH_CRED="$HOME/.git-credentials"
-GH_PROXY="${QPLAY_GH_PROXY:-http://127.0.0.1:7897}"
+GH_PROXY="${QPLAY_GH_PROXY:-${HTTPS_PROXY:-http://127.0.0.1:7897}}"
 
 say() { printf '\n== %s\n' "$*"; }
 run() {

@@ -70,6 +70,31 @@ internal class AudioOutput(
     private var muted = 0L
 
     /**
+     * 焦点让位：对齐 CarLink 的「让位不反击」（IccoaManager.silentFocusListener）。
+     *
+     * <p>原策略里系统一抢焦点，OpenHC 就告诉手机 LOST，手机停；手机一按播放又发 REQUEST，我们替它
+     * 重申请 GAIN，把原车蓝牙（com.tencent.wecarflow）顶掉；对方再抢回来 —— 三个入口点播放都在
+     * 1 秒后暂停，就是这对乒乓。这里把「告诉手机停」和「替手机反击」两层都掐掉，跟 CarLink 一样：
+     * 焦点被挤下时只记一笔，手机继续放、车机继续出声，不跟对方抢。
+     */
+    private val yieldLock = Any()
+    private var lastYieldAt = 0L
+
+    /** 被挤下后的冷却期：手机再 REQUEST 也不重申请，给对方（原车蓝牙）留着焦点。 */
+    private var yielding = false
+    private var callActive = false
+
+    private fun noteYield() {
+        synchronized(yieldLock) {
+            lastYieldAt = SystemClock.elapsedRealtime()
+            yielding = true
+        }
+    }
+
+    private fun yieldCooling(): Boolean =
+        SystemClock.elapsedRealtime() - synchronized(yieldLock) { lastYieldAt } < FOCUS_YIELD_COOLDOWN_MS
+
+    /**
      * 一个播放器对应的一路声音。[lane] 是这一路的编号（[AudioPacket.lane]，见 [AudioBus.lane]）：手机往一路声音里混进
      * 提示音之类时，SSRC 高 16 位的用途会变（例如 1 → 4097、1 → 0），SSRC 的附加标志位也会来回换，这些都还是同一路，
      * 要接着用原来的播放器，不然会同时有两个播放器交替放空。载荷带包尾路号时只按包尾分路。用途变了要换声道时 [route]
@@ -122,6 +147,7 @@ internal class AudioOutput(
         when (event) {
             is AudioEvent.PhoneFocus -> onPhoneFocus(event.message)
             is AudioEvent.PhoneCallState -> {
+                callActive = event.phase != PhoneCallPhase.IDLE
                 val phase = when (event.phase) {
                     PhoneCallPhase.IDLE -> AudioFocusPolicy.CallPhase.IDLE
                     PhoneCallPhase.RINGING -> AudioFocusPolicy.CallPhase.RINGING
@@ -225,21 +251,29 @@ internal class AudioOutput(
 
     private inner class FocusListener : AudioFocusController.Listener {
         override fun onVolume(usage: AudioUsage, volume: Float) {
+            // 让位期间 OpenHC 因失焦把媒体压成 0；CarLink 那套是「焦点归别人、音频照放」，
+            // 这里同样忽略这次静音，否则手机不停播、车机却没声。来电静音不属于让位，照常生效。
+            // 注意 OpenHC 先下发 Volume(MUTED) 再下发 PhoneChange(LOST)，不能等 onPhoneChange 才置位。
+            val yieldingMute = volume == 0f && usage == AudioUsage.MEDIA && !callActive
+            if (yieldingMute) noteYield()
+            val effective = if (yieldingMute) 1f else volume
+            if (yieldingMute) Log.i(TAG, "[$attemptId] 焦点让位：媒体静音请求已忽略，保持出声（不抢焦点）")
             synchronized(lock) {
-                volumes[usage] = volume
-                for (stream in streams.values) if (stream.usage == usage) stream.player.setVolume(volume)
+                volumes[usage] = effective
+                for (stream in streams.values) if (stream.usage == usage) stream.player.setVolume(effective)
             }
         }
 
         override fun onPhoneChange(change: AudioFocusPolicy.PhoneChange) {
-            val message = when (change) {
-                AudioFocusPolicy.PhoneChange.GAINED -> CarAudioFocus.GAINED
-                AudioFocusPolicy.PhoneChange.LOST -> CarAudioFocus.LOST
-                AudioFocusPolicy.PhoneChange.LOST_TRANSIENT -> CarAudioFocus.LOST_TRANSIENT
-                AudioFocusPolicy.PhoneChange.DUCK -> CarAudioFocus.DUCK
+            // 让位不反击：丢焦点/被压低不再通知手机停下（否则手机一按播放就被我们劝停，1 秒暂停）。
+            if (change != AudioFocusPolicy.PhoneChange.GAINED) {
+                noteYield()
+                Log.i(TAG, "[$attemptId] 焦点让位：$change 已拦下，不告诉手机暂停（对齐 CarLink）")
+                return
             }
+            synchronized(yieldLock) { yielding = false }
             if (synchronized(lock) { closed }) return
-            tellPhone(message)
+            tellPhone(CarAudioFocus.GAINED)
         }
 
         override fun onLog(message: String) {
@@ -266,8 +300,15 @@ internal class AudioOutput(
         }
         val controller = focusController() ?: return
         when (message.action) {
-            PhoneAudioFocus.Action.REQUEST ->
-                controller.phoneRequested(usage, AudioFocusPolicy.Gain.ofPhoneFocusType(message.focusType))
+            PhoneAudioFocus.Action.REQUEST -> {
+                // 冷却期内手机重发 REQUEST 不再替它抢焦点，避免与原车蓝牙互踢。
+                if (usage == AudioUsage.MEDIA && yieldCooling()) {
+                    Log.i(TAG, "[$attemptId] 焦点让位：忽略手机重发的媒体 REQUEST（冷却 ${FOCUS_YIELD_COOLDOWN_MS}ms，不反击）")
+                } else {
+                    synchronized(yieldLock) { yielding = false }
+                    controller.phoneRequested(usage, AudioFocusPolicy.Gain.ofPhoneFocusType(message.focusType))
+                }
+            }
             PhoneAudioFocus.Action.ABANDON ->
                 if (message.split || usage != AudioUsage.MEDIA || route == null || route == AudioRoute.MEDIA) {
                     controller.phoneAbandoned(usage)
@@ -353,6 +394,9 @@ internal class AudioOutput(
 
         /** 控制连接上的声音这么久之内收到过，就算还在放。 */
         private const val CONTROL_AUDIO_ACTIVE_MS = 1_500L
+
+        /** 焦点让位后不反击的冷却时长，对齐 CarLink 的 4 秒补信号间隔。 */
+        private const val FOCUS_YIELD_COOLDOWN_MS = 4_000L
 
         fun encodingOf(codec: AudioCodec): AudioPlayer.Encoding =
             if (codec == AudioCodec.PCM) AudioPlayer.Encoding.PCM_16 else AudioPlayer.Encoding.AAC

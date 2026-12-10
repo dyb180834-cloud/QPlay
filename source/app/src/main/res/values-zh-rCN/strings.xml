@@ -1139,6 +1139,10 @@
 
     <!-- 首页 HiCar 面板（2026-12-05） -->
     <string name="hicar_panel_label">HiCar 连接方式</string>
+    <!-- 原车 HiCar 冲突提示（2026-12-09 用户要求）：车机自带原厂 HiCar 必须先禁用，否则抢占蓝牙/连接码通道 -->
+    <string name="hicar_native_title">先停用原车自带的 HiCar</string>
+    <string name="hicar_native_hint">这台车机装有原厂 HiCar，会抢占蓝牙和连接码通道，导致 QPlay 的 HiCar 连不上。请在车机设置里停用原厂 HiCar，或执行 adb shell pm disable-user --user 0 原厂包名，再回到这里连接。</string>
+    <string name="hicar_native_detected">检测到原车 HiCar：%1$s。请先停用（adb shell pm disable-user --user 0 %1$s），再回来连接。</string>
     <string name="hicar_wireless">无线</string>
     <string name="hicar_wired">有线（USB）</string>
     <string name="hicar_car_hotspot">使用车机自带热点（先在车机设置里打开）</string>
@@ -1160,5 +1164,5 @@
     <string name="hicar_bt_invalid">地址格式不对，应为 AA:BB:CC:DD:EE:FF。</string>
     <string name="hicar_band_value_24">2.4G</string>
     <string name="hicar_band_value_5">5G</string>
-    <string name="hicar_hotspot_need_config">���ڡ��������� �� �����ȵ㡹������ȵ����ƺ�����</string>
+    <string name="hicar_hotspot_need_config">���ڡ��������� �� �����ȵ㡹������ȵ����ƺ�����</string>
 </resources>
