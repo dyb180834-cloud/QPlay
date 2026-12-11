@@ -26,6 +26,13 @@ class IccoaWifiApBackend(
     private val context: Context,
     /** 要 bind 的 SDK 服务类名；G8 抢跑另建一个实例绑 ShareLinkService。 */
     private val serviceClass: String = ApReuseRefs.SERVICE_CLASS,
+    /**
+     * bind intent 的 action（缺省 null = 不设）。AOA 守护传 ""：SDK 的
+     * UCarConnectProxy.bindConnectService 用的就是 setAction(ACTION_INIT_SERVICE="")，
+     * Intent.filterEquals 命中同一条 IntentBindRecord → 系统直接返缓存 binder，
+     * 不会二次触发 onBind/startServices。
+     */
+    private val intentAction: String? = null,
     private val log: (String) -> Unit = {},
 ) : ApServiceBackend {
 
@@ -53,6 +60,7 @@ class IccoaWifiApBackend(
         }
         if (!bound) {
             val intent = android.content.Intent().setClassName(context, serviceClass)
+            if (intentAction != null) intent.action = intentAction
             bound = try {
                 context.bindService(intent, conn, Context.BIND_AUTO_CREATE)
             } catch (t: Throwable) {

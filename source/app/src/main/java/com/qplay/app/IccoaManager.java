@@ -164,6 +164,15 @@ public class IccoaManager {
     private volatile boolean sdkReady = false;
 
     /**
+     * libusbio 探测结果（issue #1）：true = 本机加载失败（32 位 Android ≤6 缺 LIBC_N 符号），
+     * USB 有线（AOA）物理不可用。由 onInitSuccess 里的探测同步置位，之后只读。
+     */
+    private volatile boolean usbioBroken = false;
+
+    /** AOA 启动守护：dex 补丁 NOP 掉 startServices 里的 AOA 初始化后，由它探测并反射补调。 */
+    private final AoaStartupGuard aoaGuard;
+
+    /**
      * 广播是否**已被授权**（用户点过连接 / 启动即建链，且确实发出去过）。
      *
      * <p>看门狗（30 秒空转重播）只有在授权后才运行：热点模式下车机停在「热点已就绪、等用户点
@@ -909,7 +918,7 @@ public class IccoaManager {
     private void scheduleAutoRefresh() {
         // 有线档没有广播可刷新：不排看门狗。否则它每 30 秒打一条「重播被拒」的日志，
         // 还会在状态机里制造「本该广播」的假象。
-        if (usbLinkPreferred()) return;
+        if (usbLinkActive()) return;
         main.removeCallbacks(autoRefreshRunnable);
         main.postDelayed(autoRefreshRunnable, AUTO_REFRESH_INTERVAL_MS);
     }
@@ -1079,6 +1088,9 @@ public class IccoaManager {
         this.dayNight = new DayNightProbe(this.appCtx, this::log, this::sendDayNightForProbe);
         // AP 复用维护层（G4）：flag 关闭时不 bind、不注入、几乎无痕 —— 见 ApReuseGuard.isArmed。
         this.apReuse = new ApReuseMaintenance(this.appCtx, this::log);
+        // AOA 启动守护（issue #1）：action="" 与 SDK bindConnectService 的 intent 一致，
+        // filterEquals 命中缓存 binder，不会二次触发 onBind/startServices。
+        this.aoaGuard = AoaStartupGuard.forContext(this.appCtx, this::log);
     }
 
     /**
@@ -1756,7 +1768,7 @@ public class IccoaManager {
             if (renegotiateIfStale("start() 画布变化")) return;
             // 有线档：冷启动/重启后保持静默，只留 USB 检测 —— 否则 BLE 广播一恢复，
             // 小米 CarWith 又会把无线会话连回来，用户手动选的「有线」等于白选。
-            if (usbLinkPreferred()) {
+            if (usbLinkActive()) {
                 log("启动：有线档 → 不广播，只开 USB 检测（等插入数据线）");
                 enableUsbTransport();
                 return;
@@ -1874,8 +1886,16 @@ public class IccoaManager {
                     log("★ onInitSuccess()");
                     sdkReady = true;
                     sdkInitialized = true;   // ★ init-once 守门
-                    enableUsbTransport();
-                    if (usbLinkPreferred()) {
+                    // ★ AOA 启动守护（issue #1）：startServices 里的 startAOAConnectManager
+                    //   已被 dex 补丁 NOP（32 位 Android ≤6 上 libusbio 加载失败会启动即崩）。
+                    //   这里先同步探测，可加载才在专用线程恢复 AOA 并开 USB 检测。
+                    usbioBroken = !aoaGuard.probeUsbio();
+                    if (usbioBroken) {
+                        log("✗ libusbio 本机不可用 → USB 有线（AOA）降级为不可用；无线 CarLink 不受影响");
+                    } else {
+                        startAoaGuardThread();
+                    }
+                    if (usbLinkActive()) {
                         // 有线档：SDK 就绪后不广播、不排看门狗，也不让 5 秒兜底广播把它拉起来。
                         log("有线档：SDK 就绪 → 只开 USB 检测，不广播（等插入数据线）");
                         main.removeCallbacks(earlyFallbackRunnable);
@@ -1905,6 +1925,24 @@ public class IccoaManager {
         }
     }
 
+    /**
+     * AOA 守护线程（issue #1）：acquireBinder 阻塞等 onServiceConnected（主线程投递），
+     * 不能在主线程或 SDK 回调线程跑。恢复成功才开 USB 检测 —— enableUsbDeviceScanning
+     * 若先于 AOAConnectManager.init 执行，AOAAccessoryReceiver（init 里才创建）不会注册，
+     * 插拔线广播会丢；顺序放在同一线程里天然消除这个竞态。
+     */
+    private void startAoaGuardThread() {
+        Thread t = new Thread(() -> {
+            if (aoaGuard.restoreAoa()) {
+                enableUsbTransport();
+            } else {
+                log("! AOA 恢复失败 → 不开 USB 检测（无线 CarLink 不受影响）");
+            }
+        }, "aoa-guard");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** 5 秒兜底：只在 SDK 确实没就绪时才独立拉起传统广播（判定见 FallbackRescuePolicy）。 */
     private final Runnable earlyFallbackRunnable =
             () -> startFallbackRescue("SDK 5 秒内未走到 startAdvertise()");
@@ -1919,7 +1957,7 @@ public class IccoaManager {
      */
     private void startFallbackRescue(String reason) {
         // 有线档：兜底广播同样是无线入口，必须一起挡住 —— 它绕开 SDK，不受 doAdvertise 门禁约束。
-        if (usbLinkPreferred()) {
+        if (usbLinkActive()) {
             log("有线档：跳过兜底广播（" + reason + "）—— 保持静默，等插入数据线");
             return;
         }
@@ -1964,7 +2002,7 @@ public class IccoaManager {
         // 有线档：任何重播路径（启动 / 手动刷新 / 看门狗 / 异常断连回补）一律不广播。
         // 冷启动路径也要挡住 —— 0.2.8 的严格互斥只对「本次手动切 Tab」有效，重启后
         // init 成功仍会无条件 doAdvertise，手机端（尤其小米 CarWith）就会继续走无线。
-        if (usbLinkPreferred()) {
+        if (usbLinkActive()) {
             log("有线档：跳过重播 —— 车机保持静默，等插入数据线");
             enableUsbTransport();
             return false;
@@ -2236,7 +2274,7 @@ public class IccoaManager {
         // 重 init 不换身份、不需要重新配对。
         remeasureScreenSize();
         if (renegotiateIfStale("resumeLink 画布重谈")) return true;
-        if (usbLinkPreferred()) {
+        if (usbLinkActive()) {
             // 有线档：没有广播可恢复。USB 检测刚在方法开头重新打开，插线就能连。
             log("有线档：不广播 —— USB 检测已开启，插线即连");
             return true;
@@ -2273,6 +2311,10 @@ public class IccoaManager {
      * @param wantUsb true = 切到 USB 有线；false = 切回无线
      */
     public void switchLinkChannel(boolean wantUsb) {
+        if (wantUsb && usbioBroken) {
+            log("✗ libusbio 本机不可用，USB 有线物理不可行 → 本次切换回退无线");
+            wantUsb = false;
+        }
         log("=== 通道切换 → " + (wantUsb ? "USB 有线（停广播，只开 USB 检测）"
                 : "无线（关 USB 检测，恢复广播）") + " ===");
         // ① 结束任何在途会话（严格互斥：另一条通道的连接立即断掉，不打扰新通道）
@@ -2398,7 +2440,7 @@ public class IccoaManager {
         // 有线档：车机全程静默（2026-11-26）。这是所有广播路径的唯一出口（init 成功、
         // reAdvertise、看门狗、手动刷新、兜底自救都汇到这里），一道门就能挡住「重启后
         // 又广播」。USB 检测由 enableUsbTransport() 保持开启，插线仍能建立有线会话。
-        if (usbLinkPreferred()) {
+        if (usbLinkActive()) {
             log("有线档：不广播 —— 只等插入数据线（USB 检测已开启）");
             return false;
         }
@@ -2532,6 +2574,10 @@ public class IccoaManager {
      */
     private void enableUsbTransport() {
         if (adapter == null) return;
+        if (usbioBroken) {
+            log("USB 有线本机不可用（libusbio 加载失败）→ 跳过 enableUsbDeviceDetection");
+            return;
+        }
         try {
             adapter.enableUsbDeviceDetection(true);
             log("✓ 已启用 USB 有线通道（enableUsbDeviceDetection(true)）：插上数据线即可尝试连接");
@@ -2555,11 +2601,18 @@ public class IccoaManager {
         }
     }
 
+    /**
+     * 生效的有线档：用户偏好 AND libusbio 本机可加载（issue #1）。
+     * 库坏时有线物理不可行，所有行为门禁回退无线语义，避免车机永久静默；
+     * 偏好本身不改（设置页仍显示用户的选择）。
+     */
+    private boolean usbLinkActive() { return usbLinkPreferred() && !usbioBroken; }
+
     /** 供界面判断「有线档拔线后等插回」这一态（对应界面 Phase.AwaitingUsb）。 */
     public boolean isUsbAwaitingPlug() { return usbSuspendAwaitingReplug; }
 
-    /** 供界面在启动/连接按钮处预置相位：当前偏好是否为 USB 有线档。 */
-    public boolean isUsbLinkPreferred() { return usbLinkPreferred(); }
+    /** 供界面在启动/连接按钮处预置相位：生效的有线档（偏好 AND libusbio 可用，库坏时按无线预置）。 */
+    public boolean isUsbLinkPreferred() { return usbLinkActive(); }
 
     /**
      * 尝试起投。

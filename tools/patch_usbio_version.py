@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """
-修复 libusbio.so 在 Android 6.0 (API 23) 上的 UnsatisfiedLinkError:
-    dlopen failed: cannot locate symbol "__aeabi_memcpy"
+[已废弃 —— 请勿再运行]（2026-12-10 核查，0.6.6/88 已回滚本脚本的改动）
 
-根因: so 用新 NDK 编译, __aeabi_* / __gnu_Unwind_Find_exidx 带 @LIBC_N 版本需求,
-      而 API 23 的 libc.so 把这些符号放在 @LIBC 版本下.
-修复: 把 .gnu.version 里所有指向 LIBC_N 的索引改成 LIBC (同 libc.so).
+本脚本的前提是错的：__aeabi_memcpy 等 7 个符号是 Android 7.0（API 24）才加入
+libc 的（见 AOSP nougat-release libc/libc.map.txt 的 LIBC_N 节点）。Android 6
+的 libc 没有符号版本机制、也根本没有这些符号 —— 把版本索引从 LIBC_N 改成
+LIBC 救不了 Android 6（GitHub issue #1 依旧崩）。
+反而在 Android 7+ 上，libc 只把这些符号定义在 LIBC_N 版本下，按 LIBC 引用会
+版本精确匹配失败 → 所有 32 位 Android 7+ 设备启动必崩（GitHub issue #2，
+0.6.3/0.6.4 引入的回归；0.6.2 及以前正常）。
 
-用法:
+Android ≤6 的正确修法：在 SDK dex 的 AOA 初始化处（ShareLinkService.
+startAOAConnectManager / UsbNative 加载）捕获 UnsatisfiedLinkError 降级为
+纯无线，或重编 so 静态链接 compiler-rt builtins。详见 HANDOFF.md §7。
+
+用法（仅历史参考，不要再对 jniLibs 执行）:
     python tools/patch_usbio_version.py <so-path> [--dry-run]
 """
 import struct

@@ -60,6 +60,13 @@ object ApReuseRefs {
     const val F_SLS_PASSWORD = "mPassword"
     /** true 且 ssid 非 DIRECT-xx 前缀时 actualSsid 变随机值 —— 必须覆写为 false。 */
     const val F_SLS_PREFIX = "mSsidNeedPrefix"
+
+    /**
+     * 私有方法（无参）：算 mUsbPinCode + AOAConnectManager.init + 注册 AOAConnectListener
+     * （反编译 ShareLinkService:789–840）。dex 补丁已把 startServices 里对它的唯一调用
+     * NOP 掉（issue #1），由 AoaStartupGuard 探测 libusbio 可加载后反射补调。
+     */
+    const val M_SLS_START_AOA = "startAOAConnectManager"
 }
 
 /**

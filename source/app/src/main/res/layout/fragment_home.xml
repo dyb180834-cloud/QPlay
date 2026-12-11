@@ -288,6 +288,39 @@
                         android:textAllCaps="false"
                         android:textSize="16sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <!-- CarLink 无线建网方式（2026-12-10 用户要求）：和 HiCar Tab 一样直接放在首页，
+                     不再藏进「连接设置」。建网方式只在 SDK 首次初始化时读取，切换后需重启。 -->
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/carlink_wifi_tabs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    app:checkedButton="@id/carlink_wifi_direct"
+                    app:cornerRadius="16dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/carlink_wifi_direct"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/hicar_wifi_direct"
+                        android:textAllCaps="false"
+                        android:textSize="16sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/carlink_wifi_hotspot"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/hicar_wifi_hotspot"
+                        android:textAllCaps="false"
+                        android:textSize="16sp" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
             </LinearLayout>
 
             <!-- ── 分辨率档（2K / 1080p），CarLink 专属 ── -->

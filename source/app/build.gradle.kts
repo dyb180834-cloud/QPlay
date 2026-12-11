@@ -117,8 +117,8 @@ android {
         applicationId = "com.qplay.app"
         minSdk = if (lowEndBuild) 15 else 16
         targetSdk = 36
-        versionCode = 86
-        versionName = "0.6.4"
+        versionCode = 89
+        versionName = "0.6.7"
         setProperty(
             "archivesBaseName",
             if (lowEndBuild) "QPlay-${versionName}-low"
@@ -425,7 +425,7 @@ dependencies {
 val sdkDex = file("libs/icar-sdk.dex")
 
 /**
- * API < 26 兼容补丁（两部分，均在 D8 重写之前完成）：
+ * API < 26 兼容补丁（三部分，均在 D8 重写之前完成）：
  *
  * 一）java.util.Base64：SDK dex 的 CarVerificationData.build() 调用
  *     getEncoder()/getDecoder()，API 24 老车机（alps MT8665_65_P）NoClassDefFoundError。
@@ -443,7 +443,18 @@ val sdkDex = file("libs/icar-sdk.dex")
  *     ByteString$AbstractByteIterator.next() 的 proto 签名共用，改了会污染返回类型，
  *     ART verifier 拒载整个 dex。
  *
- * 两步都不改变任何 DEX 偏移；最后统一重算 header 校验，再交给 D8 重写
+ * 三）ShareLinkService.startServices() 里的 startAOAConnectManager() 调用：
+ *     32 位 Android ≤6 的 libc 没有 __aeabi_memcpy 等符号（LIBC_N 节点，API 24 才引入），
+ *     libusbio.so dlopen 必抛 UnsatisfiedLinkError，而 onBind → startServices →
+ *     startAOAConnectManager → AOAConnectManager.init → AOAHostSetup.init →
+ *     UsbNative.<clinit> 全链无 try/catch → 启动即崩（GitHub issue #1）。
+ *     见 patchAoaStartupCall()：把这条 invoke-direct 定点换成 6×nop，AOA 初始化
+ *     改由 app 侧 AoaStartupGuard 在探测 libusbio 可加载后反射补调；加载失败则
+ *     永久跳过（无线 CarLink 不受影响）。startAOAConnectManager 是 SDK dex 内
+ *     **有定义**的私有方法，不能走 class_idx 重定向（会破坏 class_data 定义一致性），
+ *     只能 NOP 调用点。
+ *
+ * 三步都不改变任何 DEX 偏移；最后统一重算 header 校验，再交给 D8 重写
  * （等长替换会打乱 string_ids 升序，D8 会自动重排所有 id 表）。
  */
 fun patchSdkDex(bytes: ByteArray): ByteArray {
@@ -479,6 +490,9 @@ fun patchSdkDex(bytes: ByteArray): ByteArray {
     // 旧 Channel 对象丢弃（SDK 紧接着用 mP2pManager.initialize 重建 channel）。
     // 只改指令字节，不动任何 id 表 → 零偏移变化。
     patchWifiP2pChannelClose(out)
+    // 32 位 Android ≤6：libusbio.so 加载失败时 AOA 初始化链启动即崩（issue #1）。
+    // NOP 掉 startServices 里唯一的 startAOAConnectManager() 调用，改由 app 侧守护补调。
+    patchAoaStartupCall(out)
     // DEX header 校验：signature = SHA1(byte[0x20:])，checksum = adler32(byte[0x0C:])。
     // checksum 范围覆盖 signature 字段本身 —— 必须先写 signature 再算 checksum，顺序反了会校验失败。
     val sha = MessageDigest.getInstance("SHA-1")
@@ -738,6 +752,144 @@ fun patchWifiP2pChannelClose(out: ByteArray) {
     out[site + 4] = 0x00
     out[site + 5] = 0x00
     logger.lifecycle(">>> SDK dex: WifiP2pService.initialize 的 Channel.close()V -> const/4 v0,0 + nop (site=0x${site.toString(16)}, method_id $closeIdx 不变)")
+}
+
+/**
+ * 把 ShareLinkService.startServices() 里唯一一条 invoke-direct
+ * startAOAConnectManager()V 定点改写为 6×nop（GitHub issue #1：32 位 Android ≤6
+ * 的 libc 缺 __aeabi_memcpy 等 LIBC_N 符号，libusbio.so dlopen 抛 UnsatisfiedLinkError，
+ * onBind 全链无 try/catch → 启动即崩）。
+ *
+ * 与 Channel.close 补丁同手法：只改指令字节，不动任何 id 表 → 零偏移变化。
+ * 区别有二：
+ *  - 这里用纯 nop 而非 const/4 v0,0 —— startServices 的 v0 就是 p0(this)，
+ *    没有「顺带清寄存器」的语义需求，纯 nop 零副作用最稳；
+ *  - startAOAConnectManager 在 SDK dex 内有定义，不能像 Byte.toUnsignedInt 那样
+ *    重定向 method_id 的 class_idx（定义一致性会被 verifier 拒载），只能 NOP 调用点。
+ *
+ * AOA 初始化的恢复由 app 侧 AoaStartupGuard 负责：onInitSuccess 后先探测
+ * System.loadLibrary("usbio")，成功才 bind ShareLinkService、经 stub.this$0 反射
+ * 补调本方法；失败则永久跳过，无线 CarLink 不受影响。方法定义本身保留（反射目标）。
+ * 定位全部按内容查表（class/name/proto 三元组 + 完整 6 字节指令模式），
+ * SDK 换版本后结构变化直接 GradleException 报错，不会静默打错字节。
+ */
+fun patchAoaStartupCall(out: ByteArray) {
+    val strOff = dexU32(out, 0x3C).toInt()
+    val strSize = dexU32(out, 0x38).toInt()
+    val typeOff = dexU32(out, 0x44).toInt()
+    val typeSize = dexU32(out, 0x40).toInt()
+    val protoOff = dexU32(out, 0x4C).toInt()
+    val protoSize = dexU32(out, 0x48).toInt()
+    val methOff = dexU32(out, 0x5C).toInt()
+    val methSize = dexU32(out, 0x58).toInt()
+    val classOff = dexU32(out, 0x64).toInt()
+    val classSize = dexU32(out, 0x60).toInt()
+
+    fun strIdx(s: String): Int {
+        for (i in 0 until strSize) if (dexString(out, strOff, i) == s) return i
+        return -1
+    }
+    val startAoaName = strIdx("startAOAConnectManager")
+    val startSvcName = strIdx("startServices")
+    val svcDesc = strIdx("Lcom/share/connect/ShareLinkService;")
+    val shortyV = strIdx("V")
+    require(startAoaName >= 0 && startSvcName >= 0 && svcDesc >= 0 && shortyV >= 0) {
+        "SDK dex 缺少补丁所需字符串（SDK 版本变了？）"
+    }
+
+    fun typeIdx(desc: Int): Int {
+        for (i in 0 until typeSize) if (dexU32(out, typeOff + 4 * i).toInt() == desc) return i
+        return -1
+    }
+    val svcType = typeIdx(svcDesc)
+    val voidType = typeIdx(shortyV)
+    require(svcType >= 0 && voidType >= 0) { "SDK dex 缺少 ShareLinkService/V type_id" }
+
+    // proto ()V：shorty="V"，返回 void，无参数
+    var voidProto = -1
+    var protoCount = 0
+    for (i in 0 until protoSize) {
+        val o = protoOff + 12 * i
+        if (dexU32(out, o).toInt() == shortyV && dexU32(out, o + 4).toInt() == voidType) {
+            val params = dexU32(out, o + 8)
+            if (params == 0L || params == 0xFFFFFFFFL) { voidProto = i; protoCount++ }
+        }
+    }
+    require(protoCount == 1) { "SDK dex ()V proto_id 命中 $protoCount 个（SDK 版本变了？）" }
+
+    fun findMethod(cls: Int, name: Int, proto: Int): List<Int> {
+        val hits = mutableListOf<Int>()
+        for (i in 0 until methSize) {
+            val o = methOff + 8 * i
+            if (dexU16(out, o) == cls && dexU16(out, o + 2) == proto && dexU32(out, o + 4).toInt() == name) {
+                hits += i
+            }
+        }
+        return hits
+    }
+    val aoaIds = findMethod(svcType, startAoaName, voidProto)
+    val svcIds = findMethod(svcType, startSvcName, voidProto)
+    require(aoaIds.size == 1) { "SDK dex startAOAConnectManager method_id 命中 ${aoaIds.size} 个（SDK 版本变了？）" }
+    require(svcIds.size == 1) { "SDK dex startServices method_id 命中 ${svcIds.size} 个（SDK 版本变了？）" }
+    val aoaIdx = aoaIds[0]
+    val svcIdx = svcIds[0]
+
+    // class_defs（32B）→ class_data → ShareLinkService.startServices 的 code_off
+    var codeOff = -1
+    for (i in 0 until classSize) {
+        val o = classOff + 32 * i
+        if (dexU32(out, o).toInt() == svcType) {
+            val dataOff = dexU32(out, o + 24).toInt()
+            if (dataOff != 0) {
+                var p = dataOff
+                val (sf, q1) = dexUleb(out, p); p = q1
+                val (inf, q2) = dexUleb(out, p); p = q2
+                val (dm, q3) = dexUleb(out, p); p = q3
+                val (vm, q4) = dexUleb(out, p); p = q4
+                val fields = (sf + inf).toInt()
+                for (f in 0 until fields) {
+                    val (_, a) = dexUleb(out, p); p = a
+                    val (_, b) = dexUleb(out, p); p = b
+                }
+                val methods = (dm + vm).toInt()
+                var cur = 0
+                for (m in 0 until methods) {
+                    val (diff, a) = dexUleb(out, p); p = a
+                    val (_, b) = dexUleb(out, p); p = b
+                    val (code, c) = dexUleb(out, p); p = c
+                    cur += diff.toInt()
+                    if (cur == svcIdx) { codeOff = code.toInt(); break }
+                }
+            }
+            break
+        }
+    }
+    require(codeOff > 0) { "SDK dex 未找到 ShareLinkService.startServices 的 code_off" }
+
+    // code_item 头 16B；insns_size 以 16 位为单位。
+    // 目标指令：invoke-direct {v0}, startAOAConnectManager@aoaIdx
+    //   = 70 10 <lo> <hi> 00 00（A=1,G=0；p0=v0；完整 6 字节模式，比只配 opcode+idx 更严）
+    val insnsOff = codeOff + 16
+    val insnsEnd = insnsOff + dexU32(out, codeOff + 12).toInt() * 2
+    val lo = aoaIdx and 0xFF
+    val hi = (aoaIdx ushr 8) and 0xFF
+    var site = -1
+    var hits = 0
+    var i = insnsOff
+    while (i + 6 <= insnsEnd) {
+        if ((out[i].toInt() and 0xFF) == 0x70 && (out[i + 1].toInt() and 0xFF) == 0x10 &&
+            (out[i + 2].toInt() and 0xFF) == lo && (out[i + 3].toInt() and 0xFF) == hi &&
+            out[i + 4] == 0.toByte() && out[i + 5] == 0.toByte()) {
+            site = i
+            hits++
+        }
+        i++
+    }
+    require(hits == 1 && site >= 0) { "SDK dex startAOAConnectManager 调用指令命中 $hits 个（SDK 版本变了？）" }
+
+    // 6 字节整体替换为 3×nop：零寄存器副作用，调用消失；方法定义保留供反射补调。
+    for (k in 0 until 6) out[site + k] = 0
+    logger.lifecycle(">>> SDK dex: ShareLinkService.startServices 的 startAOAConnectManager()V -> 6×nop (site=0x${site.toString(16)}, method_id $aoaIdx 保留)")
 }
 
 // SDK 根目录探测顺序：ANDROID_HOME / ANDROID_SDK_ROOT 环境变量 → local.properties 的 sdk.dir

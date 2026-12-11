@@ -1107,7 +1107,7 @@
     <string name="about_thanks_title">致谢</string>
     <string name="about_thanks_body">本应用站在许多人的肩膀上。&lt;br/&gt;参考与借用的开源项目：&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt;（andrerinas）——本 fork 的上游；&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt;（fython，GPL-3.0）——CarPlay / AirPlay 协议栈；&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt;——CarPlay / MFi 参考实现；&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt;——CarPlay 运行时移植；&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt;（AndyShaman）——比亚迪 HUD 参考。&lt;br/&gt;&lt;br/&gt;SDK 与基础库：ICCOA CarLink SDK（小米 CarWith）、百度 CarLife SDK、BouncyCastle、jMDNS、EasyLogger、AndroidX 与 Material Components。&lt;br/&gt;&lt;br/&gt;CarPlay 由开源实现提供，未使用 Apple MFi 认证硬件，使用风险自负。</string>
     <string name="about_donors_title">捐助名单</string>
-    <string name="about_donors_body">目前还没有收到捐赠。以后每一笔捐赠，捐助者的名字都会刻在这里。##DONORS##</string>
+    <string name="about_donors_body">每一笔捐赠，捐助者的名字都会刻在这里。<br/><br/>- 姜健（2026-12-09）##DONORS##</string>
 
     <!-- 0.3.10：设置 → 信息 → 查看设备信息 -->
     <string name="device_info">查看设备信息</string>

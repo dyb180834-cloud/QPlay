@@ -506,7 +506,16 @@ class HiCarActivity : ComponentActivity() {
      * 与 QPlay 界面毫无关系的系统窗。改为在页面内预检：能授权才让「开始连接」走有线，
      * 不能授权时显示 QPlay 风格卡片并引导无线，全程不弹系统窗。
      */
-    private fun wiredVpnUsable(): Boolean = VpnConsent.check(this) is VpnConsent.Status.Granted
+    /**
+     * 2026-12-10 修正误报：VpnService.prepare() 在「有授权页但没同意」时返回 intent，
+     * VpnConsent.check() 据此返回 NeedsUserConsent —— 这是正常的首次授权状态，不是
+     * 「系统没有授权页」。只有 Unavailable 才是真的不能用。旧实现只认 Granted，
+     * 于是在 K20 Pro 这种有授权页的设备上也报「没有可用的 VPN 授权页」。
+     *
+     * 这里允许 NeedsUserConsent 继续建连：ConnectionController.beginAttempt() 会截获并
+     * 发 VpnConsentRequired 提示，届时由 [startWired] 走系统授权页。
+     */
+    private fun wiredVpnUsable(): Boolean = VpnConsent.check(this) !is VpnConsent.Status.Unavailable
 
     private fun showVpnCard(reason: String) {
         vpnCardMessage.text = reason
@@ -534,8 +543,19 @@ class HiCarActivity : ComponentActivity() {
         return false
     }
 
+    /** 有线 VPN 系统授权页（2026-12-10）：NeedsUserConsent 时拉起，同意后再建连。 */
+    private val vpnConsentLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == android.app.Activity.RESULT_OK) beginWired()
+        }
+
     private fun startWired() {
-        if (prepareWired()) beginWired()
+        if (!prepareWired()) return
+        when (val consent = VpnConsent.check(this)) {
+            VpnConsent.Status.Granted -> beginWired()
+            is VpnConsent.Status.NeedsUserConsent -> vpnConsentLauncher.launch(consent.intent)
+            is VpnConsent.Status.Unavailable -> showVpnCard("这台车机没有可用的 VPN 授权页：${consent.reason}")
+        }
     }
 
     private fun beginWired() {

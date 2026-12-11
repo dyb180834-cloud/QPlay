@@ -54,9 +54,9 @@ class HotspotClientProbeTest {
         )
         val tether = setOf("ap0", "wlan1")
         // STA 口 wlan0 上的条目不算（不在 tether 名单）
-        assertTrue(probe.hasLiveClient(excludeIp = "192.168.103.39", tetherIfaces = tether))
+        assertTrue(probe.hasLiveClient(excludeIp = "192.168.103.39", isTetherIf = { it in tether }))
         // 排除掉唯一可达的 IP → false
-        assertFalse(probe.hasLiveClient(excludeIp = "192.168.103.161", tetherIfaces = tether))
+        assertFalse(probe.hasLiveClient(excludeIp = "192.168.103.161", isTetherIf = { it in tether }))
     }
 
     @Test
@@ -65,13 +65,13 @@ class HotspotClientProbeTest {
             arpReader = { arpSample },
             pinger = { false },   // 全部 ping 不通（ARP 残留场景）
         )
-        assertFalse(probe.hasLiveClient(excludeIp = null, tetherIfaces = setOf("ap0", "wlan1")))
+        assertFalse(probe.hasLiveClient(excludeIp = null, isTetherIf = { it == "ap0" || it == "wlan1" }))
     }
 
     @Test
     fun `missing proc file yields no client`() {
         val probe = HotspotClientProbe(arpReader = { null }, pinger = { true })
-        assertFalse(probe.hasLiveClient(excludeIp = null, tetherIfaces = setOf("ap0")))
+        assertFalse(probe.hasLiveClient(excludeIp = null, isTetherIf = { it == "ap0" }))
     }
 
     // ---- parseNeigh（`ip neigh` 通道，Android 10+ procfs 被屏蔽时的主通道） ----
@@ -101,9 +101,9 @@ class HotspotClientProbeTest {
             neighReader = { neighSample },
             pinger = { ip -> ip == "192.168.103.30" },
         )
-        assertTrue(probe.hasLiveClient(excludeIp = "192.168.103.39", tetherIfaces = setOf("ap0", "wlan1")))
+        assertTrue(probe.hasLiveClient(excludeIp = "192.168.103.39", isTetherIf = { it == "ap0" || it == "wlan1" }))
         // 唯一可达项被排除 / ping 不通 → false
-        assertFalse(probe.hasLiveClient(excludeIp = "192.168.103.30", tetherIfaces = setOf("ap0", "wlan1")))
+        assertFalse(probe.hasLiveClient(excludeIp = "192.168.103.30", isTetherIf = { it == "ap0" || it == "wlan1" }))
     }
 
     // ---- 策略 3：邻居表全空 → /24 ICMP 全段扫描 ----
@@ -117,7 +117,7 @@ class HotspotClientProbeTest {
             sweepParallelism = 16,
         )
         assertTrue(probe.hasLiveClient(
-            excludeIp = "192.168.103.39", tetherIfaces = setOf("ap0", "wlan1"), subnetBase = "192.168.103",
+            excludeIp = "192.168.103.39", isTetherIf = { it == "ap0" || it == "wlan1" }, subnetBase = "192.168.103",
         ))
         assertTrue("192.168.103.161" in probed)
         // 本机地址不扫
@@ -131,24 +131,25 @@ class HotspotClientProbeTest {
             arpReader = { arpSample }, neighReader = { null }, pinger = { false },
         )
         assertFalse(probe1.hasLiveClient(
-            excludeIp = null, tetherIfaces = setOf("ap0", "wlan1"), subnetBase = null,
+            excludeIp = null, isTetherIf = { it == "ap0" || it == "wlan1" }, subnetBase = null,
         ))
         // 邻居表全空 + 无网段 → 不扫，false
         val probe2 = HotspotClientProbe(
             arpReader = { null }, neighReader = { null }, pinger = { true },
         )
         assertFalse(probe2.hasLiveClient(
-            excludeIp = null, tetherIfaces = setOf("ap0"), subnetBase = null,
+            excludeIp = null, isTetherIf = { it == "ap0" }, subnetBase = null,
         ))
     }
 
     @Test
-    fun `tether iface whitelist shared with injector`() {
-        // 接入看门狗补偿与注入器必须用同一份网口名单（含 wlan0：单 radio 车机 AP 复用口）
-        val tether = ApServiceInjector.tetherIfaces
-        assertTrue("wlan0" in tether)
-        assertTrue("ap0" in tether)
-        assertFalse("eth0" in tether)
-        assertFalse("p2p-wlan0-0" in tether)
+    fun `tether iface predicate shared with injector`() {
+        // 接入看门狗补偿与注入器必须用同一份网口判定（含 wlan0：单 radio 车机 AP 复用口；
+        // 2026-12-05 起改为前缀正则，覆盖 MIUI wlan2 这类编号）
+        assertTrue(ApServiceInjector.looksLikeTetherIf("wlan0"))
+        assertTrue(ApServiceInjector.looksLikeTetherIf("wlan2"))
+        assertTrue(ApServiceInjector.looksLikeTetherIf("ap0"))
+        assertFalse(ApServiceInjector.looksLikeTetherIf("eth0"))
+        assertFalse(ApServiceInjector.looksLikeTetherIf("p2p-wlan0-0"))
     }
 }

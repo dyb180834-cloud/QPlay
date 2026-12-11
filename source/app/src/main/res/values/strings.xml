@@ -1151,7 +1151,7 @@
     <string name="about_thanks_title">Credits</string>
     <string name="about_thanks_body">This app stands on other people\'s work.&lt;br/&gt;Open-source projects:&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt; (andrerinas) - the upstream this fork grew from;&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt; (fython, GPL-3.0) - the CarPlay / AirPlay stack;&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt; - CarPlay / MFi reference implementation;&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt; - CarPlay runtime port;&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt; (AndyShaman) - BYD HUD reference.&lt;br/&gt;&lt;br/&gt;SDKs and libraries: ICCOA CarLink SDK (Xiaomi CarWith), Baidu CarLife SDK, BouncyCastle, jMDNS, EasyLogger, AndroidX and Material Components.&lt;br/&gt;&lt;br/&gt;CarPlay is provided by an open-source implementation. It does not use Apple MFi certified hardware; use it at your own risk.</string>
     <string name="about_donors_title">Donation wall</string>
-    <string name="about_donors_body">No donations yet. Every donor\'s name will be engraved here.##DONORS##</string>
+    <string name="about_donors_body">Every donor\'s name will be engraved here.<br/><br/>- 姜健 (2026-12-09)##DONORS##</string>
 
     <!-- 0.3.10: view device info from Settings -> Info -->
     <string name="device_info">Device info</string>
