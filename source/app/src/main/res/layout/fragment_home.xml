@@ -321,6 +321,43 @@
                         android:textAllCaps="false"
                         android:textSize="16sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <!-- 车载热点内联配置（0.6.8）：选「车机热点」时显示，回车即保存。 -->
+                <LinearLayout
+                    android:id="@+id/carlink_hotspot_config"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/hotspot_config_label"
+                        android:textColor="@color/da_muted"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/carlink_hotspot_ssid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:hint="@string/hotspot_name_hint"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:singleLine="true" />
+
+                    <EditText
+                        android:id="@+id/carlink_hotspot_password"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:hint="@string/hotspot_password_hint"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:singleLine="true" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- ── 分辨率档（2K / 1080p），CarLink 专属 ── -->

@@ -1,6 +1,8 @@
 package com.qplay.app
 
 import android.app.ActivityManager
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.Build
 import android.util.DisplayMetrics
@@ -149,6 +151,38 @@ object DeviceInfoReport {
         line("askFiveGhz", settings?.askFiveGhz)
         line("askFiveGhzUpper", settings?.askFiveGhzUpperBand)
 
+        section("Bluetooth / BLE")
+        // issue #2（0.6.8）：「手机搜不到车机」的分诊数据。CarLink 发现靠 BLE 广播
+        // （UUID 0xFCFB），与 WiFi 无关 —— 这里把芯片能力与最近一次广播的真实结果
+        // 直接摄进报告，不用再去翻上万行日志。
+        val bt = try {
+            (app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+        } catch (t: Throwable) { null }
+        if (bt == null) {
+            line("bluetooth", "no adapter")
+        } else {
+            line("btEnabled", try { bt.isEnabled } catch (t: Throwable) { "? ($t)" })
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                line("multipleAdv", try { bt.isMultipleAdvertisementSupported } catch (t: Throwable) { "? ($t)" })
+                line("leAdvertiser", try {
+                    if (bt.bluetoothLeAdvertiser != null) "available"
+                    else "NULL (芯片不支持 BLE 广播或权限缺失)"
+                } catch (t: Throwable) { "? ($t)" })
+                line("offloadedFilter", try { bt.isOffloadedFilteringSupported } catch (t: Throwable) { "? ($t)" })
+            } else {
+                line("bleApi", "n/a (API<21)")
+            }
+            line("extendedAdv", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try { bt.isLeExtendedAdvertisingSupported } catch (t: Throwable) { "? ($t)" }
+            } else "n/a (API<26)")
+        }
+        line("sdkAdvertise", statusLine(BleAdvertiseStatus.sdkResult, BleAdvertiseStatus.sdkResultAt))
+        line("fallbackAdv", statusLine(BleAdvertiseStatus.fallbackResult, BleAdvertiseStatus.fallbackResultAt))
+        line("fallbackRunning", BleAdvertiseStatus.fallbackRunning)
+        line("hotspotGate", BleAdvertiseStatus.gateNote ?: "pass")
+        line("bleSelfTest", BleAdvertiseStatus.selfTestNote ?: "-")
+        line("bleHint", "发现靠 BLE 广播(0xFCFB)，与 WiFi 无关；leAdvertiser=NULL 或错误码 5 = 芯片硬件限制")
+
         section("Compatibility verdict")
         line("sdkInit", if (Build.VERSION.SDK_INT >= 23) "ALLOWED (API>=23)"
                 else "SKIPPED (API<23: native libs need __register_atfork)")
@@ -183,6 +217,13 @@ object DeviceInfoReport {
 
         sb.append('\n').append("--- end of device info ---\n")
         return sb.toString()
+    }
+
+    /** 广播状态行：结论 + 发生时刻；还没记录过时如实说「未开始投屏」。 */
+    private fun statusLine(result: String?, at: Long): String {
+        if (result == null) return "no record yet"
+        val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(at))
+        return "$result @$time"
     }
 
     /** 只读 ELF 头 5 字节，判断 so 是 32/64 位，避免把整个库读进内存。 */

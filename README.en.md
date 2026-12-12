@@ -8,7 +8,7 @@ QPlay is an open-source projection receiver that runs on **Android head units**.
 
 - License: AGPL-3.0
 - Head unit: Android 7.0+, both ABIs (arm64-v8a / armeabi-v7a)
-- Current version: **0.6.7** (versionCode 89)
+- Current version: **0.6.8** (versionCode 90)
 
 ### What's new in 0.5.8
 

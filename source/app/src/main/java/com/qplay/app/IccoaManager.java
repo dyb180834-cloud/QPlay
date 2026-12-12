@@ -329,6 +329,9 @@ public class IccoaManager {
     /** startAdvertise 调用计数：空转期第 2 次起不再逐条记录。 */
     private volatile int startAdvertiseCount = 0;
 
+    /** BLE 自检代数：防止延时停止误杀后来接手的正常兜底广播（见 {@link #bleSelfTest()}）。 */
+    private int selfTestGen = 0;
+
     /** 会话是否正在进行（手机连接中或已连接）。由连接回调维护，看门狗据此避让。 */
     private volatile boolean sessionActive = false;
 
@@ -1798,6 +1801,7 @@ public class IccoaManager {
             config = buildConfig();
         } catch (Throwable t) {
             log("✗ 配置构造失败: " + t);
+            BleAdvertiseStatus.selfTest("配置构造失败: " + t);
             return;
         }
         try {
@@ -2046,6 +2050,66 @@ public class IccoaManager {
             return;
         }
         scheduleAutoRefresh();
+    }
+
+    /**
+     * 设备信息页「BLE 自检」（0.6.8，issue #2）：显式发一条 10 秒的传统广播，
+     * 用于射频级诊断 —— 区分「芯片不支持广播 / 广播启动失败 / 广播正常但手机不识别」。
+     *
+     * <p>与正常兜底广播同一条路径（同帧、同序列号镜像），真实结果由 AdvertiseCallback
+     * 写进 {@link BleAdvertiseStatus}，设备信息页直接读。不依赖 SDK 已初始化：
+     * 没初始化也能测芯片能不能发广播（carId 缺失时临时随机，只作诊断帧）。
+     *
+     * <p>约束：会话中不自检（广播本就该停）；有线档不自检（静默是产品规则）；
+     * 热点闸仍然生效 —— 热点没开时如实报「被拦下」，不发一条注定连不上的帧。
+     * 10 秒后自动停止；期间若正常流程接手（startSeq 变化）或会话建立则不碰。
+     */
+    public void bleSelfTest() {
+        log("=== BLE 自检 ===");
+        if (sessionActive) {
+            BleAdvertiseStatus.selfTest("会话进行中：广播本就已停止，无需自检");
+            return;
+        }
+        if (usbLinkActive()) {
+            BleAdvertiseStatus.selfTest("有线档：无线广播保持静默，自检跳过");
+            return;
+        }
+        if (!fallbackAdvertiseAllowed()) {
+            BleAdvertiseStatus.selfTest("被热点闸拦下：车机热点未开启，自检不发（开启热点后重试）");
+            return;
+        }
+        if (fallback.isRunning()) {
+            BleAdvertiseStatus.selfTest("兜底广播已在运行：现在即可用 nRF Connect 扫 UUID 0xFCFB");
+            return;
+        }
+        if (carIdBytes == null || carIdBytes.length != 6) {
+            byte[] id = new byte[6];
+            new Random().nextBytes(id);
+            carIdBytes = id;
+            log("! 自检：carId 不可用，临时随机一个（仅诊断帧，手机端会当成陌生车机）");
+        }
+        final int gen = ++selfTestGen;
+        final boolean submitted;
+        try {
+            submitted = fallback.start(carIdBytes, false);
+        } catch (Throwable t) {
+            BleAdvertiseStatus.selfTest("自检异常: " + t);
+            log("✗ BLE 自检异常: " + t);
+            return;
+        }
+        final int seq = fallback.startSeq();
+        BleAdvertiseStatus.selfTest(submitted
+                ? "自检广播已提交，10 秒后自动停止；真实结果见 fallbackAdv（回调为准）"
+                : "自检未发出：原因见 fallbackAdv");
+        if (!submitted) return;
+        main.postDelayed(() -> {
+            if (gen != selfTestGen || sessionActive) return;
+            if (fallback.startSeq() == seq && fallback.isRunning()) {
+                fallback.stop();
+                log("BLE 自检结束：10 秒窗口到，兜底广播已停止");
+            }
+            BleAdvertiseStatus.selfTest("自检已结束：结果见 fallbackAdv（✓ 已启动 / ✗ 错误码）");
+        }, 10_000L);
     }
 
     /**
@@ -2460,6 +2524,7 @@ public class IccoaManager {
                     new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhzUpperBand());
         }
         boolean ok = adapter.startAdvertise();
+        BleAdvertiseStatus.sdk(ok);
         advertisingArmed = true;   // 起链流程已授权 → 允许看门狗延续「保持可被发现」；
                                    // 不看 ok：广播失败时也不能让看门狗彻底放弃重播
         // 空转期每次重播都会走到这里，30 秒一条没有判读价值；首次与「刚连上又掉了」
@@ -3183,13 +3248,34 @@ public class IccoaManager {
                 .setSupportedWorkModes(workMode);
         String apSsid = ApReusePrefs.ssid(appCtx);
         String apPwd = ApReusePrefs.password(appCtx);
+        UCarConfig result = null;
         if (ApReusePrefs.flag(appCtx) && "ap".equals(transport)
                 && ApReusePolicy.isValidSsid(apSsid) && ApReusePolicy.isValidPassphrase(apPwd)) {
-            cfgBuilder = cfgBuilder.setWifiSsid(apSsid).setWifiPassword(apPwd);
-            log("UCarConfig：声明车机热点凭据（ssid=" + ApReusePrefs.mask(apSsid) + " pwdLen="
-                    + (apPwd == null ? 0 : apPwd.length()) + "）—— official API 通道");
+            // SDK UCarConfig.Builder.setWifiSsid() 硬编码 SSID ≥ 9 字节（照搬 P2P DIRECT-xx 格式），
+            // 但 SoftAP 模式无此约束（WiFi 协议只要求 1..32）。用反射直接写字段绕过校验。
+            try {
+                java.lang.reflect.Field fSsid = UCarConfig.class.getDeclaredField("mSsid");
+                fSsid.setAccessible(true);
+                java.lang.reflect.Field fPwd = UCarConfig.class.getDeclaredField("mPassword");
+                fPwd.setAccessible(true);
+                UCarConfig cfg = cfgBuilder.build();
+                fSsid.set(cfg, apSsid);
+                fPwd.set(cfg, apPwd);
+                // 读回验证：反射写入后立刻读回，确认字段真的写进去了
+                String readBack = (String) fPwd.get(cfg);
+                if (!apPwd.equals(readBack)) {
+                    log("✗ 反射读回不一致：写入 pwdLen=" + apPwd.length()
+                            + " 读回 pwdLen=" + (readBack == null ? 0 : readBack.length()));
+                }
+                result = cfg;
+                log("UCarConfig：反射写入车机热点凭据（ssid=" + ApReusePrefs.mask(apSsid)
+                        + " pwdLen=" + (apPwd == null ? 0 : apPwd.length()) + "）—— 绕过 SDK 9 字节下限");
+            } catch (Throwable t) {
+                log("! 反射写入 SSID 失败，回退官方 API: " + t);
+                cfgBuilder = cfgBuilder.setWifiSsid(apSsid).setWifiPassword(apPwd);
+            }
         }
-        return cfgBuilder.build();
+        return result != null ? result : cfgBuilder.build();
     }
 
     private static int clamp(int v, int lo, int hi) {

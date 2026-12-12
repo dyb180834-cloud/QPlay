@@ -73,6 +73,17 @@ final class FallbackBleAdvertiser {
     private AdvertiseCallback callback;
     private boolean running = false;
 
+    /**
+     * 启动序号：每次 {@link #start} 自增。BLE 自检的延时停止用它判断
+     * 「现在跑的还是不是我启动的那一条」—— 正常流程（看门狗/重播）中途接手时序号已变，
+     * 自检的 10 秒停止就不能再碰它。
+     */
+    private int startSeq = 0;
+
+    int startSeq() {
+        return startSeq;
+    }
+
     /** 是否已因「数据过长」退化为只发主广播（不带扫描响应）。 */
     private boolean droppedScanResponse = false;
 
@@ -122,18 +133,21 @@ final class FallbackBleAdvertiser {
      */
     boolean start(byte[] carId, boolean sessionActive) {
         stop();
+        startSeq++;
         // 每次启动重置自救标志：本轮的失败要用本轮的条件重试。
         droppedScanResponse = false;
         retriedAfterBusy = false;
 
         if (carId == null || carId.length != CAR_ID_LENGTH) {
             log("✗ 兜底广播跳过：carId 非法");
+            BleAdvertiseStatus.fallback("✗ 跳过：carId 非法", false);
             return false;
         }
 
         BluetoothAdapter adapter = adapter();
         if (adapter == null || !adapter.isEnabled()) {
             log("✗ 兜底广播跳过：蓝牙未开启");
+            BleAdvertiseStatus.fallback("✗ 跳过：蓝牙未开启", false);
             return false;
         }
 
@@ -144,6 +158,7 @@ final class FallbackBleAdvertiser {
         BluetoothLeAdvertiser le = adapter.getBluetoothLeAdvertiser();
         if (le == null) {
             log("✗ 兜底广播跳过：BluetoothLeAdvertiser 不可用（未授予 BLUETOOTH_ADVERTISE 或芯片不支持 BLE 广播）");
+            BleAdvertiseStatus.fallback("✗ BluetoothLeAdvertiser 不可用（芯片不支持 BLE 广播或权限缺失）", false);
             return false;
         }
         advertiser = le;
@@ -201,6 +216,7 @@ final class FallbackBleAdvertiser {
             scanResponse = buildScanResponse(carName);
         } catch (Throwable t) {
             log("✗ 兜底广播数据构造失败: " + t);
+            BleAdvertiseStatus.fallback("✗ 数据构造失败: " + t, false);
             return false;
         }
 
@@ -215,6 +231,8 @@ final class FallbackBleAdvertiser {
             @Override
             public void onStartSuccess(AdvertiseSettings settingsInEffect) {
                 running = true;
+                BleAdvertiseStatus.fallback("✓ 已启动（传统广播）serial=" + (serialNum & 0xFF)
+                        + (droppedScanResponse ? "，无扫描响应" : ""), true);
                 log("✓ 兜底广播已启动（传统广播）：mode="
                         + (settingsInEffect == null ? "?" : settingsInEffect.getMode())
                         + " tx=" + (settingsInEffect == null ? "?" : settingsInEffect.getTxPowerLevel())
@@ -225,6 +243,7 @@ final class FallbackBleAdvertiser {
             @Override
             public void onStartFailure(int errorCode) {
                 running = false;
+                BleAdvertiseStatus.fallback("✗ 错误码 " + errorCode + "（" + describe(errorCode) + "）", false);
                 log("✗ 兜底广播启动失败：错误码 " + errorCode + "（" + describe(errorCode) + "）");
                 // 错误码 1 DATA_TOO_LARGE：老蓝牙栈装不下「主广播 + 扫描响应」两段 31 字节数据。
                 // 去掉扫描响应（只丢车机名，发现靠的是主广播里的 carId）再试一次。
@@ -257,6 +276,7 @@ final class FallbackBleAdvertiser {
             advertiser.startAdvertising(settings, advData, scanResponse, callback);
         } catch (Throwable t) {
             log("✗ 兜底广播异常（可能缺 BLUETOOTH_ADVERTISE 权限）: " + t);
+            BleAdvertiseStatus.fallback("✗ 异常（可能缺 BLUETOOTH_ADVERTISE 权限）: " + t, false);
             return false;
         }
         log("→ 兜底广播已提交（等服务端回调确认，日志随后给出真实结果）");
@@ -269,6 +289,7 @@ final class FallbackBleAdvertiser {
         advertiser = null;
         callback = null;
         running = false;
+        BleAdvertiseStatus.fallbackStopped();
         if (a == null || cb == null) return;
         try {
             a.stopAdvertising(cb);

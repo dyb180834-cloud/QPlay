@@ -9,6 +9,7 @@ import android.view.SurfaceView
 import com.andrerinas.openheadunit.main.ProjectionArbiter
 import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.AppLog
+import com.qplay.app.BleAdvertiseStatus
 import com.qplay.app.IccoaManager
 import com.ucar.vehiclesdk.UCarCommon
 import kotlinx.coroutines.channels.BufferOverflow
@@ -162,7 +163,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      */
     private val hotspotGate = HotspotAdvertiseGate(
         context = appContext,
-        apTransport = { manager.isApTransport },
+        apTransport = { manager.isApTransport() },
         onHotspotLost = { handleHotspotLost() },
         onHotspotRestored = {
             // **只刷新界面状态，绝不自动起链**：一起链 SDK 就会接管热点，不可复用时
@@ -298,6 +299,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      */
     override fun canAdvertise(): Boolean {
         val blocked = hotspotGate.blockedReason()
+        BleAdvertiseStatus.gate(gateNote(blocked))
         if (blocked == null) {
             val phase = _state.value.phase
             if (phase == Phase.WaitingForHotspot || phase == Phase.HotspotReady) {
@@ -327,10 +329,27 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      */
     override fun canAdvertiseForFallback(): Boolean {
         val blocked = hotspotGate.blockedReason()
+        BleAdvertiseStatus.gate(gateNote(blocked))
         if (blocked == null) return true
         AppLog.w("ICCOA: 兜底广播被热点闸拦下（$blocked）—— 不发")
         markWaitingForHotspot()
         return false
+    }
+
+    /**
+     * 设备信息页「BLE 自检」入口（0.6.8，issue #2）：交给 [IccoaManager.bleSelfTest]，
+     * 结果写进 [BleAdvertiseStatus]，设备信息页刷新即可读到。
+     */
+    fun bleSelfTest() {
+        manager.bleSelfTest()
+    }
+
+    /** 热点闸拦截原因 → 设备信息页可读文案（null = 放行）。 */
+    private fun gateNote(blocked: HotspotBlock?): String? = when (blocked) {
+        null -> null
+        HotspotBlock.Off -> "车机热点未开启"
+        HotspotBlock.Unknown -> "热点状态读不到（ROM 限制）"
+        HotspotBlock.Credentials -> "连接设置里热点名称/密码未配置"
     }
 
     /**

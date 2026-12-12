@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -1045,6 +1046,9 @@ class HomeFragment : Fragment() {
         // 建网 Tab 只在 CarLink 无线档显示（USB 档、CarLife/CarPlay 下无意义）。
         v.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility =
             if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
+        // 热点配置区跟随建网 Tab：有线档不显示。
+        v.findViewById<View>(R.id.carlink_hotspot_config)?.visibility =
+            if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = if (carlink) View.VISIBLE else View.GONE
@@ -1171,6 +1175,9 @@ class HomeFragment : Fragment() {
                 // 建网 Tab 只在无线档有意义，切 USB 时收起。
                 view?.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility =
                     if (wantUsb) View.GONE else View.VISIBLE
+                // 热点配置区跟随建网 Tab：有线档不显示。
+                view?.findViewById<View>(R.id.carlink_hotspot_config)?.visibility =
+                    if (wantUsb) View.GONE else View.VISIBLE
                 app.icocaBridge.switchLinkChannel(wantUsb)
                 // CarLife 之前完全没接这个 Tab：切了链路 CarLife 会话照旧跑在旧链路上，
                 // 用户看到的就是「切换无线和有线没区别」（2026-12-03）。这里把旧会话断掉，
@@ -1190,7 +1197,12 @@ class HomeFragment : Fragment() {
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wantAp = checkedId == R.id.carlink_wifi_hotspot
                 val newTransport = if (wantAp) "ap" else "p2p"
-                if (ApReusePrefs.transport(requireContext()) == newTransport) return@addOnButtonCheckedListener
+                if (ApReusePrefs.transport(requireContext()) == newTransport) {
+                    // 即使没切换，也同步一次可见性（首次渲染时可能没对上）
+                    view.findViewById<View>(R.id.carlink_hotspot_config)
+                        .visibility = if (wantAp) View.VISIBLE else View.GONE
+                    return@addOnButtonCheckedListener
+                }
                 if (wantAp) {
                     // 复用车机热点：flag 置回默认开（自愈历史上手动关过的存量设备）。
                     ApReusePrefs.setFlag(requireContext(), true)
@@ -1203,6 +1215,9 @@ class HomeFragment : Fragment() {
                 ApReusePrefs.setTransport(requireContext(), newTransport)
                 app.settings.nativeApTransport = if (wantAp) 1 else 0
                 app.settings.wifiConnectionMode = 3
+                // 联动热点配置区可见性
+                view.findViewById<View>(R.id.carlink_hotspot_config)
+                    .visibility = if (wantAp) View.VISIBLE else View.GONE
                 // transport 只在 SDK 首次初始化时读取；SDK 已起则必须重启才生效（同设置页）。
                 val sdkLive = app.icocaBridge.isSdkInitialized()
                 if (sdkLive) {
@@ -1218,6 +1233,53 @@ class HomeFragment : Fragment() {
                 AppLog.i("Home: CarLink 建网方式 → $newTransport")
             }
         }
+        // 车载热点内联配置（0.6.8）：选「车机热点」时显示名称/密码输入框，回车即保存。
+        val hotspotConfig = view.findViewById<View>(R.id.carlink_hotspot_config)
+        val ssidInput = view.findViewById<EditText>(R.id.carlink_hotspot_ssid)
+        val pwdInput = view.findViewById<EditText>(R.id.carlink_hotspot_password)
+        // 预填当前值
+        ssidInput.setText(ApReusePrefs.ssid(requireContext()).orEmpty())
+        pwdInput.setText(ApReusePrefs.password(requireContext()).orEmpty())
+        // 回车即保存
+        fun saveHotspotConfig() {
+            val ssid = ssidInput.text?.toString()?.trim().orEmpty()
+            val pwd = pwdInput.text?.toString()?.trim().orEmpty()
+            ApReusePrefs.setCredentials(requireContext(), ssid, pwd)
+            Settings(requireContext()).apply {
+                hotspotSsid = ssid
+                hotspotPassword = pwd
+            }
+            Toast.makeText(requireContext(), "已保存", Toast.LENGTH_SHORT).show()
+        }
+        // 失焦即保存：用户可能点别处而非回车。两字段预填当前值，失焦时读回即正确。
+        ssidInput.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveHotspotConfig()
+        }
+        pwdInput.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveHotspotConfig()
+        }
+        ssidInput.setOnEditorActionListener { v, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
+                saveHotspotConfig()
+                true
+            } else false
+        }
+        pwdInput.setOnEditorActionListener { v, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                saveHotspotConfig()
+                true
+            } else false
+        }
+        // 失焦即保存：用户可能点别处而非回车，两种路径都覆盖
+        ssidInput.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveHotspotConfig()
+        }
+        pwdInput.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveHotspotConfig()
+        }
+        // 初始可见性：按当前 transport 决定
+        val isAp = ApReusePrefs.transport(requireContext()) == "ap"
+        hotspotConfig.visibility = if (isAp) View.VISIBLE else View.GONE
         // 分辨率档（iCAR03，2026-11-17）：改档需重连生效。
         view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_resolution_tabs)?.let { tabs ->
             tabs.check(if (app.settings.castResolution == 1) R.id.cast_resolution_1080 else R.id.cast_resolution_2k)

@@ -52,6 +52,10 @@ class LocalOnlyHotspotManager(context: Context) : WirelessHotspotManager {
             "LocalOnlyHotspotManager.start must not run on the main thread"
         }
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
+        // LocalOnlyHotspotCallback 是 API 26+，低版本类加载会 NoClassDefFoundError。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            throw IOException("LocalOnlyHotspot 需要 Android 8.0+，当前系统版本不支持")
+        }
 
         val attempt = StartAttempt()
         synchronized(stateLock) {

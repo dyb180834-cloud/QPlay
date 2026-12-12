@@ -72,6 +72,18 @@
             android:textAllCaps="false"
             android:textSize="15sp"
             app:cornerRadius="16dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ble_self_test"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:minHeight="56dp"
+            android:text="@string/device_info_ble_self_test"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            app:cornerRadius="16dp" />
     </LinearLayout>
 
     <ScrollView

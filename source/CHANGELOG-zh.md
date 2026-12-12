@@ -1,3 +1,26 @@
+# QPlay 0.6.9（iCAR03 fork）— 2026-12-11
+
+## 修复
+
+- **Android 7.1.1（API 25）车机崩溃**：`LocalOnlyHotspotManager` 直接引用 `WifiManager.LocalOnlyHotspotCallback`（API 26+ 类），在 API 25 上类加载即 `NoClassDefFoundError` 崩溃（Meizu 15 等设备）。已在 `start()` 开头加 API 守卫，API < 26 时抛明确 IOException 而非闪退。
+
+# QPlay 0.6.8（iCAR03 fork）— 2026-12-11
+
+## 新增
+
+- **BLE 广播自检（issue #2）**：设备信息页新增 Bluetooth/BLE 段落——蓝牙芯片能力（multipleAdv / leAdvertiser / extendedAdv / offloadedFilter）、最近一次 SDK/兜底广播真实结果（含错误码）、热点闸判定，一目了然。新增「BLE 自检」按钮：显式发 10 秒传统广播，AdvertiseCallback 真实结果直接显示在报告里，用于射频级诊断（区分芯片不支持 / 广播失败 / 广播正常但手机不识别）。
+- **首页车载热点内联配置**：选「车机热点」时名称/密码输入框直接出现在首页，回车或失焦即保存，无需再去「连接设置」页。密码明文显示（方便用户核对，不防偷看）。
+- **SSID 9 字节下限绕过**：SDK `UCarConfig.Builder.setWifiSsid()` 硬编码 SSID ≥ 9 字节（照搬 P2P DIRECT-xx 格式），但 SoftAP 模式 WiFi 协议只要求 1~32。改用反射直接写字段绕过校验，短热点名（如 `iCAR03`）也能用。
+
+## 改进
+
+- 首页热点配置失焦即保存，覆盖「点别处没按回车」的用户习惯。
+
+## 构建
+
+- 版本：`0.6.8`（versionCode 90）。
+- 低安卓车机版（minSdk 15）和悬浮窗版由 GitHub Actions 在本 tag 的同一份源码上自动编译，包含本版全部特性（见下方变体入口）。
+
 # QPlay 0.6.7（iCAR03 fork）— 2026-12-10
 
 ## 修复

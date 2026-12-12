@@ -10,6 +10,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
+import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.google.android.material.appbar.MaterialToolbar
 import com.qplay.app.DeviceInfoReport
@@ -66,6 +67,21 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
         view.findViewById<View>(R.id.refresh_device_info).setOnClickListener {
             refresh()
             Toast.makeText(requireContext(), R.string.device_info_refreshed, Toast.LENGTH_SHORT).show()
+        }
+
+        // BLE 自检（0.6.8，issue #2）：显式发 10 秒传统广播，结果写进 BleAdvertiseStatus。
+        // 回调是异步的：提交后立刻刷一次（能看到「已提交」），3 秒后刷真实回调结果，
+        // 11 秒后刷自检结束态。页面已退出时不再刷新。
+        view.findViewById<View>(R.id.ble_self_test).setOnClickListener {
+            runCatching {
+                App.provide(requireContext()).icocaBridge.bleSelfTest()
+            }.onFailure {
+                Toast.makeText(requireContext(), "BLE self-test failed: $it", Toast.LENGTH_LONG).show()
+            }
+            refresh()
+            Toast.makeText(requireContext(), R.string.device_info_ble_self_test_started, Toast.LENGTH_LONG).show()
+            view.postDelayed({ if (isAdded) refresh() }, 3_000L)
+            view.postDelayed({ if (isAdded) refresh() }, 11_000L)
         }
     }
 }
