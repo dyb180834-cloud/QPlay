@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  workflows: write
 
 jobs:
   sync:
@@ -18,9 +17,26 @@ jobs:
           fetch-depth: 0
       - name: Merge upstream into fork
         run: |
+          set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream https://github.com/deku772/QPlay.git
+          git remote add upstream https://github.com/deku772/QPlay.git 2>/dev/null || git remote set-url upstream https://github.com/deku772/QPlay.git
           git fetch upstream master
-          git merge upstream/master -m "sync upstream"
+          # GITHUB_TOKEN 没有 workflows 权限，推送里带 .github/workflows 的改动会被 GitHub 拒绝，
+          # 因此合并后把这些文件恢复成本仓库自己的版本，只同步其余内容
+          git merge --no-ff --no-commit upstream/master || true
+          git reset -q HEAD -- .github/workflows
+          git checkout HEAD -- .github/workflows
+          git clean -fdq .github/workflows || true
+          if git ls-files -u | grep -q .; then
+            echo "::error::存在未解决冲突，放弃本次同步"
+            git merge --abort
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "上游没有新提交，跳过推送"
+            git merge --abort || true
+            exit 0
+          fi
+          git commit -m "sync upstream"
           git push origin HEAD:master
