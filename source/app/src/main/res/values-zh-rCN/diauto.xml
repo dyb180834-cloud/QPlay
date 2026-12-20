@@ -9,7 +9,7 @@
     <string name="da_ready">等待手机连接</string>
     <!-- 热点提示（iCAR03，2026-11-28）：仅提示、不强制。ap 模式热点开为正常态；p2p 模式热点开仅作建议。 -->
     <string name="hotspot_off_notice">车机热点已关闭，无线射频可用于投屏。</string>
-    <string name="hotspot_on_warning">提示：车机热点当前开启，可能与 Wi-Fi 直连抢射频。如无线连接失败，可关闭热点，或改用「车载热点」/「USB 有线」。</string>
+    <string name="hotspot_on_warning">检测到系统热点开着：会与 WLAN 直连抢射频。请先在系统设置里关闭热点，再点「连接」——App 无法替你关闭热点。</string>
     <string name="hotspot_ap_on_notice">车载热点模式：热点已开启。手机无需手动连接，点「连接」即可；请保持热点开启，建议用热点控制工具固定热点。</string>
     <!-- 首页车机 IP（iCAR03，2026-11-28）：WiFi 站点 IP + adb 端口 5555，免用其他工具查地址。 -->
     <string name="home_ip_label">车机 IP · ADB 端口</string>

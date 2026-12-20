@@ -8,7 +8,7 @@ QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 Car
 
 - 许可证：AGPL-3.0
 - 车机要求：Android 4.1+（Android 5.x 经 `__register_atfork` shim 支持），双 ABI（arm64-v8a / armeabi-v7a）
-- 当前版本：**0.8.13**（versionCode 125）
+- 当前版本：**0.8.15**（versionCode 127）
 
 ---
 

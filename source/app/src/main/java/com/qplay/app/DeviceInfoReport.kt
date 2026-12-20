@@ -90,6 +90,26 @@ object DeviceInfoReport {
         line("QUICK", "$versionName ($versionCode) | Android ${Build.VERSION.RELEASE} API ${Build.VERSION.SDK_INT} | "
                 + (if (process64) "64-bit" else "32-bit") + " | abi=$abis | libs=" + (if (libsOk) "OK" else "MISSING"))
 
+        // —— 顶部速览（0.8.15）：小屏车机翻页费劲、群友只能拍照 —— 关键结论集中在前几行，
+        // 一张截图拍完即可分诊；详细数据仍在下方各区块。
+        val bridge = try {
+            com.andrerinas.openheadunit.App.provide(app).icocaBridge
+        } catch (t: Throwable) { null }
+        val initResult = try { bridge?.manager?.sdkInitResult } catch (_: Throwable) { null }
+        section("Quick verdict — 拍照看这里")
+        line("sdkInitResult", when (initResult) {
+            null -> "not started (SDK 未初始化)"
+            1 -> "SUCCESS ★"
+            -1 -> "init threw (UnsatisfiedLinkError / SecurityException?)"
+            -2 -> "init() returned false"
+            else -> "FAILED errCode=$initResult"
+        })
+        line("advertiseArmed", bridge?.isAdvertiseArmed() ?: false)
+        line("sdkAdvertise", statusLine(BleAdvertiseStatus.sdkResult, BleAdvertiseStatus.sdkResultAt))
+        line("hotspotGateNow", bridge?.hotspotGateNoteNow() ?: "pass")
+        line("transport", if (ApReusePrefs.transport(app) == "ap") "车载热点 (AP)" else "WLAN 直连 (P2P)")
+        line("next", "详情看下方 BLE / Compatibility / USB 各区块；或「复制全部」发群")
+
         section("App")
         line("version", "$versionName ($versionCode)")
         line("package", app.packageName)
@@ -133,26 +153,20 @@ object DeviceInfoReport {
                 try { bt.isLeExtendedAdvertisingSupported } catch (t: Throwable) { "? ($t)" }
             } else "n/a (API<26)")
         }
-        line("sdkAdvertise", statusLine(BleAdvertiseStatus.sdkResult, BleAdvertiseStatus.sdkResultAt))
         line("fallbackAdv", statusLine(BleAdvertiseStatus.fallbackResult, BleAdvertiseStatus.fallbackResultAt))
         line("fallbackRunning", BleAdvertiseStatus.fallbackRunning)
         // 0.7.13（MTK 8321 报障实测教训）：旧的 hotspotGate 只读 sticky 记录（上次广播尝试时的判定），
         // 用户开热点后不刷新 —— 报告出现「界面显示已就绪 + gateNote 车机热点未开启」的自相矛盾，
         // 分诊时误导。现在三行拆开：建网方式 / 此刻实时闸判定 / 上次广播尝试时的闸判定；
         // advertiseArmed 用于区分「手机没连是因为还没人点连接」和「点了被拦」。
-        line("transport", if (ApReusePrefs.transport(app) == "ap") "车载热点 (AP)" else "WLAN 直连 (P2P)")
-        val bridge = try {
-            com.andrerinas.openheadunit.App.provide(app).icocaBridge
-        } catch (t: Throwable) { null }
-        line("hotspotGateNow", bridge?.hotspotGateNoteNow() ?: "pass")
         line("hotspotGateLastTry", BleAdvertiseStatus.gateNote ?: "pass")
-        line("advertiseArmed", bridge?.isAdvertiseArmed() ?: false)
         line("bleSelfTest", BleAdvertiseStatus.selfTestNote ?: "-")
         line("bleHint", "发现靠 BLE 广播(0xFCFB)，与 WiFi 无关；leAdvertiser=NULL 或错误码 5 = 芯片硬件限制")
 
         section("Compatibility verdict")
         line("sdkInit", if (Build.VERSION.SDK_INT >= 23) "ALLOWED (API>=23)"
                 else "ATTEMPTED (API<23: libqatfork.so atfork shim)")
+        // init 结果已提到顶部速览（sdkInitResult），此处不再重复。
         line("base64Shim", if (Build.VERSION.SDK_INT < 26) "ACTIVE (API<26: java.util.Base64 compat)"
                 else "not needed (API>=26)")
         line("p2p5g", if (process64) "allowed (64-bit process)" else "2.4G only (32-bit process)")

@@ -163,6 +163,12 @@ public class IccoaManager {
     private volatile boolean sdkInitialized = false;
     private volatile boolean sdkReady = false;
 
+    /** SDK init 结果（设备信息页诊断用）：0 = 未启动，1 = 成功，其他 = onInitFailed 的错误码，-1 = init 抛异常。 */
+    private volatile int sdkInitResult = 0;
+
+    /** 供设备信息页读取 [sdkInitResult]。 */
+    public int getSdkInitResult() { return sdkInitResult; }
+
     /**
      * libusbio 探测结果（issue #1）：true = 本机加载失败（32 位 Android ≤6 缺 LIBC_N 符号），
      * USB 有线（AOA）物理不可用。由 onInitSuccess 里的探测同步置位，之后只读。
@@ -2380,6 +2386,7 @@ public class IccoaManager {
                 @Override
                 public void onInitSuccess() {
                     log("★ onInitSuccess()");
+                    sdkInitResult = 1;
                     sdkReady = true;
                     sdkInitialized = true;   // ★ init-once 守门
                     // 0.7.18：USB 插拔监测点 + 主动授权请求随 SDK 就绪注册（不依赖 AapService 自启开关）。
@@ -2407,6 +2414,7 @@ public class IccoaManager {
 
                 @Override
                 public void onInitFailed(int errCode) {
+                    sdkInitResult = errCode;
                     log("✗ onInitFailed(" + errCode + ")"
                             + (errCode == 10001 ? " ← HandlerThread 启动失败" : ""));
                     // SDK 起不来 → 广播链路不能跟着哑掉，兜底广播照发。
@@ -2415,11 +2423,13 @@ public class IccoaManager {
             });
         } catch (Throwable t) {
             // init() 里最可能是 UnsatisfiedLinkError（原生库缺失 / 系统 < 6.0）或 SecurityException。
+            sdkInitResult = -1;
             log("✗ init() 抛异常: " + t);
             startFallbackRescue("SDK init 抛异常 " + t.getClass().getSimpleName());
             return;
         }
         if (!posted) {
+            sdkInitResult = -2;
             log("✗ init() 返回 false —— 任务未提交");
             startFallbackRescue("SDK init 未提交任务");
         }

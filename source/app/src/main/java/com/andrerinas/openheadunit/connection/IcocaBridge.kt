@@ -233,6 +233,13 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     }
 
     /**
+     * 无线档是否为「车载热点」模式 —— 只有这一档的热点状态才参与广播准入。WLAN 直连档的
+     * 热点检测只作首页提示用（车机检测不准也不该拦发现手机），不拦广播、不改阶段。
+     */
+    private fun isCarHotspotMode(): Boolean =
+        com.qplay.app.ApReusePrefs.transport(appContext) == "ap"
+
+    /**
      * 按热点实况刷新「等待热点 / 热点就绪」两态。**只改界面阶段，不碰 SDK**。
      *
      * 这是「热点开关归用户」的核心实现：热点开了只把状态推进到 [Phase.HotspotReady]（主屏变成
@@ -247,7 +254,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      * @return true = 热点已就绪
      */
     fun refreshHotspotReadiness(): Boolean {
-        val blocked = hotspotGate.blockedReason()
+        val blocked = if (isCarHotspotMode()) hotspotGate.blockedReason() else null
         val phase = _state.value.phase
         // 会话中 / 配对中 / 用户主动停机：界面阶段由各自的生命周期负责，这里不抢。
         val awaitingUser = !manager.isAdvertisingArmed && !manager.isPaused &&
@@ -290,6 +297,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      */
     private fun handleHotspotLost() {
         if (!started) return
+        if (!isCarHotspotMode()) return
         // 有线档不依赖热点（也不广播），热点关了不该把界面改写成「等待开启车载热点」。
         if (manager.isUsbLinkPreferred()) return
         if (manager.isPaused || isSessionConnected) return
@@ -310,7 +318,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      * 「连接」触发的，界面要跟着走。
      */
     override fun canAdvertise(): Boolean {
-        val blocked = hotspotGate.blockedReason()
+        val blocked = if (isCarHotspotMode()) hotspotGate.blockedReason() else null
         BleAdvertiseStatus.gate(gateNote(blocked))
         if (blocked == null) {
             val phase = _state.value.phase
@@ -340,7 +348,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      * [hotspotBlocked]，引导窗由 [canAdvertise] 负责，避免一条辅助广播反复打断用户。
      */
     override fun canAdvertiseForFallback(): Boolean {
-        val blocked = hotspotGate.blockedReason()
+        val blocked = if (isCarHotspotMode()) hotspotGate.blockedReason() else null
         BleAdvertiseStatus.gate(gateNote(blocked))
         if (blocked == null) return true
         AppLog.w("ICCOA: 兜底广播被热点闸拦下（$blocked）—— 不发")
@@ -725,9 +733,9 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
                 manager.isPaused -> Phase.Disconnected
                 // 有线档没有热点前置条件：不能因为热点开着就把界面写成「等待开启车载热点」。
                 manager.isUsbLinkPreferred() -> Phase.AwaitingUsb
-                // 断连后要重播，但热点闸正拦着：界面必须继续是「等待开启车载热点」，
+                // 断连后要重播，但车载热点闸正拦着：界面必须继续是「等待开启车载热点」，
                 // 否则会显示「等待手机连接」而实际上一条广播都没发出去。
-                hotspotGate.blockedReason() != null -> Phase.WaitingForHotspot
+                isCarHotspotMode() && hotspotGate.blockedReason() != null -> Phase.WaitingForHotspot
                 else -> Phase.Advertising
             }
             else -> return // 其它未识别的状态码：不改界面阶段

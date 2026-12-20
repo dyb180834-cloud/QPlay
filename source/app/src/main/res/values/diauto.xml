@@ -41,7 +41,7 @@
     <string name="da_ready">Waiting for your phone</string>
     <!-- 热点提示（iCAR03，2026-11-28）：仅提示、不强制。ap 模式热点开为正常态；p2p 模式热点开仅作建议。 -->
     <string name="hotspot_off_notice">Car hotspot is OFF — the wireless radio is free for projection.</string>
-    <string name="hotspot_on_warning">Tip: the car hotspot is ON and may compete with Wi-Fi Direct for the radio. If the wireless link fails, turn it off or switch to Car hotspot / USB.</string>
+    <string name="hotspot_on_warning">Heads-up: the system hotspot is ON and will compete with Wi-Fi Direct for the radio. Turn it off in system settings first, then tap Connect — the app cannot switch it off for you.</string>
     <string name="hotspot_ap_on_notice">Car hotspot mode: the hotspot is ON. No manual join needed - just tap Connect. Keep it on, and pin it with the hotspot control tool if possible.</string>
     <!-- 首页车机 IP（iCAR03，2026-11-28）：WiFi 站点 IP + adb 端口 5555，免用其他工具查地址。 -->
     <string name="home_ip_label">HEAD UNIT IP · ADB PORT</string>
