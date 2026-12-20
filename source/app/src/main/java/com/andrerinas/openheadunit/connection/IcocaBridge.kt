@@ -270,6 +270,18 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     fun bypassHotspotGate() = hotspotGate.bypass()
 
     /**
+     * 设备信息报告（0.7.13）用：热点闸**当前**实时判定，null = 当前放行。
+     *
+     * <p>与 [BleAdvertiseStatus.gateNote] 互补：那是**上次广播尝试时**的记录（stale）——
+     * 用户开热点后它不刷新，报告里会出现「界面已就绪 + gateNote 车机热点未开启」的自相矛盾
+     * （MTK 8321 报障实测，0.7.11 报告 2026-12-15 21:52）。
+     */
+    fun hotspotGateNoteNow(): String? = gateNote(hotspotGate.blockedReason())
+
+    /** 设备信息报告用：起链流程是否已授权广播（true = 用户点过「连接」/自动起链已跑过）。 */
+    fun isAdvertiseArmed(): Boolean = manager.isAdvertisingArmed
+
+    /**
      * 车载热点被关掉（系统广播驱动，不是广播请求驱动）。
      *
      * 已经发出去的广播帧不会因为热点关掉而消失，手机照样能扫到、能发起连接，然后死在入网 ——
@@ -485,6 +497,14 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
                 phase = if (manager.isUsbLinkPreferred()) Phase.AwaitingUsb else Phase.Advertising,
                 pinCode = null,
             )
+        }
+        if (!started) {
+            // reinitForResolution()/reinitForOrientation() 会 deInit SDK 并置 started=false。
+            // 此时「连接」必须重新走 start()（buildConfig + init），只调 manager.resumeLink()
+            // 会永远卡在 SDK 尚未就绪，直到杀进程。
+            AppLog.i("ICCOA: connect() — SDK was released for rebuild; start() with fresh init")
+            start()
+            return true
         }
         if (!manager.resumeLink()) {
             AppLog.w("ICCOA: connect() refused — SDK not ready")
@@ -722,9 +742,14 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         updatePhase(phase)
     }
 
+    /** 连接失败事件流（0.7.13）：错误码单发事件，UI 侧据此在 WLAN 直连反复建链失败时提示切换车载热点。 */
+    private val _connectFailed = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+    val connectFailed: SharedFlow<Int> get() = _connectFailed
+
     /** 连接失败：错误码是判断"为什么连不上"的关键，单独记一条醒目的日志。 */
     override fun onConnectFailed(errorCode: Int) {
         AppLog.w("ICCOA: connect failed, errorCode=$errorCode")
+        _connectFailed.tryEmit(errorCode)
     }
 
     override fun onPinCode(pinCode: String?, carDeviceName: String?) {

@@ -21,7 +21,7 @@ enum class BootRoute {
     /** 静默开着，但安装包里的车机固定参数不能用：打开界面（首页有提示）。 */
     UI_FOR_IDENTITY,
 
-    /** 静默开着、该等插线，但还没同意 VPN 授权：打开界面（授权框只能从界面弹）。 */
+    /** 静默开着、该等插线，但还没同意 VPN 授权、也用不了用户态协议栈：打开界面（授权框只能从界面弹）。 */
     UI_FOR_VPN,
 
     /** 静默开着、该等手机无线回连，但缺无线要的运行时权限：打开界面。 */
@@ -85,6 +85,7 @@ object SilentConnectPolicy {
      * 先等插线还是先等无线回连，沿用打开界面时的规则（[waitForCable]，见 [BootStartPolicy.waitForCable]）；
      * 系统没有本地热点（[hotspotSupported] 为假，安卓 8.0 以下）时用不了无线，照等插线走。
      * 凡是只有界面才补得上的前提（身份参数、VPN 授权、无线运行时权限）缺了，就打开界面，不在后台什么都不做。
+     * [userStackAvailable]：有线能走用户态协议栈（免 VPN），这时缺 VPN 授权也不妨碍后台等插线。
      */
     fun route(
         silent: Boolean,
@@ -93,16 +94,21 @@ object SilentConnectPolicy {
         vpnGranted: Boolean,
         wirelessPermissionsGranted: Boolean,
         hotspotSupported: Boolean,
+        userStackAvailable: Boolean,
     ): BootRoute = when {
         !silent -> BootRoute.OPEN_UI
         !identityLoaded -> BootRoute.UI_FOR_IDENTITY
-        waitForCable || !hotspotSupported -> wiredRoute(vpnGranted)
+        waitForCable || !hotspotSupported -> wiredRoute(vpnGranted, userStackAvailable)
         !wirelessPermissionsGranted -> BootRoute.UI_FOR_PERMISSIONS
         else -> BootRoute.SILENT_WIRELESS
     }
 
-    /** 改走等插线：有 VPN 授权就在后台等，没有就打开界面（授权框只能从界面弹）。 */
-    fun wiredRoute(vpnGranted: Boolean): BootRoute = if (vpnGranted) BootRoute.SILENT_WIRED else BootRoute.UI_FOR_VPN
+    /**
+     * 改走等插线：有 VPN 授权、或能走用户态协议栈（免 VPN）就在后台等；
+     * 两者都不行才打开界面（TUN 的授权框只能从界面弹）。
+     */
+    fun wiredRoute(vpnGranted: Boolean, userStackAvailable: Boolean): BootRoute =
+        if (vpnGranted || userStackAvailable) BootRoute.SILENT_WIRED else BootRoute.UI_FOR_VPN
 
     /**
      * 后台等待建立起来没有。[deadlineReached]：已经握了 [SETTLE_LIMIT_MS]。

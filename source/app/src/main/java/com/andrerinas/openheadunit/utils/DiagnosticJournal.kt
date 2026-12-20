@@ -79,4 +79,15 @@ internal object DiagnosticJournal {
         val memory = synchronized(recent) { recent.toList() }
         return (stored + memory).distinct().takeLast(MAX_LINES)
     }
+
+    /**
+     * 只取内存环形缓冲：不碰磁盘，UI 线程直接调也安全。
+     *
+     * <p>设备信息导出（0.7.11）用这个拿「最近连接会话」——[DiagnosticReport] 走的
+     * [snapshot] 会把两个 4MB 落盘文件整个 readLines，放在设备信息页会卡 UI。
+     */
+    fun recentSnapshot(): List<String> = synchronized(recent) { recent.toList() }
+
+    /** 轻量导出用：journal 当前落盘文件（可能不存在），读不读、读多少由调用方决定。 */
+    fun currentDiskFile(): File? = directory?.let { File(it, "current.log") }
 }

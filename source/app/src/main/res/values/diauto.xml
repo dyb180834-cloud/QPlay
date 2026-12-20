@@ -47,16 +47,39 @@
     <string name="home_ip_label">HEAD UNIT IP · ADB PORT</string>
     <string name="home_ip_address">%1$s:5555</string>
     <string name="home_ip_unavailable">No WiFi connection</string>
+    <!-- QQ 群（0.7.12 用户要求）：显示在首页 ADB 端口下面，报障/交流用。 -->
+    <string name="home_qq_group">QQ group: 1135896563</string>
+    <!-- Trouble-reporting guide (0.7.14): where to export the connection log. -->
+    <string name="home_log_guide">Can not connect? Open Settings -> View device info and copy/share the report (it includes the last connection log), then post it in the group.</string>
     <!-- 手机连接指南（iCAR03，2026-11-28）：OPPO/通用 + 小米 CarWith。 -->
     <string name="home_carlink_guide">PHONE SETUP GUIDE</string>
-    <string name="home_carlink_oppo">OPPO: Wi-Fi Direct only. Turn on phone Bluetooth -> pair with the car -> turn the car hotspot OFF -> pick the car in Car+.</string>
+    <string name="home_carlink_oppo">OPPO wireless: Car+ supports Wi-Fi Direct only (no car hotspot). Turn on phone Bluetooth -> pair with the car -> turn the car hotspot OFF -> pick the car in Car+.</string>
     <string name="home_carlink_xiaomi">Xiaomi CarWith: enable it in Settings -> Connection &amp; sharing -> pair with the car over Bluetooth -> turn the car hotspot OFF (Wi-Fi Direct) -> connect.</string>
-    <string name="home_carlink_all_android">In principle, any Android phone can connect to this head unit.</string>
+    <string name="home_carlink_all_android">Every Android phone (OPPO included) can connect over USB; for wireless, follow the steps below.</string>
+    <!-- 0.7.14: wired guide - use the car's USB data port; the phone's USB popup confirms a valid data connection. -->
+    <string name="home_carlink_wired">Wired: with a data cable, plug the phone into a USB data port of the car. Charge-only ports carry no data and will not connect.</string>
+    <string name="home_carlink_wired_check">After plugging in, the phone should pop up USB debugging / file-transfer options - that popup is what confirms a valid connection. No popup: try another USB port or another data cable.</string>
+    <string name="home_carlife_wired">CarLife wired: use a data cable to connect an Android phone to the head unit USB data port, then allow USB access on the phone.</string>
+    <string name="home_carlife_open">Tap Open projection below. QPlay switches the phone to AOA accessory mode and starts the CarLife+ video, touch and audio channels.</string>
+    <string name="home_carlife_tip">Open CarLife / Car+ on the phone if requested. If switching from another wired protocol fails, unplug and reconnect the cable once.</string>
+    <string name="home_carlife_wireless">CarLife wireless: put the car and the phone on the same Wi-Fi (the car joins the phone hotspot, or the phone joins the car hotspot).</string>
+    <string name="home_carlife_wireless_connect">Then open CarLife / Car+ on the phone and choose wireless. This unit discovers the phone automatically (UDP 7999 / 7240) and starts projection.</string>
+    <string name="home_carlife_wireless_tip">If the phone is never found, confirm both are on the same subnet. The unit Wi-Fi address is shown in the hint below; Hotspot settings opens the car hotspot page.</string>
+    <!-- Per-mode phone setup guide (0.7.1): CarPlay -> iPhone, HiCar -> Huawei/Honor. -->
+    <string name="home_carplay_iphone">iPhone: nothing to install. Pair the iPhone with the car under Settings → Bluetooth first.</string>
+    <string name="home_carplay_wireless">Wireless: join the car hotspot (or WLAN Direct) from the iPhone and CarPlay will discover the car; a USB cable also works.</string>
+    <string name="home_carplay_tip">If nothing shows up, check Settings → General → CarPlay on the iPhone.</string>
+    <string name="home_hicar_huawei">Huawei / Honor: open HiCar on the phone (Settings → More connections → HiCar, or the HiCar app).</string>
+    <string name="home_hicar_connect">Wireless: pair with the car Bluetooth first, then scan the QR code on this page with HiCar (or enter the connection code). Wired: plug in a USB cable.</string>
+    <string name="home_hicar_tip">HiCar works with Huawei / Honor phones only; for iPhone use the CarPlay tab.</string>
     <!-- 首页「软件更新检测升级」按钮（iCAR03，2026-11-28）：与设置页共用 UpdatePromptController。 -->
     <string name="home_update_check">Check for updates</string>
     <!-- 投屏分辨率档（iCAR03，2026-11-17）：主页直接选，2K 档把协商画布等比放大到长边 2560（默认）。 -->
     <string name="cast_res_2k">2K</string>
     <string name="cast_res_1080">1080p</string>
+    <string name="cast_res_720">720p</string>
+    <!-- 部分车机 Wi-Fi Direct 建不起数据链路（10008）：直连失败引导改车载热点（2026-12-17 用户要求）。 -->
+    <string name="carlink_p2p_fail_notice">If WLAN Direct fails to connect, switch to Car Hotspot mode.</string>
     <string name="cast_res_changed">Resolution changed — reconnect to apply.</string>
     <!-- 热点控制工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
 
@@ -87,7 +110,7 @@
     <string name="da_waiting_hotspot">Waiting for the car hotspot</string>
     <string name="da_waiting_hotspot_hint">The car is not advertising yet: Car hotspot mode is selected but the hotspot is off. Turn it on (and pin it) in system settings, come back and tap Connect.</string>
     <string name="da_hotspot_ready">Car hotspot ready</string>
-    <string name="da_hotspot_ready_hint">The car hotspot is on. Tap Connect to start advertising — QPlay never switches the hotspot on or off.</string>
+    <string name="da_hotspot_ready_hint">The car hotspot is on. Join it from your phone, then tap Connect below to start pairing — the PIN will appear here.</string>
     <string name="da_pair">Pair a phone</string>
     <string name="da_no_paired">Pair your phone with the car first. Return here when pairing is complete.</string>
     <string name="da_bluetooth_off">Turn on Bluetooth in the car’s settings to connect your phone.</string>
@@ -111,6 +134,9 @@
     <string name="cast_fps_quick">FPS</string>
     <string name="cast_fps_30">30fps</string>
     <string name="cast_fps_60">60fps</string>
+    <string name="auto_resume_label">Auto resume</string>
+    <string name="auto_resume_on">On (wired only)</string>
+    <string name="auto_resume_off">Off</string>
     <string name="da_legal">QPlay is an independent third-party open-source project, built on DiAuto Pro and Open Headunit. It is not affiliated with, authorized by or endorsed by BYD, ICCOA, Google, Xiaomi, OPPO, vivo or their trademark owners. ICCOA CarLink is an in-car connectivity standard jointly initiated by Xiaomi, OPPO and vivo; Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar are its three phone-side front ends, and QPlay is an independent receiver for it on the car side. All names and trademarks belong to their respective owners. This project is provided for learning and technical exchange only. Do not use it commercially. You are responsible for any consequences of its use.</string>
     <string name="hotspot_ap_off_notice">Car hotspot mode: the hotspot is OFF. Turn it on and pin it (system settings or the hotspot control tool), then come back to connect.</string>
     <string name="hotspot_ap_unknown_notice">Car hotspot mode: this head unit does not report the hotspot state. Please confirm it is ON and pinned in system settings.</string>
@@ -131,18 +157,18 @@
     <string name="mode_settings_hicar">HiCar settings</string>
     <string name="mode_settings_hicar_hint">Wired / wireless, car hotspot, band and Bluetooth address.</string>
     <string name="mode_settings_carlink">CarLink settings</string>
-    <string name="mode_settings_carlink_hint">Connection method, resolution and frame rate.</string>
+    <string name="mode_settings_carlink_hint">Connection method, resolution, frame rate and auto resume.</string>
     <string name="mode_settings_carplay">CarPlay settings</string>
     <string name="carplay_steps_title">Pairing steps</string>
     <string name="mode_settings_carplay_hint">iPhone Bluetooth pairing steps and hotspot tips.</string>
     <string name="hicar_bt_address_invalid">Invalid Bluetooth address format, expected AA:BB:CC:DD:EE:FF</string>
     <!-- 三模式各自的档位说明：切模式时同步换掉，并据此显示/隐藏对应的 Tab。 -->
     <string name="mode_hint_carlink">ICCOA CarLink (Xiaomi / OPPO / vivo) · wireless or USB · 2K / 1080p · 30 / 60 fps</string>
-    <string name="mode_hint_carlife">Baidu CarLife (Android) · wireless (same Wi-Fi) or USB cable (AOA) · resolution negotiated by the phone</string>
+    <string name="mode_hint_carlife">Baidu CarLife+ (Android) · wireless on the same Wi-Fi, or USB wired (AOA) · resolution controlled by the phone CarLife+ component · audio channel also in that component · OPPO phones need to download the Baidu CarLife+ component from the app store</string>
     <string name="mode_hint_carplay">Apple CarPlay (nothing to install on the iPhone) · Pair the iPhone with the car in Settings → Bluetooth first · Without Wi-Fi Direct, QPlay reuses the CAR HOTSPOT: turn it on in the car settings first and join it from the iPhone · MFi authentication is emulated in software</string>
     <string name="mode_switched">Switched to %1$s</string>
-    <string name="da_hint_carlife">Baidu CarLife: wireless — turn on the phone hotspot, join that Wi-Fi on the car, then open CarLife on the phone and it connects by itself; wired — plug the phone into the car\'s data port. No pairing code is needed on the car side.</string>
-    <string name="da_hint_carlife_wireless">Baidu CarLife wireless: this unit is at %1$s. Put the phone on the same Wi-Fi (or make the car join the phone hotspot), then open CarLife on the phone — it broadcasts to UDP 7999 here and connects by itself.</string>
+    <string name="da_hint_carlife">CarLife+ USB wired: connect a data cable, tap Open projection, and follow the phone prompts. No hotspot or pairing code is needed. Resolution is controlled by the phone CarLife+ component; the audio channel is also in that component. OPPO phones need to download the Baidu CarLife+ component from the app store.</string>
+    <string name="da_hint_carlife_wireless">Baidu CarLife+ wireless: this unit is at %1$s. Put the phone on the same Wi-Fi (or make the car join the phone hotspot), then open CarLife+ on the phone — it broadcasts to UDP 7999 here and connects by itself.</string>
 
     <!-- CarPlay 协议栈（wheelplay 移植）所需文案 -->
     <string name="host_large">Large</string>

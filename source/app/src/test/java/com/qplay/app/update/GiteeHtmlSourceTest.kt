@@ -31,18 +31,21 @@ class GiteeHtmlSourceTest {
     }
 
     @Test
-    fun `gold sample page picks the newest exact match`() {
+    fun `gold sample page normalizes old repo links to current base`() {
         val release = source(logs()).parsePage(fixture())
         assertEquals("0.1.10.1", release?.versionName)
-        // 金样本存档自上游 guo-zhc 仓库的真实页面（见 fixture 头注释）；0.2.1 起 fork 迁到
-        // deku772，生产端把相对链接统一重写到当前基址（UpdateSource.REPO_BASE_URL）——
-        // 断言按迁移后的基址写，顺带钉住「旧仓库页面也能归一到新基址」这一行为。
+        // 金样本存档自上游 guo-zhc/MiAuto 的真实页面（见 fixture 头注释），附件名仍是 MiAuto-*。
+        // 期望附件名已改为 QPlay-{tag去v}.apk，所以这份旧页面命不中精确匹配，走的是次选
+        // （第一个非 debug 候选）；精确匹配与取 max 由下面几个 QPlay-* 合成用例钉住。
+        // 0.2.1 起 fork 迁到 deku772/QPlay，生产端把相对链接统一重写到当前基址
+        // （UpdateSource.REPO_BASE_URL）—— 断言按迁移后的基址写、附件名保持存档原样，
+        // 顺带钉住「旧仓库页面也能归一到新基址」这一行为。
         assertEquals(
-            "https://gitee.com/deku772/MiAuto/releases/download/v0.1.10.1/MiAuto-0.1.10.1.apk",
+            "https://gitee.com/deku772/QPlay/releases/download/v0.1.10.1/MiAuto-0.1.10.1.apk",
             release?.apkUrl
         )
         assertEquals(
-            "https://gitee.com/deku772/MiAuto/raw/master/releases/MiAuto-0.1.10.1.apk.sha256",
+            "https://gitee.com/deku772/QPlay/raw/master/releases/MiAuto-0.1.10.1.apk.sha256",
             release?.sha256Url
         )
     }
@@ -50,21 +53,21 @@ class GiteeHtmlSourceTest {
     @Test
     fun `exact match wins over debug package and source archives`() {
         val html = """
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.10.1/MiAuto-0.1.10.1-debug.apk">debug</a>
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.10.1/MiAuto-0.1.10.1.apk">apk</a>
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.10.1/v0.1.10.1.zip">src</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.10.1/QPlay-0.1.10.1-debug.apk">debug</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.10.1/QPlay-0.1.10.1.apk">apk</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.10.1/v0.1.10.1.zip">src</a>
         """.trimIndent()
         val release = source(logs()).parsePage(html)
         assertEquals("0.1.10.1", release?.versionName)
-        assertTrue(release!!.apkUrl.endsWith("/MiAuto-0.1.10.1.apk"))
+        assertTrue(release!!.apkUrl.endsWith("/QPlay-0.1.10.1.apk"))
     }
 
     @Test
     fun `preview suffix tag is normalized and still selected`() {
-        // 合成用例①：tag 带 -preview 后缀（期望文件名由 tag 推导：MiAuto-0.1.11-preview.apk）
+        // 合成用例①：tag 带 -preview 后缀（期望文件名由 tag 推导：QPlay-0.1.11-preview.apk）
         val html = """
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.11-preview/MiAuto-0.1.11-preview.apk">preview</a>
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.9/MiAuto-0.1.9.apk">stable</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.11-preview/QPlay-0.1.11-preview.apk">preview</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.9/QPlay-0.1.9.apk">stable</a>
         """.trimIndent()
         val release = source(logs()).parsePage(html)
         assertEquals("0.1.11-preview", release?.versionName)
@@ -75,9 +78,9 @@ class GiteeHtmlSourceTest {
     fun `max is taken across exact matches regardless of DOM order`() {
         // DOM 顺序最新在前只是约定，代码层不信任它：按版本号取 max
         val html = """
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.9/MiAuto-0.1.9.apk">a</a>
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.10.1/MiAuto-0.1.10.1.apk">b</a>
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.8/MiAuto-0.1.8.apk">c</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.9/QPlay-0.1.9.apk">a</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.10.1/QPlay-0.1.10.1.apk">b</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.8/QPlay-0.1.8.apk">c</a>
         """.trimIndent()
         assertEquals("0.1.10.1", source(logs()).parsePage(html)?.versionName)
     }
@@ -86,7 +89,7 @@ class GiteeHtmlSourceTest {
     fun `debug-only asset list yields null`() {
         // 合成用例②：资产列表只有 debug 包（applicationId 是 com.qplay.app.debug，装上是另一个 App）
         val html = """
-            <a href="/guo-zhc/MiAuto/releases/download/v0.1.10.1/MiAuto-0.1.10.1-debug.apk">debug</a>
+            <a href="/deku772/QPlay/releases/download/v0.1.10.1/QPlay-0.1.10.1-debug.apk">debug</a>
         """.trimIndent()
         val logs = logs()
         assertNull(source(logs).parsePage(html))

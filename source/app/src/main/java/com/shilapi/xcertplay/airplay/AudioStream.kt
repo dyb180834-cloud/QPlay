@@ -224,6 +224,12 @@ object AudioStreamCodec {
         }
     }
 
+    /** CarPlay 音频能力掩码里的位；老 ROM 只宣告本地 HAL 真能用的采样率。 */
+    fun formatBit(sampleRateHz: Int, channels: Int): Int? =
+        PCM_FORMAT.entries.firstOrNull { it.value == (sampleRateHz to channels) }?.key?.toInt()
+
+    val PCM_RATES = intArrayOf(8_000, 16_000, 24_000, 32_000, 44_100, 48_000)
+
     private const val AAC_LC_44K_STEREO = 0x400000L
     private const val AAC_LC_48K_STEREO = 0x800000L
     private const val OPUS_MONO = 0x10000000L or 0x20000000L or 0x40000000L

@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- low 构建（老车机）额外覆写 contract 库的 minSdk；普通构建保持原列表。 -->
+    <!-- minSdk 16 主包；uses-sdk 覆写列表供 shizuku / openhc 等高 minSdk 库使用。-->
     <uses-sdk tools:overrideLibrary="${overrideLibraries}" />
 
     <queries>
@@ -531,12 +531,14 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
-        <!-- HiCar plug-in entry: the system starts MainActivity through this alias when a Huawei /
-             Honor phone is attached, so the receiver only wakes up for phones it can talk to. -->
+        <!-- 插线自动拉起（0.7.17 起默认启用）：任何匹配 usb_device_filter 的 USB 设备接入时
+             系统都会经此别名拉起 MainActivity（0.7.16 之前只匹配华为/荣耀，OPPO 等手机插线
+             毫无反应）。误拉（U 盘等）用设置 → 自动连接 → USB 拉起忽略列表拦；「插线时不再
+             弹窗」开关仍可整体关掉。 -->
         <activity-alias
             android:name="com.andrerinas.openheadunit.main.UsbAttachAlias"
             android:targetActivity="com.andrerinas.openheadunit.main.MainActivity"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />

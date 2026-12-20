@@ -9,6 +9,8 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
@@ -16,7 +18,9 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.connection.CheryCanKeyBridge
 import com.andrerinas.openheadunit.contract.KeyIntent
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.IntentFilters
@@ -24,12 +28,14 @@ import com.andrerinas.openheadunit.utils.Settings
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 
 class KeymapFragment : Fragment(), MainActivity.KeyListener {
 
     private lateinit var toolbar: MaterialToolbar
     private lateinit var recyclerView: RecyclerView
     private lateinit var keypressDebuggerTextView: TextView
+    private lateinit var canSniffText: TextView
     private lateinit var adapter: KeymapAdapter
     private lateinit var settings: Settings
     private val RESET_ITEM_ID = 1003
@@ -86,12 +92,75 @@ class KeymapFragment : Fragment(), MainActivity.KeyListener {
         recyclerView.adapter = adapter
 
         setupToolbar()
+        setupWheelControls(view)
 
         // Ensure fragment can receive key events
         view.isFocusableInTouchMode = true
         view.requestFocus()
         view.setOnKeyListener { _, _, event ->
             onKeyEvent(event)
+        }
+    }
+
+    /**
+     * 方控合并区（2026-12-13 用户要求）：转发开关 + CAN 键值填写 + 最近侦听值。
+     * 原来「方向盘按键转发」和「按键映射」是设置里两个入口，现在全收到这一页。
+     */
+    private fun setupWheelControls(view: View) {
+        canSniffText = view.findViewById(R.id.can_sniff_text)
+        refreshSniffText()
+
+        val wheelSwitch = view.findViewById<MaterialSwitch>(R.id.steering_wheel_switch)
+        wheelSwitch.isChecked = settings.steeringWheelMediaKeys
+        wheelSwitch.setOnCheckedChangeListener { _, isChecked ->
+            settings.steeringWheelMediaKeys = isChecked
+            // 与设置页保存路径一致：两条通道都立刻重算，不等下次重连。
+            // CAN 关掉时必须马上解绑并还原放行位，否则会拖着系统状态栏。
+            App.provide(requireContext()).steeringWheelKeyForwarder.refresh()
+            App.provide(requireContext()).cheryCanKeyBridge.refresh()
+            AppLog.i("Keymap: 方控转发 → $isChecked")
+        }
+
+        bindCanKeyField(view, R.id.can_key_previous, { settings.canKeyPrevious }) { settings.canKeyPrevious = it }
+        bindCanKeyField(view, R.id.can_key_next, { settings.canKeyNext }) { settings.canKeyNext = it }
+        bindCanKeyField(view, R.id.can_key_play_pause, { settings.canKeyPlayPause }) { settings.canKeyPlayPause = it }
+    }
+
+    /**
+     * CAN 键值输入框：回车或失焦即保存（与热点凭据一致的手感）。
+     * 映射是每次按键现读偏好，所以保存后立即生效，不需重连。
+     * 非法输入不静默吐掉：明确提示并回填原值。
+     */
+    private fun bindCanKeyField(view: View, id: Int, get: () -> Int, set: (Int) -> Unit) {
+        val field = view.findViewById<EditText>(id)
+        field.setText(get().toString())
+        val save = {
+            val parsed = field.text?.toString()?.trim().orEmpty().toIntOrNull()
+            if (parsed == null || parsed < 0 || parsed > 65535) {
+                Toast.makeText(requireContext(), R.string.can_key_invalid, Toast.LENGTH_SHORT).show()
+                field.setText(get().toString())
+            } else if (parsed != get()) {
+                set(parsed)
+                AppLog.i("Keymap: CAN 键值 id=$id → $parsed")
+                Toast.makeText(requireContext(), R.string.can_key_saved, Toast.LENGTH_SHORT).show()
+            }
+        }
+        field.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) save() }
+        field.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
+                save()
+                true
+            } else false
+        }
+    }
+
+    /** 侦听值只在 CAN 回调里更新（需投屏在线），这里回到页面时读一次就够。 */
+    private fun refreshSniffText() {
+        val key = CheryCanKeyBridge.lastCanKey
+        canSniffText.text = if (key == 0) {
+            getString(R.string.can_sniff_none)
+        } else {
+            getString(R.string.can_sniff_value, key)
         }
     }
 
@@ -173,6 +242,7 @@ class KeymapFragment : Fragment(), MainActivity.KeyListener {
 
     override fun onResume() {
         super.onResume()
+        refreshSniffText()
         val filter = IntentFilters.keyEvent
         filter.addAction("com.andrerinas.openheadunit.DEBUG_KEY")
         ContextCompat.registerReceiver(requireContext(), keyCodeReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)

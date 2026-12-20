@@ -102,6 +102,41 @@ class CommManager(
      *         framework have it - Back must still close the mirror when no session exists.
      */
     fun sendKey(keyCode: Int, isPress: Boolean, downTime: Long? = null, source: String = "unknown"): Boolean {
+        // CarLife 模式：方控直接转发到 CarLife+ 的硬按键通道（0x68008）。
+        val carlifeActive = runCatching {
+            com.andrerinas.openheadunit.carlife.CarLifePlusBridge.isRunning()
+        }.getOrDefault(false)
+        val carlifeSessionActive = runCatching {
+            com.andrerinas.openheadunit.carlife.CarLifeManager.isSessionActive()
+        }.getOrDefault(false)
+        AppLog.i("CommManager: sendKey keyCode=$keyCode isPress=$isPress src=$source carlifeRunning=$carlifeActive carlifeSession=$carlifeSessionActive")
+        if (carlifeActive || carlifeSessionActive) {
+            // ★ 2026-12-18：0x68008 是一次一条的按键事件（无 down/up 语义，openlife-rs InputEvent::Key 同构）。
+            //   此前 down/up 各发一条、CAN 抖动还会重复，播放/暂停的本地交替逻辑被多次翻转、
+            //   互相抵消（实车表现：暂停一下就灵，恢复要按很多次）。
+            //   接入 KeyDebouncePolicy 去重 + 只在按下时发送，一次物理按压 = 一条按键。
+            val isMedia = isMediaKey(keyCode)
+            val state = keyStates[keyCode] ?: KeyDebouncePolicy.KeyState()
+            val decision = KeyDebouncePolicy.decide(
+                state = state,
+                isPress = isPress,
+                downTime = downTime,
+                isMediaKey = isMedia,
+                now = SystemClock.elapsedRealtime()
+            )
+            keyStates[keyCode] = decision.state
+            if (!decision.forward) {
+                AppLog.v("CommManager: Dropping key $keyCode (isPress=$isPress, src=$source) - ${decision.dropReason}")
+                return true  // 同一物理按压的重复到达：视为已消费，不再透传
+            }
+            if (!isPress) return true  // 只在按下时发；抬起仅维护去重状态
+            val sent = runCatching {
+                com.andrerinas.openheadunit.carlife.CarLifePlusBridge.sendHardKey(keyCode)
+            }.getOrDefault(false)
+            AppLog.i("CommManager: TX Key -> CarLife+=$keyCode (isPress=$isPress) src=$source -> $sent")
+            return sent
+        }
+
         // QPlay runs ICCOA only. The gate asks the ICCOA session directly; the AA
         // TransportStarted check below can no longer be true and is kept only to preserve
         // the original gate shape ("either link up").

@@ -90,6 +90,19 @@ public class AOAConnectManager {
         }
     }
 
+    /**
+     * 有线扫描轮询线程是否在跑（0.7.16 报障分诊用）。
+     *
+     * <p>CarLink 有线认线靠 {@code AOAConnectThread} 每秒 {@code scanUsbDevices()} 读
+     * {@code UsbManager.getDeviceList()}；这条线程没起来时，插线期间日志里不会出现任何
+     * {@code device count / vid / pid} 行 —— 与「车机根本没枚举到手机」的表现完全一样。
+     * 设备信息报告据此区分两种情况，避免继续按物理接触不良排查。
+     */
+    public boolean isConnectThreadRunning() {
+        AOAConnectThread t = mAOAConnectThread;
+        return t != null && t.isAlive();
+    }
+
     public void startAOAConnectThread() {
         try {
             // ★ 2026-12-03：幂等。startConnectThread() 有两个入口 —— ConnectService.onCreate

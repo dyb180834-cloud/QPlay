@@ -16,7 +16,7 @@
     <string name="remove">제거</string>
     <string name="usb">USB</string>
     <string name="wifi">Wi-Fi</string>
-    <string name="dpi">픽셀 밀도(DPI)</string>
+
     <string name="mic_sample_rate">마이크 샘플링 레이트</string>
     <string name="keymap">키 매핑</string>
     <string name="night_mode">다크 모드(CarWith)</string>
@@ -388,7 +388,7 @@
     <string name="wifi_disconnect_toast">Android Auto 연결 끊김: 무선 Android Auto를 사용하는 경우 휴대폰 Wi-Fi 설정에서 \"네트워크 전환\" 또는 \"네트워크 가속\"을 비활성화하세요</string>
     <string name="reset_usb_option">USB 연결 초기화</string>
     <string name="reset_usb_timeout">USB 기기를 찾을 수 없습니다. 연결을 확인하세요.</string>
-    <string name="notification_service_running">Open Headunit 실행 중</string>
+    <string name="notification_service_running">QPlay 실행 중</string>
     <string name="notification_projection_active">Android Auto 화면 출력 중</string>
     <string name="shortcut_connect_title">연결</string>
     <string name="shortcut_connect_desc">최근 사용한 휴대폰에 자동 연결</string>
@@ -594,7 +594,7 @@
     <string name="use_libusb_description">USB 통신에 libusb를 사용합니다. 비활성화 시 Android 표준 USB API를 사용합니다.</string>
     <string name="btn_show_qr">QR 코드 표시</string>
     <string name="renderer_fallback_surface">영상이 계속 멈춰서 이번 세션 동안 화면을 SurfaceView로 전환했습니다. 안정적이면 설정에서 뷰 모드를 SurfaceView로 지정하세요.</string>
-    <string name="dpi_resolution_over_panel_warning">선택한 해상도(%1$s)가 패널보다 높습니다. %2$s로 제한되며 DPI도 이에 맞춰 계산됩니다. 화면이 이상하면 권장 해상도(%2$s)를 사용하세요.</string>
+
     <string name="renderer_confirm_question">Android Auto 화면이 보이나요?</string>
     <string name="renderer_confirm_yes">예</string>
     <string name="renderer_confirm_switch">렌더러 전환</string>
@@ -705,15 +705,15 @@
     <string name="onb_gps_phone">연결된 휴대폰</string>
     <string name="onb_do_it_later">나중에 하기</string>
     <string name="onb_display_dpi_label">Android Auto 크기</string>
-    <string name="onb_dpi_small">작게</string>
-    <string name="onb_dpi_medium">중간</string>
-    <string name="onb_dpi_large">크게</string>
+
+
+
     <string name="onb_appearance_more_hint">설정에서 더 많은 다크 모드 옵션을 찾을 수 있습니다.</string>
     <string name="onb_automation_more_hint">자동 연결 및 자동 시작 설정에서 더 많은 옵션을 찾을 수 있습니다.</string>
-    <string name="onb_dpi_help">DPI를 높이면 Android Auto의 아이콘과 글자가 커져 화면에 표시되는 양이 줄어듭니다. 낮추면 작아져 더 많이 표시됩니다. Android Auto에 연결할 때 적용됩니다.</string>
+
     <string name="onb_change_later">나중에 설정에서 변경할 수 있습니다.</string>
-    <string name="dpi_automatic">자동</string>
-    <string name="dpi_automatic_desc">기기 밀도 사용</string>
+
+
     <string name="onb_conn_usb_label">USB (또는 어댑터)</string>
     <string name="onb_connection_self_detail">자율 모드는 휴대전화를 연결하지 않고 이 기기에서 Android Auto를 실행하므로 기본 탭에서 USB 및 WiFi 옵션이 숨겨집니다.</string>
     <string name="connection_kind_all">모두</string>
@@ -727,9 +727,9 @@
     <string name="resolution_high_bandwidth_message">이 해상도는 훨씬 많은 대역폭을 사용하며 안정적인 연결(양호한 5GHz WiFi 또는 안정적인 USB)이 필요합니다. 지연이 있으면 더 낮은 해상도를 선택하세요.</string>
     <string name="resolution_use_anyway">그래도 사용</string>
     <string name="resolution_use_recommended">권장값 사용</string>
-    <string name="dpi_automatic_desc_format">기기 밀도를 사용합니다 (%1$d DPI)</string>
-    <string name="dpi_input_hint">DPI</string>
-    <string name="onb_dpi_huge">매우 크게</string>
+
+
+
     <string name="onb_vehicle_title">내 차</string>
     <string name="onb_vehicle_input_hint">브랜드 또는 이름</string>
     <string name="onb_vehicle_help_aa">이 이름은 Android Auto로 전송됩니다. 휴대전화의 연결 기록과 Android Auto 시작 화면에 표시됩니다.</string>
@@ -823,12 +823,12 @@
         <item>Volkswagen</item>
         <item>Volvo</item>
     </string-array>
-    <string name="dpi_size_s">S</string>
-    <string name="dpi_size_m">M</string>
-    <string name="dpi_size_l">L</string>
-    <string name="dpi_size_xl">XL</string>
-    <string name="onb_dpi_recommended">Recommended for your screen: %1$d dpi</string>
-    <string name="dpi_value_format">%1$d DPI</string>
+
+
+
+
+
+
     <string name="pixel_aspect_ratio">Pixel aspect ratio</string>
     <string name="enter_pixel_aspect_ratio_value">Pixel aspect ratio x10000 (10000 = square pixels)</string>
     <string name="cannot_open_settings">Could not open system settings</string>

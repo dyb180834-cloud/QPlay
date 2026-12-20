@@ -31,14 +31,14 @@ class GiteeApiSourceTest {
                 "assets": [
                   {"name": "v0.1.10.1.zip", "browser_download_url": "https://gitee.com/attachments/v0.1.10.1.zip"},
                   {"name": "v0.1.10.1.tar.gz", "browser_download_url": "https://gitee.com/attachments/v0.1.10.1.tar.gz"},
-                  {"name": "MiAuto-0.1.10.1-debug.apk", "browser_download_url": "https://gitee.com/attachments/MiAuto-0.1.10.1-debug.apk"},
-                  {"name": "MiAuto-0.1.10.1.apk", "browser_download_url": "https://gitee.com/attachments/MiAuto-0.1.10.1.apk"}
+                  {"name": "QPlay-0.1.10.1-debug.apk", "browser_download_url": "https://gitee.com/attachments/QPlay-0.1.10.1-debug.apk"},
+                  {"name": "QPlay-0.1.10.1.apk", "browser_download_url": "https://gitee.com/attachments/QPlay-0.1.10.1.apk"}
                 ]
               },
               {
                 "tag_name": "v0.1.9",
                 "assets": [
-                  {"name": "MiAuto-0.1.9.apk", "browser_download_url": "https://gitee.com/attachments/MiAuto-0.1.9.apk"}
+                  {"name": "QPlay-0.1.9.apk", "browser_download_url": "https://gitee.com/attachments/QPlay-0.1.9.apk"}
                 ]
               }
             ]
@@ -48,10 +48,10 @@ class GiteeApiSourceTest {
         assertEquals(2, releases.size)
         val max = VersionComparator.max(releases)
         assertEquals("0.1.10.1", max?.versionName)
-        assertEquals("https://gitee.com/attachments/MiAuto-0.1.10.1.apk", max?.apkUrl)
-        // sha256 一律按 fork 基址拼（GiteeApiSource.RAW_BASE_URL，0.2.1 起为 deku772）。
+        assertEquals("https://gitee.com/attachments/QPlay-0.1.10.1.apk", max?.apkUrl)
+        // sha256 一律按 fork 基址拼（GiteeApiSource.RAW_BASE_URL，0.2.1 起为 deku772/QPlay）。
         assertEquals(
-            "https://gitee.com/deku772/MiAuto/raw/master/releases/MiAuto-0.1.10.1.apk.sha256",
+            "https://gitee.com/deku772/QPlay/raw/master/releases/QPlay-0.1.10.1.apk.sha256",
             max?.sha256Url
         )
     }
@@ -63,7 +63,7 @@ class GiteeApiSourceTest {
               {
                 "tag_name": "v0.1.10.1",
                 "assets": [
-                  {"name": "MiAuto-0.1.10.1-debug.apk", "browser_download_url": "https://gitee.com/attachments/debug.apk"}
+                  {"name": "QPlay-0.1.10.1-debug.apk", "browser_download_url": "https://gitee.com/attachments/debug.apk"}
                 ]
               }
             ]
@@ -79,7 +79,7 @@ class GiteeApiSourceTest {
     fun `missing tag or assets are skipped`() {
         val json = """
             [
-              {"tag_name": "", "assets": [{"name": "MiAuto-.apk", "browser_download_url": "u"}]},
+              {"tag_name": "", "assets": [{"name": "QPlay-.apk", "browser_download_url": "u"}]},
               {"tag_name": "v0.1.9"},
               {"name": "not a release"}
             ]

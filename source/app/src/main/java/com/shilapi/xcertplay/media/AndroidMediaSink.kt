@@ -2,6 +2,7 @@ package com.shilapi.xcertplay.media
 
 import android.media.AudioAttributes
 import android.media.AudioFormat as AndroidAudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaCodecList
@@ -17,6 +18,7 @@ import com.shilapi.xcertplay.airplay.MicrophoneCounters
 import com.shilapi.xcertplay.airplay.toHexString
 import java.io.Closeable
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.Executors
@@ -485,12 +487,12 @@ private class VideoDecoder(
     }
 
     private fun createDecoder(mime: String): MediaCodec {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP &&
             mime == MediaFormat.MIMETYPE_VIDEO_HEVC &&
             preferSoftwareHevcDecoder
         ) {
             val software = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull {
-                !it.isEncoder && it.isSoftwareOnly && mime in it.supportedTypes
+                !it.isEncoder && VideoCodecNames.isSoftware(it) && mime in it.supportedTypes
             }
             if (software != null) {
                 try {
@@ -549,7 +551,13 @@ private class VideoDecoder(
             dequeue = { codec.dequeueInputBuffer(INPUT_TIMEOUT_US) },
         )
         if (index < 0) { recover("video decoder input stalled"); return }
-        val input = checkNotNull(codec.getInputBuffer(index)) { "Decoder input buffer unavailable" }
+        @Suppress("DEPRECATION")
+        val input = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            codec.getInputBuffer(index)
+        } else {
+            codec.inputBuffers[index]
+        }
+        checkNotNull(input) { "Decoder input buffer unavailable" }
         input.clear()
         if (annexB.size <= input.remaining()) {
             input.put(annexB)
@@ -686,6 +694,10 @@ private class AudioRenderer(
     private var droppedPacketsLogged = false
     private var firstAacPayloadLogged = false
     private var firstOpusShortPacketLogged = false
+    private var softwareDecoder: SoftwareOpusDecoder? = null
+    private var softwarePcm = ShortArray(0)
+    private var softwareBytes = ByteBuffer.allocate(0).order(ByteOrder.LITTLE_ENDIAN)
+    private var softwareFailureLogged = false
     private var firstInputQueuedLogged = false
     private var inputQueued = 0
     private var inputDropped = 0
@@ -745,7 +757,7 @@ private class AudioRenderer(
         try {
             when (format.codec) {
                 AudioCodecKind.AAC_LC -> configureCodec(MediaFormat.MIMETYPE_AUDIO_AAC)
-                AudioCodecKind.OPUS -> configureCodec(MediaFormat.MIMETYPE_AUDIO_OPUS)
+                AudioCodecKind.OPUS -> configureOpus()
                 AudioCodecKind.LPCM -> Unit
             }
             createTrack()
@@ -805,6 +817,44 @@ private class AudioRenderer(
         }
     }
 
+    /**
+     * 优先走 MediaCodec；ROM 根本没有 Opus 解码器时退回 Concentus 软件解码。
+     * Android 4.4 没有 Opus 解码器，不兜底的话语音、Siri 与通话会被静默丢弃。
+     */
+    private fun configureOpus() {
+        configureCodec(MediaFormat.MIMETYPE_AUDIO_OPUS)
+        if (codec != null) {
+            report("Audio: Opus backend=mediacodec")
+            return
+        }
+        val channels = maxOf(1, format.channels)
+        val decoder = SoftwareOpusDecoder.create(format.sampleRate, channels)
+        if (decoder == null) {
+            report("Audio: no Opus decoder for rate=${format.sampleRate} channels=$channels")
+            return
+        }
+        // libopus 规定最大帧长为 120 ms。
+        val frameCapacity = (format.sampleRate.toLong() * 120 / 1000).toInt().coerceAtLeast(1)
+        softwarePcm = ShortArray(frameCapacity * channels)
+        softwareBytes = ByteBuffer.allocate(softwarePcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        softwareDecoder = decoder
+        report("Audio: Opus backend=${decoder.backend} rate=${format.sampleRate} channels=$channels")
+    }
+
+    private fun feedSoftware(decoder: SoftwareOpusDecoder, payload: ByteArray) {
+        val samples = decoder.decode(payload, 0, payload.size, softwarePcm)
+        if (samples <= 0) {
+            if (!softwareFailureLogged) {
+                softwareFailureLogged = true
+                report("Audio: software Opus decode failed code=$samples bytes=${payload.size}")
+            }
+            return
+        }
+        softwareBytes.clear()
+        for (index in 0 until samples * decoder.channels) softwareBytes.putShort(softwarePcm[index])
+        writePcm(softwareBytes.array(), 0, samples * decoder.channels * 2)
+    }
+
     private fun createTrack() {
         val encoding = AndroidAudioFormat.ENCODING_PCM_16BIT
         val channelMask = if (format.channels >= 2) AndroidAudioFormat.CHANNEL_OUT_STEREO
@@ -817,20 +867,13 @@ private class AudioRenderer(
         val plan = MediaAudioBuffer.plan(format.audioType, format.sampleRate, format.channels, minBuffer, mediaBufferMillis)
         val frameBytes = if (format.channels >= 2) 4 else 2
         bytesPerSecond = format.sampleRate * frameBytes
-        val built = AudioTrack.Builder()
-            .setAudioAttributes(audioAttributes())
-            .setAudioFormat(
-                AndroidAudioFormat.Builder()
-                    .setEncoding(encoding)
-                    .setSampleRate(format.sampleRate)
-                    .setChannelMask(channelMask)
-                    .build(),
-            )
-            .setBufferSizeInBytes(plan.trackBufferBytes)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+        val built = createTrackCompat(encoding, channelMask, plan.trackBufferBytes)
         track = built
-        val capacityBytes = built.bufferSizeInFrames * frameBytes
+        val capacityBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            built.bufferSizeInFrames * frameBytes
+        } else {
+            plan.trackBufferBytes
+        }
         startThresholdBytes = MediaAudioBuffer.startBytesFor(plan.startBytes, capacityBytes, PREBUFFER_WRITE_CHUNK_BYTES)
         report("Audio: ready audioType=${format.audioType} codec=${format.codec} " +
             "rate=${format.sampleRate} channels=${format.channels} " +
@@ -841,6 +884,54 @@ private class AudioRenderer(
                 "codec=${format.codec} " +
                 "rate=${format.sampleRate} channels=${format.channels} " +
                 "buffer=${capacityBytes * 1000L / bytesPerSecond}ms start=${startThresholdBytes * 1000L / bytesPerSecond}ms",
+        )
+    }
+
+    /**
+     * Android 6 以上优先 usage/contentType 的 Builder；老 ROM 拒绝或返回未初始化轨时
+     * 退回 STREAM_MUSIC 旧构造，Android 6 以下直接走旧构造（Builder 是 API 23）。
+     */
+    private fun createTrackCompat(encoding: Int, channelMask: Int, bufferBytes: Int): AudioTrack {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            @Suppress("DEPRECATION")
+            return AudioTrack(
+                AudioManager.STREAM_MUSIC,
+                format.sampleRate,
+                channelMask,
+                encoding,
+                bufferBytes,
+                AudioTrack.MODE_STREAM,
+            )
+        }
+        return LegacyAudioFallback.build(
+            createLegacy = {
+                AudioTrack.Builder()
+                    .setAudioAttributes(audioAttributes())
+                    .setAudioFormat(
+                        AndroidAudioFormat.Builder()
+                            .setEncoding(encoding)
+                            .setSampleRate(format.sampleRate)
+                            .setChannelMask(channelMask)
+                            .build(),
+                    )
+                    .setBufferSizeInBytes(bufferBytes)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+            },
+            isInitialized = { it.state == AudioTrack.STATE_INITIALIZED },
+            release = { it.release() },
+            createFallback = {
+                Log.w(TAG, "AudioTrack.Builder rejected by this ROM; falling back to legacy stream track")
+                @Suppress("DEPRECATION")
+                AudioTrack(
+                    AudioManager.STREAM_MUSIC,
+                    format.sampleRate,
+                    channelMask,
+                    encoding,
+                    bufferBytes,
+                    AudioTrack.MODE_STREAM,
+                )
+            },
         )
     }
 
@@ -962,7 +1053,11 @@ private class AudioRenderer(
         format.timestampMicros(sample)
 
     private fun feedCodec(payload: ByteArray, presentationTimeUs: Long) {
-        val codec = codec ?: return
+        val codec = codec
+        if (codec == null) {
+            softwareDecoder?.let { feedSoftware(it, payload) }
+            return
+        }
         // DiPlay #618/#644: drain queued output and retry this packet instead of dropping it
         // after one 10 ms wait. Keep the audio budget below the video's 500 ms budget.
         val index = DecoderInputPump.acquire(
@@ -981,7 +1076,12 @@ private class AudioRenderer(
             }
             return
         }
-        val input = codec.getInputBuffer(index) ?: return
+        @Suppress("DEPRECATION")
+        val input = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            codec.getInputBuffer(index)
+        } else {
+            codec.inputBuffers[index]
+        } ?: return
         input.clear()
         if (payload.size <= input.remaining()) {
             input.put(payload)
@@ -1023,7 +1123,12 @@ private class AudioRenderer(
                         }
                     }
                     if (size > 0) {
-                        val output = codec.getOutputBuffer(index)
+                        @Suppress("DEPRECATION")
+                        val output = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            codec.getOutputBuffer(index)
+                        } else {
+                            codec.outputBuffers[index]
+                        }
                         if (output != null) {
                             if (size > pcm.size) pcm = ByteArray(size)
                             output.position(info.offset)
@@ -1171,6 +1276,8 @@ private class AudioRenderer(
 
     @Synchronized
     private fun release() {
+        softwareDecoder?.close()
+        softwareDecoder = null
         val codec = codec
         this.codec = null
         if (codec != null) {

@@ -46,7 +46,7 @@
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:importantForAccessibility="no"
-                android:src="@mipmap/ic_launcher" />
+                android:src="@drawable/ic_qplay_tree" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -116,7 +116,7 @@
             android:orientation="vertical"
             android:padding="20dp">
 
-            <!-- ── 投屏模式（CarLink / CarPlay；CarLife 于 2026-12-04 下线） ── -->
+            <!-- ── 投屏模式（固定顺序：CarLink / CarLife 有线 / HiCar / CarPlay） ── -->
             <TextView
                 android:id="@+id/mode_selection_title"
                 android:layout_width="match_parent"
@@ -145,43 +145,42 @@
                     android:textColor="@color/da_text"
                     android:textSize="15sp" />
 
-                <!-- CarLife 档 2026-12-04 下线（用户决定只做 CarLink + CarPlay）：
-                     无线必须由用户在手机「车+ 车连」里手点、USB 有线声音未解决，
-                     入口先隐藏，代码与布局保留以便日后恢复（改成 visible 即可）。 -->
+                <!-- CarLife 本轮恢复为 USB 有线（AOA）独立 Tab；无线入口不在首页开放。 -->
                 <Button
                     android:id="@+id/mode_carlife"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/da_surface"
                     android:text="@string/mode_carlife"
                     android:textAllCaps="false"
                     android:textColor="@color/da_text"
-                    android:textSize="15sp"
-                    android:visibility="gone" />
-
-                <Button
-                    android:id="@+id/mode_carplay"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/da_surface"
-                    android:text="@string/mode_carplay"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_text"
                     android:textSize="15sp" />
 
-                <!-- HiCar 是第三种连接方式（2026-12-05 用户要求）：与 CarLink/CarPlay 并排做 Tab，样式完全一致；
-                     点它进入 HiCar 独立页面（有线 USB / 无线扫码），不参与本页的投屏模式切换。 -->
+                <!-- HiCar 与 CarLink/CarLife 并排做 Tab；连接设置直接展开在首页。 -->
                 <Button
                     android:id="@+id/mode_hicar"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:layout_weight="1"
                     android:backgroundTint="@color/da_surface"
                     android:text="@string/mode_hicar"
+                    android:textAllCaps="false"
+                    android:textColor="@color/da_text"
+                    android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/mode_carplay"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/da_surface"
+                    android:text="@string/mode_carplay"
                     android:textAllCaps="false"
                     android:textColor="@color/da_text"
                     android:textSize="15sp" />
@@ -289,6 +288,41 @@
                         android:textSize="16sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
+                <!-- CarLife 无线/有线 Tab（2026-12-18）：与 CarLink 的 link_mode_tabs 分开，
+                     因为 CarLife+ 与 ICCOA 的网络前提不同，不能共用 usbLinkPreferred。
+                     无线 = 同一 Wi-Fi 下由手机 CarLife+ 提供服务；有线 = USB AOA。 -->
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/carlife_link_tabs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone"
+                    app:checkedButton="@id/carlife_link_wired"
+                    app:cornerRadius="16dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/carlife_link_wireless"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/link_mode_wireless"
+                        android:textAllCaps="false"
+                        android:textSize="16sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/carlife_link_wired"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/link_mode_usb"
+                        android:textAllCaps="false"
+                        android:textSize="16sp" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
                 <!-- CarLink 无线建网方式（2026-12-10 用户要求）：和 HiCar Tab 一样直接放在首页，
                      不再藏进「连接设置」。建网方式只在 SDK 首次初始化时读取，切换后需重启。 -->
                 <com.google.android.material.button.MaterialButtonToggleGroup
@@ -321,6 +355,16 @@
                         android:textAllCaps="false"
                         android:textSize="16sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <!-- 部分车机 Wi-Fi Direct 建不起数据链路（10008）：直连连不上时引导改车载热点。 -->
+                <TextView
+                    android:id="@+id/carlink_p2p_fail_notice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/carlink_p2p_fail_notice"
+                    android:textColor="@color/da_muted"
+                    android:textSize="13sp" />
 
                 <!-- 车载热点内联配置（0.6.8）：选「车机热点」时显示，回车即保存。 -->
                 <LinearLayout
@@ -405,6 +449,16 @@
                         android:text="@string/cast_res_1080"
                         android:textAllCaps="false"
                         android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/cast_resolution_720"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/cast_res_720"
+                        android:textAllCaps="false"
+                        android:textSize="15sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
             </LinearLayout>
 
@@ -453,6 +507,57 @@
                         android:text="@string/cast_fps_60"
                         android:textAllCaps="false"
                         android:textSize="14sp" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+            </LinearLayout>
+
+            <!-- ── 车机热点频段（2.4G / 5G），CarLink 专属 ──
+                 2026-12-13 用户要求：像 HiCar 一样放在启动页帧率下面、常显，
+                 不要藏进只在「车机热点」档才出现的热点配置里（上一版放错了位置）。
+                 读写的就是全局 ask-five-ghz，与 IccoaFiveGhzGate 建网时同一个值。 -->
+            <LinearLayout
+                android:id="@+id/block_carlink_band"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.1"
+                    android:text="@string/hicar_band_title"
+                    android:textColor="@color/da_accent"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/carlink_band_tabs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:checkedButton="@id/carlink_band_24"
+                    app:cornerRadius="16dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/carlink_band_24"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/hicar_band_value_24"
+                        android:textAllCaps="false"
+                        android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/carlink_band_5"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/hicar_band_value_5"
+                        android:textAllCaps="false"
+                        android:textSize="15sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
             </LinearLayout>
 
@@ -599,6 +704,163 @@
                         android:textAllCaps="false"
                         android:textSize="16sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <!-- HiCar 内联配置（0.7.1 用户要求）：蓝牙地址 + 车机热点名称/密码直接放在
+                     「WLAN 直连 / 车机热点」与「开始连接」之间，与 CarLink 同口径，不再进设置页。
+                     整块只在无线档显示；热点名称/密码只在选「车机热点」时显示。 -->
+                <LinearLayout
+                    android:id="@+id/hicar_config"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/hicar_bt_label"
+                        android:textColor="@color/da_muted"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/hicar_bt_input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:hint="@string/hicar_bt_hint"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:singleLine="true" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/hicar_bt_inline_help"
+                        android:textColor="@color/da_muted"
+                        android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:id="@+id/hicar_hotspot_config"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/hotspot_config_label"
+                            android:textColor="@color/da_muted"
+                            android:textSize="12sp" />
+
+                        <EditText
+                            android:id="@+id/hicar_hotspot_ssid"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:hint="@string/hotspot_name_hint"
+                            android:inputType="text"
+                            android:maxLines="1"
+                            android:singleLine="true" />
+
+                        <EditText
+                            android:id="@+id/hicar_hotspot_password"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:hint="@string/hotspot_password_hint"
+                            android:inputType="text"
+                            android:maxLines="1"
+                            android:singleLine="true" />
+
+                        <!-- 车机热点频段（0.7.2 从「设置 → 连接设置 → HiCar 设置」搬来）：只在车机热点档有意义。 -->
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/hicar_band_title"
+                            android:textColor="@color/da_muted"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButtonToggleGroup
+                            android:id="@+id/hicar_band_tabs"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            app:checkedButton="@id/hicar_band_24"
+                            app:cornerRadius="16dp"
+                            app:selectionRequired="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/hicar_band_24"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_weight="1"
+                                android:text="@string/hicar_band_value_24"
+                                android:textAllCaps="false"
+                                android:textSize="15sp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/hicar_band_5"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_weight="1"
+                                android:text="@string/hicar_band_value_5"
+                                android:textAllCaps="false"
+                                android:textSize="15sp" />
+                        </com.google.android.material.button.MaterialButtonToggleGroup>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 音频声道（0.7.2 从「设置 → 连接设置 → HiCar 设置」搬来）：导航/音乐各选自动或 1～20 号，
+                     下次连接生效；有线无线都适用，所以放在无线专属的 hicar_config 之外。 -->
+                <LinearLayout
+                    android:id="@+id/hicar_audio_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/hicar_nav_stream_button"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:maxLines="1"
+                        android:textAllCaps="false"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/hicar_media_stream_button"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:maxLines="1"
+                        android:textAllCaps="false"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <!-- 有线网络方式（0.7.3 移植 OpenHC 用户态协议栈）：自动 / 总是 TUN / 总是用户态协议栈。
+                     只在有线档显示；用户态协议栈不需 VPN 授权，车机上有代理类 VPN 应用时选它不抢。 -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/hicar_wired_net_button"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:maxLines="1"
+                    android:textAllCaps="false"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
 
                 <!-- 有线 VPN 前置检查：QPlay 风格内嵌卡片，替代跳独立页面。 -->
                 <LinearLayout
@@ -837,6 +1099,29 @@
                     android:textColor="@color/da_text"
                     android:textSize="22sp"
                     android:textStyle="bold" />
+
+                <!-- QQ 群（0.7.12 用户要求）：放在 ADB 端口下面，报障/交流用；长按可选中复制群号。 -->
+                <TextView
+                    android:id="@+id/home_qq_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:fontFamily="monospace"
+                    android:text="@string/home_qq_group"
+                    android:textColor="@color/da_muted"
+                    android:textIsSelectable="true"
+                    android:textSize="16sp" />
+
+                <!-- 报障日志指引（0.7.14）：有线/无线连不上都有日志，指到设置→设备信息导出。 -->
+                <TextView
+                    android:id="@+id/home_log_guide"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="3dp"
+                    android:text="@string/home_log_guide"
+                    android:textColor="@color/da_muted"
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -850,6 +1135,7 @@
                 android:padding="20dp">
 
                 <TextView
+                    android:id="@+id/guide_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.12"
@@ -857,7 +1143,21 @@
                     android:textColor="@color/da_accent"
                     android:textSize="12sp" />
 
+                <!-- 渠道/机型支持总述（0.7.14 用户要求）：放最上面、白字，避免 OPPO 用户
+                     看到「Wi-Fi 直连」就以为不能用 USB 有线。仅 CarLink 档显示。 -->
                 <TextView
+                    android:id="@+id/guide_line0"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="@string/home_carlink_all_android"
+                    android:textColor="@color/da_text"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/guide_line1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
@@ -867,6 +1167,7 @@
                     android:textSize="14sp" />
 
                 <TextView
+                    android:id="@+id/guide_line2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
@@ -876,6 +1177,7 @@
                     android:textSize="14sp" />
 
                 <TextView
+                    android:id="@+id/guide_line3"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"

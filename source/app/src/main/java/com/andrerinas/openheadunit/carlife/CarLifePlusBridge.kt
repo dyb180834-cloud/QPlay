@@ -1,6 +1,9 @@
 package com.andrerinas.openheadunit.carlife
 
 import android.media.AudioAttributes
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Surface
 import java.util.LinkedHashMap
@@ -143,13 +146,19 @@ object CarLifePlusBridge {
         )
         audios[CarlifeChannel.VR] = CarlifeAudio(
             CarlifeChannel.VR,
-            AudioAttributes.USAGE_ASSISTANT,
+            // 语音助手那一路：安卓 8.0 起用 USAGE_ASSISTANT，更低的版本必须退回媒体用途——
+            // 移植自 OpenHC 39f0df4 的教训：USAGE_ASSISTANT 在老系统上被映射到 STREAM_SYSTEM，
+            // 音量档跟系统音量走（实测 rk3399 上 5/15 档，比音乐的 11/15 小一大截）。
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) AudioAttributes.USAGE_ASSISTANT
+            else AudioAttributes.USAGE_MEDIA,
             AudioAttributes.CONTENT_TYPE_SPEECH
         )
 
         // 2) 协议层。
         val lk = CarlifePlusLink()
         link = lk
+        // 手机上报音乐模块状态（0x10026 模块 3）时同步本地记忆，方控方向永远跟真值走。
+        lk.onMusicStateChange = { running -> mediaPaused = !running }
         lk.setListener(object : CarlifePlusLink.Listener {
             override fun onFrame(frame: CarlifeFrame) {
                 when (frame.channel) {
@@ -280,10 +289,13 @@ object CarLifePlusBridge {
     }
 
     private fun reset() {
+        link?.onMusicStateChange = null
         link = null
         avc = null
         decoder = null
         touchFailLogged = false
+        mediaRetryGen++
+        mediaRetryHandler.removeCallbacksAndMessages(null)
     }
 
     /**
@@ -371,11 +383,86 @@ object CarLifePlusBridge {
         return ok
     }
 
-    /** 硬按键（BACK/HOME/MEDIA 等），走 TOUCH 通道。 */
+    /**
+     * 方控播放/暂停的本地记忆（true=手机音乐已暂停）。
+     * 以 [CarlifePlusLink.musicRunning]（0x10026 模块 3 上报）为准，未知时才退回本地记忆——
+     * 方向永远跟手机真实状态走，避免 0x20 偶发被丢后发反方向指令（旧版“要按 3 次”的根因）。
+     */
+    @Volatile
+    private var mediaPaused = false
+
+    /** 播放/暂停硬键的重发代次（新按压作废旧的重发）。 */
+    private var mediaRetryGen = 0
+    private val mediaRetryHandler = Handler(Looper.getMainLooper())
+
+    /** 硬按键，走 TOUCH 通道。
+     *
+     * ★ 2026-12-18：0x68008 的键码是 **CarLife 协议专用码**（见
+     * `com.baidu.carlifevehicle.CommonParams` 244-275 行），不是 Android KeyEvent 码。
+     * 官方 SDK 的 `CarlifeConfUtil.dispatchHardKeyEvent()` 发送前会做 Android→协议码映射。
+     * 实车验证：SEEK_ADD/SUB=切歌、MEDIA_START/STOP=播放/暂停、SELECTOR_NEXT/PREVIOUS=焦点导航、
+     * MEDIA(9)=进入键。
+     */
     @JvmStatic
     fun sendHardKey(code: Int): Boolean {
         val lk = link ?: return false
-        return lk.sendHardKey(code)
+        // ★ 播放/暂停切换：0x1F=播放 / 0x20=暂停（0x68008 硬键，置位语义、重发幂等）。
+        //   0x18028 模块控制方案已实测否决：官方手机 App 对音乐模块有自己的恢复逻辑，
+        //   暂停后 ~0.1s 被自动拉回（0x10026 上报 3=0→3=1 振荡），从第三次按压起彻底失效。
+        //   方向收 0x10026 的模块 3 状态为真值，未知才退回本地记忆。
+        if (code == 85 || code == 79) {
+            val playing = lk.musicRunning ?: !mediaPaused
+            val wantRunning = !playing
+            mediaPaused = wantRunning   // 预测值，0x10026 上报后会纠正
+            // ★ 直接发方向置位键：0x1F=播放 / 0x20=暂停。实测（18:49/18:50 段日志）：
+            //   置位键发出后手机 5~10ms 即在 0x10026 回报状态，方向又由真值驱动永远正确；
+            //   85 透传实测手机端不处理（它是 Android 键值，不在 CommonParams 协议码表里），
+            //   只会白耗重发窗口——“按一下要 3 秒”的延迟元凶。偶发丢包由幂等重发兑底。
+            val target = if (wantRunning) 0x1F else 0x20
+            val ok = lk.sendHardKey(target)
+            if (ok) scheduleMediaRetry(target, wantRunning)
+            return ok
+        }
+        val protocolCode = toCarLifeKeyCode(code)
+        if (protocolCode != code) {
+            Log.i(TAG, "sendHardKey: Android keyCode=$code -> CarLife protocol code=$protocolCode")
+        }
+        return lk.sendHardKey(protocolCode)
+    }
+
+    /**
+     * 幂等重发：300ms 后 0x10026 仍未见预期状态就重发同键（置位语义，多打不打反），
+     * 最多 3 发（300ms/650ms/650ms 间隔——0x20 偶发需三发的实测经验）。新按压作废旧链。
+     */
+    private fun scheduleMediaRetry(target: Int, wantRunning: Boolean) {
+        val gen = ++mediaRetryGen
+        mediaRetryHandler.postDelayed({ resendMedia(gen, target, wantRunning, 0) }, 300L)
+    }
+
+    private fun resendMedia(gen: Int, target: Int, wantRunning: Boolean, stage: Int) {
+        val lk = link ?: return
+        if (gen != mediaRetryGen) return                     // 期间有新按压，本轮作废
+        if (lk.musicRunning == wantRunning) return           // 手机已确认
+        Log.i(TAG, "media key stage=$stage not confirmed, resend 0x" + Integer.toHexString(target))
+        lk.sendHardKey(target)
+        if (stage < 2) {
+            mediaRetryHandler.postDelayed({ resendMedia(gen, target, wantRunning, stage + 1) }, 650L)
+        }
+    }
+
+    /**
+     * Android KeyEvent 码 → CarLife 协议硬按键码（CommonParams 244-275 行定义）。
+     * 未映射的码原样透传（兼容按键值恰好与协议码一致的车机）。
+     */
+    private fun toCarLifeKeyCode(code: Int): Int = when (code) {
+        87 -> 0x10       // KEYCODE_MEDIA_NEXT -> KEYCODE_SEEK_ADD（下一曲；实车验证）
+        88 -> 0xF        // KEYCODE_MEDIA_PREVIOUS -> KEYCODE_SEEK_SUB（上一曲；实车验证）
+        126 -> 0x1F      // KEYCODE_MEDIA_PLAY -> KEYCODE_MEDIA_START（播放）
+        127 -> 0x20      // KEYCODE_MEDIA_PAUSE -> KEYCODE_MEDIA_STOP（暂停）
+        86 -> 0x20       // KEYCODE_MEDIA_STOP -> 同上
+        4 -> 0xE         // KEYCODE_BACK -> KEYCODE_BACK
+        3 -> 1           // KEYCODE_HOME -> KEYCODE_HOME
+        else -> code
     }
 
     /** 会话是否在跑。 */

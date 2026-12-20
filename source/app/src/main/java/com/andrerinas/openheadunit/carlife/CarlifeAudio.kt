@@ -102,6 +102,15 @@ class CarlifeAudio(
     private var statsAt = 0L
     @Volatile
     private var lastPktAt = 0L
+
+    /**
+     * 距最近一包 PCM 的毫秒数；从未收到包返回 [Long.MAX_VALUE]。
+     * 供方控播放/暂停切换判断手机播放状态（2026-12-18）：MEDIA 通道仍在收 PCM = 正在播。
+     */
+    fun msSinceLastPcm(): Long {
+        val at = lastPktAt
+        return if (at == 0L) Long.MAX_VALUE else System.currentTimeMillis() - at
+    }
     @Volatile
     private var maxGapMs = 0L
 

@@ -228,7 +228,10 @@ class ApServiceInjector(
             val ip = fIp?.get(service) as? String
             val mac = fMac?.get(service) as? String
             val ch = field(service, ApReuseRefs.F_CHANNEL)?.getInt(service) ?: 0
+            // 不打印凭据；仅标记已进入 SDK 的通知入口（脱敏器会丢弃含 ssid=/passphrase 的整行）。
+            log("ApReuse 调用 notifyOnApCreated：准备把既有热点信息交给 SDK 观察者")
             notify.invoke(service, ssid, pass, ip, mac, frequencyForChannel(ch))
+            log("ApReuse 调用 notifyOnApCreated：已返回（SDK 已接受调用）")
         } catch (t: Throwable) {
             log("ApReuse 通知回调失败：$t")
         }

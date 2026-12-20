@@ -205,8 +205,8 @@ internal class WirelessPlatformExecutor(
         val how = action.rfcommChannel?.let { "通道 $it" } ?: "按 SDP 查 ${action.uuid}"
         log("$label：车机去连手机（${MacText.mask(action.address)}，$how）")
         val events = object : RfcommClient.Events {
-            override fun onConnected() = ifConnected(action.id) {
-                log("$label：连上手机了")
+            override fun onConnected(channel: Int) = ifConnected(action.id) {
+                log("$label：连上手机了（实际通道 $channel）")
                 results.onConnected(action.id)
             }
 

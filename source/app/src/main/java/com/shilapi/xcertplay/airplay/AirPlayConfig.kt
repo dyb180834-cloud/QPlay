@@ -45,6 +45,16 @@ data class AirPlayConfig(
     val disableAudioOutput: Boolean = false,
     val microphone: Boolean = false,
     val microphoneOpus: Boolean = true,
+    /**
+     * 只有 ROM 真能创建对应编解码器时才向手机宣告 Opus（见 AudioCodecAvailability）；
+     * Android 4.4 两者都没有，硬宣告会让通知、Siri 与通话全部静音。
+     */
+    val opusOutputAvailable: Boolean = true,
+    val opusInputAvailable: Boolean = true,
+    /** 各声道数下本机真能播放/录音的 PCM 采样率；默认全量，兼容未探测能力的调用方与测试。 */
+    val pcmOutputMonoRates: Set<Int> = AudioStreamCodec.PCM_RATES.toSet(),
+    val pcmOutputStereoRates: Set<Int> = AudioStreamCodec.PCM_RATES.toSet(),
+    val pcmInputMonoRates: Set<Int> = AudioStreamCodec.PCM_RATES.toSet(),
     val manufacturer: String = "xcertplay",
     val model: String = "xcertplay",
     val oemLabel: String = "xcertplay",

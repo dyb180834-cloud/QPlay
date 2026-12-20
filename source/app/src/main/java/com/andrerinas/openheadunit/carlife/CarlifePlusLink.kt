@@ -197,6 +197,15 @@ class CarlifePlusLink {
     /** 上次 0x10026 里对端说没开的模块号（空 = 都开着）。 */
     private var mdOffIds: List<Int> = emptyList()
 
+    /** 音乐模块（3）的最新状态：true=RUNNING（播放中），false=IDLE（暂停）。null=对端尚未上报。 */
+    @Volatile
+    var musicRunning: Boolean? = null
+        private set
+
+    /** 0x10026 上报模块 3 状态变化时回调（bridge 同步方控方向用）。 */
+    @Volatile
+    var onMusicStateChange: ((Boolean) -> Unit)? = null
+
     /** 是否收到过手机证明（0x10049），供 MD 阶段看门狗判断。 */
     @Volatile
     private var proofSeen = false
@@ -596,7 +605,7 @@ class CarlifePlusLink {
         mdOffIds = emptyList()
         try {
             reply(
-                MSG_MODULE_CONTROL, Pb.moduleControl(off),
+                MSG_MODULE_OPEN, Pb.moduleControl(off),
                 "module control: turn on " + off + " (" + reason + ")"
             )
         } catch (t: Throwable) {
@@ -1241,8 +1250,20 @@ class CarlifePlusLink {
                 // 0x10026 是密文的 MD 模块状态表；只解密记录 off 的模块，不回 0x18028。
                 val plain = cmdPlain(f.body)
                 val mods = parseMdModules(plain)
-                // 记下来：回到前台时要把这些模块要回来（见 [askMdModulesOn]）
-                mdOffIds = mods.filter { it[1] == 0 }.map { it[0] }
+                // ★ 2026-12-18：音乐模块（3）的 off 语义是「暂停/空闲」，不是通道未建立——
+                //   把它记进 mdOffIds 强制拉起会把已暂停的音乐恢复播放（官方手机 App 本身
+                //   也会对模块 3 做恢复，0x18028 做播放暂停已实测否决）。故补偿路径排除模块 3。
+                mdOffIds = mods.filter { it[1] == 0 && it[0] != 3 }.map { it[0] }
+                // ★ 方控播放/暂停的真值来源：模块 3 状态忠实反映手机播放/暂停
+                //   （实车验证：播放=1、暂停=0），变化时回调 bridge 纠正本地记忆。
+                val music = mods.firstOrNull { it[0] == 3 }
+                if (music != null) {
+                    val running = music[1] != 0
+                    if (musicRunning != running) {
+                        musicRunning = running
+                        onMusicStateChange?.invoke(running)
+                    }
+                }
                 CpLog.w("CMD", "0x10026 = MD channel state: " + describeMdChannels(plain)
                         + " (decrypted from " + f.body.size + "B"
                         + (if (mods.isEmpty()) ", 一个模块都没解出来" else "") + ")"
@@ -1787,6 +1808,31 @@ class CarlifePlusLink {
         return ok
     }
 
+    /**
+     * 0x18028 模块控制（CMD 通道）：把手机 music 模块置为 IDLE(0)/RUNNING(1)。
+     *
+     * 官方车机切音源时用这条暂停/恢复手机音乐；openlife-rs 手机端实现把
+     * (MUSIC_MODULE=3, IDLE) 映射为 Command::Pause、(MUSIC_MODULE=3, RUNNING) 映射为
+     * Command::Play。比 0x68008 硬键更正统——车机切源暂停手机音乐走的就是这条。
+     * body = CarlifeModuleStatus { int32 moduleID = 1; int32 statusID = 2; }（与 0x10026 同构）。
+     */
+    fun sendModuleControl(module: Int, state: Int): Boolean {
+        val out = java.io.ByteArrayOutputStream(6)
+        Pb.writeVarint(out, (1 shl 3) or 0)
+        Pb.writeVarint(out, module.coerceAtLeast(0).toLong())
+        Pb.writeVarint(out, (2 shl 3) or 0)
+        Pb.writeVarint(out, state.coerceAtLeast(0).toLong())
+        var payload = out.toByteArray()
+        val enc = encrypted && aesKey != null
+        if (enc) {
+            payload = Aes.encrypt(aesKey, payload) ?: payload
+        }
+        val ok = sendManual(CarlifeChannel.CMD, MSG_MODULE_CONTROL, false, payload)
+        CpLog.i("CMD", (if (ok) "TX" else "TX failed") + " 0x18028 module control module=$module state=$state"
+                + " (" + payload.size + "B " + (if (enc) "encrypted" else "plaintext") + ")")
+        return ok
+    }
+
     /** 当前会不会真的加密（会话没加密时，这个开关没有意义）。 */
     fun touchEncrypted(): Boolean = touchEncrypt && encrypted && aesKey != null
 
@@ -2139,7 +2185,7 @@ class CarlifePlusLink {
         const val MSG_CAPABILITY = 0x18052
 
         /** 模块开启（0x18028），回 0x10026 的 MD_MODULE_STATUS。 */
-        const val MSG_MODULE_CONTROL = 0x18028
+        const val MSG_MODULE_OPEN = 0x18028
 
         /** 我方 RSA 公钥。 */
         const val MSG_RSA_KEY = 0x1806b
@@ -2149,6 +2195,9 @@ class CarlifePlusLink {
 
         /** 加密就绪 + 视频格式（= CarLife 的 VIDEO_ENCODER_INIT，载荷 `{1:宽, 2:高, 3:帧率}`）。 */
         const val MSG_ENCRYPT_READY = 0x18007
+
+        /** 0x18028 模块控制：官方车机用它暂停/恢复手机音乐模块（切音源语义）。 */
+        const val MSG_MODULE_CONTROL = 0x18028
 
         /** 0x18007 声明的期望帧率，固定 60；0x10008 回报值跟它走。 */
         const val VIDEO_FPS = 60

@@ -284,6 +284,11 @@ object WirelessReducer {
             is WirelessEvent.WifiNetworkReady -> state
             is WirelessEvent.ConnectionInfoSent -> connecting(state, WirelessStep.WAITING_PHONE_JOIN)
             is WirelessEvent.Ended -> stopping(state)
+            // 2026-12-13 随 OpenHC 通话音频移植一起进来的事件：记住的 RFCOMM 通道号失效了。
+            // 上游是在这里之外顺手把持久化的通道号忘掉；QPlay 没有「记住通道号」这套快速回连
+            // （WirelessPreferences 里没有该字段，配置里也不传 rememberedChannel），
+            // 因此这条事件在本项目里不会出现，也没有要忘的东西 —— 不改界面。
+            is WirelessEvent.RememberedChannelStale -> state
         }
     }
 

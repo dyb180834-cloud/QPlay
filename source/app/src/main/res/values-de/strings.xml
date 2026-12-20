@@ -16,7 +16,7 @@
     <string name="remove">Entfernen</string>
     <string name="usb">USB</string>
     <string name="wifi">WLAN</string>
-    <string name="dpi">Pixeldichte (DPI)</string>
+
     <string name="pixel_aspect_ratio">Pixelseitenverhältnis</string>
     <string name="mic_sample_rate">Mikrofon-Abtastrate</string>
     <string name="keymap">Tastenbelegung</string>
@@ -354,7 +354,7 @@
     <string name="wifi_disconnect_toast">Android Auto getrennt: Bei kabellosem AA \"Zwischen Netzwerken wechseln\" oder \"Netzwerkbeschleunigung\" in den WLAN-Einstellungen deaktivieren</string>
     <string name="reset_usb_option">USB-Verbindung zurücksetzen</string>
     <string name="reset_usb_timeout">USB-Gerät nicht gefunden. Bitte Verbindung prüfen.</string>
-    <string name="notification_service_running">Open Headunit läuft</string>
+    <string name="notification_service_running">QPlay läuft</string>
     <string name="notification_projection_active">Android Auto wird projiziert</string>
     <string name="shortcut_connect_title">Verbinden</string>
     <string name="shortcut_connect_desc">Mit letztem Handy verbinden</string>
@@ -597,7 +597,7 @@
 
     <string name="btn_show_qr">QR-Code anzeigen</string>
     <string name="renderer_fallback_surface">Das Video ist immer wieder eingefroren, daher wurde die Anzeige für diese Sitzung auf SurfaceView umgestellt. Wenn es stabil läuft, stelle den View-Modus in den Einstellungen auf SurfaceView.</string>
-    <string name="dpi_resolution_over_panel_warning">Die gewählte Auflösung (%1$s) ist höher als dein Panel. Sie wird auf %2$s begrenzt, und die DPI wird dafür berechnet. Wenn es falsch aussieht, verwende die empfohlene Auflösung (%2$s).</string>
+
     <string name="renderer_confirm_question">Siehst du den Android-Auto-Bildschirm?</string>
     <string name="renderer_confirm_yes">Ja</string>
     <string name="renderer_confirm_switch">Renderer wechseln</string>
@@ -711,15 +711,15 @@
     <string name="onb_gps_phone">Verbundenes Handy</string>
     <string name="onb_do_it_later">Später erledigen</string>
     <string name="onb_display_dpi_label">Android Auto Größe</string>
-    <string name="onb_dpi_small">Klein</string>
-    <string name="onb_dpi_medium">Mittel</string>
-    <string name="onb_dpi_large">Groß</string>
+
+
+
     <string name="onb_appearance_more_hint">Weitere Optionen für den Dunkelmodus findest du in den Einstellungen.</string>
     <string name="onb_automation_more_hint">Weitere Optionen findest du in den Einstellungen für automatische Verbindung und automatischen Start.</string>
-    <string name="onb_dpi_help">Ein höherer DPI-Wert macht die Symbole und Texte von Android Auto größer, es passt weniger auf den Bildschirm. Ein niedrigerer Wert macht alles kleiner, es passt mehr. Die Änderung greift beim Verbinden von Android Auto.</string>
+
     <string name="onb_change_later">Du kannst das später in den Einstellungen ändern.</string>
-    <string name="dpi_automatic">Automatisch</string>
-    <string name="dpi_automatic_desc">Gerätedichte verwenden</string>
+
+
     <string name="onb_conn_usb_label">USB (oder Adapter)</string>
     <string name="onb_connection_self_detail">Der autonome Modus führt Android Auto auf diesem Gerät ohne verbundenes Telefon aus.</string>
     <string name="connection_kind_all">Alle</string>
@@ -733,9 +733,9 @@
     <string name="resolution_high_bandwidth_message">Diese Auflösung verbraucht viel mehr Bandbreite und braucht eine starke Verbindung: ein gutes 5GHz-WiFi oder eine stabile USB-Verbindung. Bei Rucklern wähle eine niedrigere Auflösung.</string>
     <string name="resolution_use_anyway">Trotzdem verwenden</string>
     <string name="resolution_use_recommended">Empfohlene verwenden</string>
-    <string name="dpi_automatic_desc_format">Verwendet die Gerätedichte (%1$d DPI)</string>
-    <string name="dpi_input_hint">DPI</string>
-    <string name="onb_dpi_huge">Riesig</string>
+
+
+
     <string name="onb_vehicle_title">Dein Auto</string>
     <string name="onb_vehicle_input_hint">Marke oder Name</string>
     <string name="onb_vehicle_help_aa">Dieser Name wird an Android Auto gesendet. Er erscheint im Verbindungsverlauf deines Telefons und auf dem Willkommensbildschirm von Android Auto.</string>
@@ -767,7 +767,7 @@
     <string name="perm_write_settings_help">Ermöglicht der App, den Hotspot für kabellose Verbindungen automatisch einzuschalten.</string>
     <string name="perm_storage_title">Speicher</string>
     <string name="perm_storage_help">Wird benötigt, um Ihre Einstellungen zu sichern und wiederherzustellen sowie ein benutzerdefiniertes Ladebild auszuwählen.</string>
-    <string name="onb_dpi_recommended">Empfohlen für Ihren Bildschirm: %1$d dpi</string>
+
     <string name="onb_ready_loading_intro">Noch eine Sache: Sie können jetzt einen benutzerdefinierten Ladebildschirm festlegen, der angezeigt wird, während das Auto eine Verbindung herstellt.</string>
     <string name="onb_ready_loading_button">Ladebildschirm einrichten</string>
     <string name="static_bssid_title">Statische BSSID</string>
@@ -845,11 +845,11 @@
 <string name="onb_ready_extras_title">Bevor du fertig bist, kannst du noch einrichten:</string>
     <string name="onb_extra_loading_desc">Ein eigenes Bild anzeigen, während sich das Auto verbindet</string>
     <string name="onb_vehicle_help_sideload">Die Auswahl einer echten Automarke zeigt deren Logo auf dem Beenden-Button von Android Auto. Android Auto blendet dann jedoch Apps aus, die nicht aus dem Play Store stammen. Behalte \"Google\" oder \"Open Headunit\", wenn du solche Apps nutzt.</string>
-    <string name="dpi_size_s">S</string>
-    <string name="dpi_size_m">M</string>
-    <string name="dpi_size_l">L</string>
-    <string name="dpi_size_xl">XL</string>
-    <string name="dpi_value_format">%1$d DPI</string>
+
+
+
+
+
     <string name="use_measured_touch_surface">Experimentelle Fixierung für Touch-Ausrichtung</string>
     <string name="use_measured_touch_surface_description">Normalisiert Touch-Eingaben über dem gemessenen Projektionsbereich. Hilft, wenn kleine Android Auto Bedienelemente versetzt wirken.</string>
 

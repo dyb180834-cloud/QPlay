@@ -1,21 +1,21 @@
-<resources>
+﻿<resources>
     <string name="app_name">QPlay</string>
     <string name="menu">菜单</string>
     <string name="settings">设置</string>
-    <string name="title_activity_settings">设置行为</string>
+    <string name="title_activity_settings">设置</string>
     <string name="dummy_button">虚拟按钮</string>
     <string name="dummy_content">虚拟\n内容</string>
     <string name="allowed">已允许</string>
     <string name="ignored">已忽略</string>
-    <string name="exit">离开</string>
+    <string name="exit">退出</string>
     <string name="video">Android Auto</string>
-    <string name="self_mode">自我模式</string>
+    <string name="self_mode">独立模式</string>
     <string name="to_android_auto">到 Android Auto</string>
     <string name="title">QPlay</string>
     <string name="remove">移除</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
-    <string name="dpi">像素密度 (DPI)</string>
+
     <string name="mic_sample_rate">麦克风采样率</string>
     <string name="keymap">按键映射</string>
     <string name="night_mode">深色模式（CarWith 投屏）</string>
@@ -26,7 +26,7 @@
     <string name="threshold_light_title">光线敏感度</string>
     <string name="threshold_brightness_title">亮度等级</string>
     <string name="threshold_light_hint">当环境光线低于此等级时激活深色模式</string>
-    <string name="threshold_brightness_hint">当屏幕亮度低于此值时激活深色模式。Android 以 0–255 回报亮度，但实际范围可能因设备而异。您可能需要尝试找到适合您设备的阈值。</string>
+    <string name="threshold_brightness_hint">屏幕亮度低于此值时切换深色模式。Android 亮度范围 0–255，实际范围因设备而异，可能需要试出适合你设备的阈值。</string>
     <string name="current_light_reading">目前光线：%d Lux</string>
     <string name="enable_fine_lux_control">精细控制 (0–100 Lux)</string>
     <string name="night_mode_start">夜间模式开始时间</string>
@@ -36,11 +36,11 @@
     <string name="app_theme_rules">切换规则：所选来源算得出昼夜就按它切换；算不出来（本机没有该传感器、没有定位）一律回退深色。恒白天/恒夜间固定不变；自定义时段按起止时间判定（支持跨零点）；日出日落需要经纬度（固定点或实时定位）；按区域需要定位；大灯 ILL+ 需要车机的 car_mode 信号。</string>
     <string name="app_theme_description">控制应用的视觉外观</string>
     <string name="change_app_theme">更改应用主题</string>
-    <string name="use_gradient_background">使用渐层背景</string>
-    <string name="use_gradient_background_description_on">应用程序绘制自己的背景，渐层圆形置中显示</string>
-    <string name="use_gradient_background_description_off">正在使用应用程序的传统背景</string>
-    <string name="use_gradient_background_description_on_auto">应用程序绘制自己的背景，渐层圆形置中显示。不适用于极致深色模式</string>
-    <string name="use_gradient_background_description_off_auto">正在使用应用程序的传统背景。不适用于极致深色模式</string>
+    <string name="use_gradient_background">渐变背景</string>
+    <string name="use_gradient_background_description_on">应用自绘背景，渐变圆形居中显示</string>
+    <string name="use_gradient_background_description_off">使用应用的传统背景</string>
+    <string name="use_gradient_background_description_on_auto">应用自绘背景，渐变圆形居中显示。不适用于极致深色模式</string>
+    <string name="use_gradient_background_description_off_auto">使用应用的传统背景。不适用于极致深色模式</string>
     <string name="category_dark_mode">深色模式</string>
     <string name="category_automation">自动化</string>
     <string name="dark_mode_settings">深色模式设置</string>
@@ -51,7 +51,7 @@
     <string name="aa_desaturation">去饱和度</string>
     <string name="aa_desaturation_description">控制移除多少色彩。仅在深色模式激活时生效</string>
     <string name="gles_required_title">需要 GLES</string>
-    <string name="gles_required_message">单色模式需要 GLES 渲染才能在视频输出上套用灰阶滤镜。是否激活 GLES？</string>
+    <string name="gles_required_message">单色模式需要 GLES 渲染才能在视频输出上应用灰阶滤镜。要开启 GLES 吗？</string>
     <string name="enable_gles">激活 GLES</string>
     <string name="category_navigation">导航</string>
     <string name="category_wireless">无线连接</string>
@@ -62,40 +62,40 @@
     <string name="bluetooth_address_s">蓝牙地址</string>
     <string name="enter_bluetooth_mac">输入蓝牙 MAC</string>
     <string name="reset">重置</string>
-    <string name="gps_for_navigation">用于导航的 GPS</string>
-    <string name="gps_for_navigation_description">使用 GPS 进行导航</string>
+    <string name="gps_for_navigation">向手机提供 GPS</string>
+    <string name="gps_for_navigation_description">把车机的 GPS 定位发给手机，供导航使用</string>
     <string name="enabled">已激活</string>
     <string name="disabled">已停用</string>
     <string name="resolution">分辨率</string>
-    <string name="change_resolution">变更分辨率</string>
+    <string name="change_resolution">修改分辨率</string>
     <string name="change_dpi">变更 Dpi</string>
-    <string name="change_view_mode">变更查看模式</string>
-    <string name="view_mode">查看模式</string>
+    <string name="change_view_mode">修改渲染模式</string>
+    <string name="view_mode">渲染模式</string>
     <string name="surface_view">SurfaceView</string>
     <string name="texture_view">TextureView</string>
     <string name="gles_view">GLES20</string>
     <string name="auto">自动</string>
     <string name="screen_orientation">屏幕方向</string>
     <string name="screen_orientation_summary">仅作用于互联投屏画布，应用界面跟随系统；重新建立连接后生效</string>
-    <string name="change_screen_orientation">变更屏幕方向</string>
-    <string name="orientation_system_default">系统缺省</string>
+    <string name="change_screen_orientation">修改屏幕方向</string>
+    <string name="orientation_system_default">跟随系统</string>
     <string name="orientation_landscape">横向 (0°)</string>
-    <string name="orientation_portrait">直向 (90°)</string>
+    <string name="orientation_portrait">竖向 (90°)</string>
     <string name="projection_orientation">投屏方向</string>
     <string name="projection_orientation_summary">投屏页默认跟随启动页，可锁定为横向或竖向</string>
     <string name="change_projection_orientation">变更投屏方向</string>
     <string name="projection_orientation_follow_home">跟随启动页</string>
     <string name="enter_dpi_value">输入 DPI 值 (0 为自动)</string>
-    <string name="custom_margin">自订边距</string>
-    <string name="custom_margin_description">设置自订显示边距 (0 为自动)</string>
-    <string name="enter_custom_margins">输入自订边距 (0 为自动)</string>
+    <string name="custom_margin">自定义边距</string>
+    <string name="custom_margin_description">设置自定义显示边距（0 为自动）</string>
+    <string name="enter_custom_margins">输入自定义边距（0 为自动）</string>
     <string name="margin_left">左边</string>
     <string name="margin_top">顶部</string>
     <string name="margin_right">右边</string>
     <string name="margin_bottom">底部</string>
 
-    <string name="start_in_fullscreen_mode">开始进入全屏幕模式</string>
-    <string name="start_in_fullscreen_mode_description">切换全屏幕模式。 您需要重新启动应用程序才能套用变更。</string>
+    <string name="start_in_fullscreen_mode">启动时进入全屏</string>
+    <string name="start_in_fullscreen_mode_description">打开应用即进入全屏，需重启应用后生效。</string>
 
     <string name="usb_status">USB 状态： %s</string>
     <string name="projection_status">投射状态： %s</string>
@@ -103,9 +103,9 @@
     <string name="disconnected">已断连</string>
     <string name="running">运行中</string>
     <string name="not_running">尚未运行</string>
-    <string name="no_android_auto_device_connected">未连接 Android Auto 设备。 请检查 USB 连接。</string>
-    <string name="no_usb_device_connected">设备未连接到 USB 设备。</string>
-    <string name="press_back_again_to_exit">再次返回即可离开</string>
+    <string name="no_android_auto_device_connected">未连接手机。请检查 USB 连接。</string>
+    <string name="no_usb_device_connected">未检测到 USB 设备。</string>
+    <string name="press_back_again_to_exit">再按一次返回退出</string>
     <string name="back">返回</string>
     <string name="debug_mode">调试模式</string>
     <string name="debug_mode_description">切换更多日志记录</string>
@@ -114,7 +114,7 @@
 
 
     <string name="not_set">尚未设置</string>
-    <string name="keymap_description">变更您的主机按键绑定</string>
+    <string name="keymap_description">修改车机按键绑定</string>
 
     <string name="key_soft_left">软键左</string>
     <string name="key_soft_right">软键右</string>
@@ -142,45 +142,50 @@
 
 
     <!-- Language Settings -->
-    <string name="app_language">应用编程语言</string>
-    <string name="system_default">系统缺省</string>
-    <string name="change_language">变更语言</string>
+    <string name="app_language">应用语言</string>
+    <string name="system_default">跟随系统</string>
+    <string name="change_language">选择语言</string>
 
     <!-- Categories for SettingsFragment -->
-    <string name="category_general">一般</string>
-    <string name="auto_start_self_mode">自动开始自我模式</string>
-    <string name="auto_start_self_mode_description">应用程序打开时自动开始自我模式。</string>
+    <string name="category_general">通用</string>
+    <string name="auto_start_self_mode">自动进入独立模式</string>
+    <string name="auto_start_self_mode_description">打开应用时自动进入独立模式（无需手机）。</string>
     <string name="usb_auto_connect">USB 自动连接</string>
-    <string name="usb_auto_connect_description">应用程序打开时自动连接到已知的 USB 设备。</string>
-    <string name="auto_start_bt_label">蓝牙自动启动</string>
-    <string name="auto_start_bt_description">当特定蓝牙设备连接时，自动打开 Open Headunit。</string>
-    <string name="auto_start_wifi_label">Wi-Fi 自动启动</string>
-    <string name="auto_start_wifi_description">当连接到特定 Wi-Fi SSID 时，自动打开 Open Headunit。</string>
+    <string name="usb_auto_connect_description">打开应用时自动连接已配对的 USB 设备。</string>
+    <string name="auto_start_bt_label">连上蓝牙时自动启动</string>
+    <string name="auto_start_bt_description">连上指定蓝牙设备时自动打开 QPlay。</string>
+    <string name="auto_start_wifi_label">连上 Wi-Fi 时自动启动</string>
+    <string name="auto_start_wifi_description">连上指定 Wi-Fi 时自动打开 QPlay。</string>
     <string name="auto_start_wifi_ssid_label">Wi-Fi SSID</string>
     <string name="auto_start_wifi_ssid_description">仅在连接到此 Wi-Fi SSID 时进行连接</string>
     <string name="auto_start_wifi_warning">旧版功能：由于背景限制，在 Android 8+ 上可能无法可靠运行。请确保已将应用程序排除在电池优化之外。</string>
     <string name="enter_wifi_ssid">输入 Wi-Fi SSID</string>
     <string name="wifi_ssid_not_set">未设置</string>
 
-    <string name="listen_for_usb_devices_label">监听 USB 设备</string>
-    <string name="listen_for_usb_devices_description">在插入 USB 设备时显示 Android 系统提示。</string>
-    <string name="show_toast_messages">显示 Toast 吐司消息</string>
-    <string name="show_toast_messages_description">在连接、中断连接及切换模式时显示状态吐司快显消息。</string>
-    <string name="auto_start_usb_label">USB 自动启动</string>
-    <string name="auto_start_usb_description">当连接 USB 设备时，自动打开应用程序并尝试连接</string>
+    <string name="listen_for_usb_devices_label">USB 插线自动拉起</string>
+    <string name="listen_for_usb_devices_description">插入 USB 设备时由系统自动拉起 QPlay——U 盘、读卡器、SD 卡等存储设备也会触发。关闭后，后台插线不拉起应用，也不主动弹 USB 授权框；主动发起有线连接时仍可按需授权，重新打开开关即恢复原样。</string>
+    <string name="usb_ignore_list_label">USB 拉起忽略列表</string>
+    <string name="usb_ignore_none">未设置（先把设备插上，再来这里勾选）</string>
+    <string name="usb_ignore_count_fmt">已忽略 %d 台设备</string>
+    <string name="usb_ignore_no_devices">当前没有检测到 USB 设备——先把要忽略的设备（如 U 盘）插上，再回来勾选。</string>
+    <string name="select_usb_ignore_device">选择插线时不拉起应用的设备</string>
+    <string name="show_toast_messages">显示状态提示 (Toast)</string>
+    <string name="show_toast_messages_description">连接、断开和切换模式时显示状态提示。</string>
+    <string name="auto_start_usb_label">插入 USB 时自动启动</string>
+    <string name="auto_start_usb_description">插上 USB 设备时自动打开应用并尝试连接</string>
     <string name="auto_start_settings">自动启动设置</string>
-    <string name="auto_start_settings_description">设置应用程序自动启动的时机</string>
-    <string name="auto_start_oem_warning">此设备可能需要激活自动启动并移除此应用程序的电池优化或背景限制。\n\n在具有快速开机（Quick Boot）的车机上，自动启动可能无法运作。在系统设置中寻找「DuraSpeed」并在其中激活此应用程序。在某些车机上，DuraSpeed 是隐藏的，您可能需要使用「Hidden Settings」等应用程序来找到它。如果没有 DuraSpeed，请尝试关闭快速开机。</string>
+    <string name="auto_start_settings_description">设置应用在哪些时机自动启动</string>
+    <string name="auto_start_oem_warning">此设备可能需要允许自动启动，并将本应用移出电池优化/后台限制。\n\n带快速开机（Quick Boot）的车机上自动启动可能失效。可在系统设置里找「DuraSpeed」并允许本应用；部分车机 DuraSpeed 是隐藏的，可能需要「Hidden Settings」类工具才能找到。没有 DuraSpeed 就尝试关闭快速开机。</string>
     <string name="auto_start_on_boot_label">开机时启动</string>
-    <string name="auto_start_on_boot_description">设备启动时自动打开应用程序。Android 10+ 需要「显示在其他应用程序上层」权限</string>
-    <string name="auto_start_screen_on_label">屏幕打开时启动</string>
-    <string name="auto_start_screen_on_description">每次屏幕打开时打开应用程序。适用于从未完全关机或使用快速开机模式的车机，其中其他自动启动选项无法使用。不建议用于手机或平板电脑。</string>
+    <string name="auto_start_on_boot_description">设备开机时自动打开应用。Android 10+ 需要「显示在其他应用上层」权限</string>
+    <string name="auto_start_screen_on_label">亮屏时启动</string>
+    <string name="auto_start_screen_on_description">每次亮屏时打开应用。适用于从不完全关机或使用快速开机的车机（其他自动启动选项失效的场景）。不建议用于手机或平板。</string>
     <string name="select_bt_device">选择蓝牙设备</string>
     <string name="bt_device_not_set">未设置</string>
     <string name="bt_permission_denied_title">需要蓝牙权限</string>
     <string name="bt_permission_denied_message">需要蓝牙权限才能选择已配对的设备。请在应用程序设置中授予权限。</string>
     <string name="overlay_permission_title">背景启动权限</string>
-    <string name="overlay_permission_description">为了让 Open Headunit 在蓝牙连接时自动打开，请在下一个画面激活「显示在其他应用程序上层」的权限。</string>
+    <string name="overlay_permission_description">为了在连上蓝牙时自动打开 QPlay，请在下一个页面开启「显示在其他应用上层」权限。</string>
     <string name="open_settings">设置</string>
     <string name="wireless_connection_settings">无线连接</string>
     <string name="right_hand_drive">右侧驾驶</string>
@@ -211,7 +216,7 @@
     <string name="auto_connect_single_usb_description">当只有一个兼容设备可用时自动连接</string>
     <string name="auto_connect_settings">自动连接设置</string>
     <string name="auto_connect_settings_description">设置自动连接方式及其优先级</string>
-    <string name="auto_connect_help">这些方式会在打开应用程序时自动运行。激活您想要的方式，然后拖曳以设置顺序。系统会使用第一个成功的已激活方式。</string>
+    <string name="auto_connect_help">这些方式会在打开应用时自动尝试。开启想要的方式，拖动调整顺序；排最前且成功的方式生效。</string>
     <string name="auto_connect_priority">优先级 %d</string>
     <string name="auto_connect_all_disabled">全部停用</string>
     <string name="drag_to_reorder">拖曳以重新排序</string>
@@ -238,19 +243,19 @@
 
     <!-- Audio Settings -->
     <string name="forced_scale">强制缩放 (旧版修正)</string>
-    <string name="forced_scale_description">修正某些使用 SurfaceView 的旧设备上的缩放问题。仅在影像看起来扭曲 or 位移时使用。</string>
+    <string name="forced_scale_description">修正部分使用 SurfaceView 的老设备的缩放问题。仅当画面看起来扭曲或偏移时使用。</string>
     <string name="hud_mirroring">HUD 模式（水平翻转）</string>
     <string name="hud_mirroring_description">水平翻转屏幕以供挡风玻璃反射（擡头显示器）。需要 TextureView 或 GLES20 查看模式（不适用于 SurfaceView）。</string>
 
     <string name="category_audio">音频</string>
-    <string name="enable_audio_sink">激活音频接收器</string>
-    <string name="enable_audio_sink_description">如果已停用，主机将不会作为音频接收器。 音频将从手机播放。</string>
-    <string name="separate_audio_streams">分离音频串流</string>
-    <string name="separate_audio_streams_description">为音乐、通话和通知分离音频频道，而不是单一的多媒体串流（可能在某些设备上无法正常运作）。</string>
+    <string name="enable_audio_sink">车机播放音频</string>
+    <string name="enable_audio_sink_description">开启后车机播放手机音频；关闭后声音从手机播放。</string>
+    <string name="separate_audio_streams">分离音频流</string>
+    <string name="separate_audio_streams_description">为音乐、通话和通知分开音频通道，而不是合成一条多媒体流（部分设备上可能不正常）。</string>
     <string name="use_aac_audio">使用 AAC 音频</string>
     <string name="use_aac_audio_description">使用 AAC 编码器进行音频处理以节省带宽 (实验性)。</string>
-    <string name="attach_hw_dsp_equalizer">硬件 DSP 等化器触发器</string>
-    <string name="attach_hw_dsp_equalizer_description">在音频工作阶段附加虚拟等化器效果，以在特定车机上强制进行硬件 DSP 路由。如果使用 ViPER4Android / ViperFX 或旧版 Android 上音频沉闷，请保持停用。</string>
+    <string name="attach_hw_dsp_equalizer">硬件 DSP 均衡器</string>
+    <string name="attach_hw_dsp_equalizer_description">音频会话期间挂一个虚拟均衡器效果，强制部分车机走硬件 DSP 路由。若使用 ViPER4Android / ViperFX，或老系统上声音发闷，请保持关闭。</string>
     <string name="audio_volume_offset">音量偏移</string>
     <string name="media_volume_offset">媒体</string>
     <string name="assistant_volume_offset">语音助理</string>
@@ -258,9 +263,9 @@
     <string name="mic_input_source">麦克风输入来源</string>
     <string name="mic_input_source_description">选择麦克风的音频来源。</string>
     <string-array name="mic_input_sources">
-        <item>缺省</item>
+        <item>默认</item>
         <item>麦克风</item>
-        <item>语音辨识</item>
+        <item>语音识别</item>
         <item>语音通信</item>
         <item>蓝牙耳机 (SCO)</item>
     </string-array>
@@ -268,7 +273,7 @@
     <!-- Info Settings -->
     <string name="category_info">信息</string>
     <string name="about">关于 &amp; 支持</string>
-    <string name="about_description">取得更多信息关于 QPlay</string>
+    <string name="about_description">查看 QPlay 的更多信息</string>
     <string name="version">版本</string>
     <string name="about_title">关于 QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
@@ -304,16 +309,16 @@
     <string name="found_connecting">发现 %s，连接中…</string>
     <string name="no_devices_found">未发现设备</string>
     <string name="unsaved_changes">未保存的变更</string>
-    <string name="unsaved_changes_message">您有未保存的变更。要舍弃吗？</string>
+    <string name="unsaved_changes_message">有未保存的修改，要丢弃吗？</string>
     <string name="discard">舍弃</string>
-    <string name="stopping_service">停止服务以套用变更…</string>
+    <string name="stopping_service">正在停止服务以应用更改…</string>
     <string name="settings_saved">设置已保存</string>
     <string name="logs_exported">日志已导出</string>
-    <string name="log_saved_to">日志保存至：\n%s</string>
+    <string name="log_saved_to">日志已保存到：\n%s</string>
     <string name="share">分享</string>
     <string name="close">关闭</string>
     <string name="failed_export_logs">导出日志失败</string>
-    <string name="failed_export_in_silent_logs">无法导出日志：已选择静音日志级别</string>
+    <string name="failed_export_in_silent_logs">无法导出日志：日志级别为「静默」</string>
     <string name="switching_to_android_auto">切换至 Android Auto…</string>
     <string name="switch_failed">切换失败</string>
     <string name="requesting_usb_permission">请求 USB 权限…</string>
@@ -329,12 +334,12 @@
     <string name="wifi_disconnect_toast">Android Auto 已断线：若使用无线 AA，请在手机 WiFi 设置中停用「切换网络」或「网络加速」</string>
     <string name="reset_usb_option">重设 USB 连接</string>
     <string name="reset_usb_timeout">找不到 USB 设备，请检查连接。</string>
-    <string name="notification_service_running">Open Headunit 运行中</string>
+    <string name="notification_service_running">QPlay 运行中</string>
     <string name="notification_projection_active">Android Auto 投射中</string>
     <string name="shortcut_connect_title">连接</string>
     <string name="shortcut_connect_desc">连接至上次使用的设备</string>
     <string name="shortcut_disconnect_title">断开连接</string>
-    <string name="shortcut_disconnect_desc">结束当前工作阶段</string>
+    <string name="shortcut_disconnect_desc">结束当前会话</string>
     <string name="shortcut_exit_title">结束应用程序</string>
     <string name="shortcut_exit_desc">停止所有服务并关闭应用程序</string>
     <string name="shortcut_night_mode_auto_title">模式：自动</string>
@@ -344,7 +349,7 @@
     <string name="shortcut_night_mode_night_title">模式：夜间</string>
     <string name="shortcut_night_mode_night_desc">强制夜间模式</string>
     <string name="setup_welcome_title">快速设置</string>
-    <string name="setup_welcome_msg">此向导将协助您选择最佳设置，以获得流畅的 Android Auto 体验。\n\n您稍后随时可以在应用程序设置中更改这些设置。</string>
+    <string name="setup_welcome_msg">此向导会帮你选择最佳设置，以获得流畅的 Android Auto 体验。\n\n之后随时可以在设置中更改。</string>
     <string name="setup_start">开始</string>
     <string name="setup_size_title">屏幕尺寸</string>
     <string name="setup_size_phone">手机 / 小型 (4-6\")</string>
@@ -355,13 +360,13 @@
     <string name="setup_orientation_landscape">横向</string>
     <string name="setup_orientation_portrait">纵向</string>
     <string name="setup_result_title">优化完成</string>
-    <string name="setup_apply">套用</string>
-    <string name="setup_widescreen_detected">侦测到宽屏幕显示。</string>
+    <string name="setup_apply">应用</string>
+    <string name="setup_widescreen_detected">检测到宽屏显示。</string>
     <string name="auto_optimize">自动优化设置</string>
-    <string name="auto_optimize_desc">运行系统检查，为您的设备寻找最佳设置。</string>
-    <string name="fullscreen_none">正常（显示所有字段）</string>
-    <string name="fullscreen_immersive">沉浸模式（隐藏所有字段）</string>
-    <string name="fullscreen_immersive_avoid_notch">沈浸模式 (避开浏海)</string>
+    <string name="auto_optimize_desc">运行系统检查，为你的设备寻找最佳设置。</string>
+    <string name="fullscreen_none">正常（显示全部系统栏）</string>
+    <string name="fullscreen_immersive">沉浸模式（隐藏全部系统栏）</string>
+    <string name="fullscreen_immersive_avoid_notch">沉浸模式（避开刘海）</string>
     <string name="fullscreen_immersive_avoid_notch_desc">隐藏所有工具列并增加间距，以防止投影被浏海或切口遮挡。</string>
     <string name="fullscreen_status_only">仅隐藏状态栏</string>
     <string name="log_level">日志级别</string>
@@ -370,21 +375,21 @@
     <string name="log_source_logcat">Logcat</string>
     <string name="log_source_applog_file">直接写入文件</string>
     <string name="log_location">日志保存位置</string>
-    <string name="log_location_default">缺省 (应用程序保存空间)</string>
+    <string name="log_location_default">默认（应用存储空间）</string>
     <string name="log_location_downloads">下载文件夹</string>
-    <string name="start_log_capture">开始截取日志</string>
+    <string name="start_log_capture">开始记录日志</string>
     <string name="start_log_capture_description">开始将系统日志记录到文件中。</string>
     <string name="start_log_capture_in_applog_file">Log 消息仅在截取激活时写入文件</string>
-    <string name="start_log_capture_in_silent">无法开始记录：已选择静音日志级别</string>
-    <string name="stop_log_capture">停止截取日志</string>
+    <string name="start_log_capture_in_silent">无法开始记录：日志级别为「静默」</string>
+    <string name="stop_log_capture">停止记录日志</string>
     <string name="stop_log_capture_description">停止记录并保存日志文件。</string>
 
     <!-- Navigation notifications -->
     <string name="show_navigation_notifications">导航通知</string>
-    <string name="show_navigation_notifications_description">在通知中显示「X 公尺后 Y」及目前街道（用于调试）</string>
+    <string name="show_navigation_notifications_description">在通知中显示「X 米后 Y」和当前街道名（用于调试）</string>
     <string name="nav_notification_channel_name">导航</string>
     <string name="nav_notification_channel_description">来自 Android Auto 的转弯导航指示</string>
-    <string name="nav_notification_title_format">%1$d 公尺后 — %2$s</string>
+    <string name="nav_notification_title_format">%1$d 米后 — %2$s</string>
     <string name="nav_notification_street_format">街道：%1$s</string>
     <string name="nav_action_unknown">动作</string>
     <string name="nav_action_depart">出发</string>
@@ -405,38 +410,38 @@
     <string name="nav_action_destination">抵达</string>
     <string name="monochrome_icons">单色图标</string>
     <string name="monochrome_icons_description">在深色或极致黑暗模式中使用灰阶图标</string>
-    <string name="use_extreme_dark">使用极致黑暗</string>
+    <string name="use_extreme_dark">极致深色（纯黑背景）</string>
     <string name="use_extreme_dark_description">在深色模式激活时使用纯黑背景</string>
     <string name="show_fps_counter">显示 FPS 计数器</string>
     <string name="overlay_permission_required">自动启动需要「显示在其他应用程序上层」权限</string>
     <string name="usb_permission_denied">USB 权限被拒绝。请允许 USB 访问以自动连接。</string>
     <string name="overlay_permission_denied_auto_start_disabled">未授予覆盖权限。自动启动已被停用。</string>
-    <string name="use_white_background">使用白色主画面壁纸</string>
+    <string name="use_white_background">使用白色主页壁纸</string>
     <string name="reopen_on_reconnection_label">重新连接时重新打开</string>
-    <string name="reopen_on_reconnection_description">当您按下退出按钮时，应用程序会在背景继续运行并持续监控 USB 连接。如果设备重新连接，应用程序会自动打开。</string>
-    <string name="show_fps_counter_description">在投影期间于左上角显示即时 FPS 叠加层。</string>
+    <string name="reopen_on_reconnection_description">按退出按钮时应用退到后台，继续监控 USB 连接，设备重新接入时会自动打开应用。</string>
+    <string name="show_fps_counter_description">投屏时在左上角显示实时 FPS。</string>
 
     <string name="category_input">输入设置</string>
-    <string name="enable_rotary">激活旋钮控制器 (Rotary)</string>
-    <string name="enable_rotary_description">声明支持实体旋钮和控制轮。如果您的触摸屏幕运作不正常，请停用此选项。</string>
-    <string name="kill_on_disconnect">断线时关闭应用程序</string>
-    <string name="kill_on_disconnect_description">当 Android Auto 断线时自动关闭应用程序</string>
+    <string name="enable_rotary">支持实体旋钮/控制轮</string>
+    <string name="enable_rotary_description">向手机声明车机支持旋钮和控制轮。如果车机触屏工作不正常，请关闭此选项。</string>
+    <string name="kill_on_disconnect">断开连接时退出应用</string>
+    <string name="kill_on_disconnect_description">连接断开时自动退出应用</string>
     <string name="kill_on_disconnect_warning_title">警告</string>
-    <string name="kill_on_disconnect_warning">以下重新连接设置将与中断连接时关闭应用程序冲突：\n\n%1$s\n\n您的初始连接设置（自动连接、自动启动）在主机开机时仍然有效。但在第一次中断连接后，应用程序将立即关闭，而不是尝试重新连接。\n\n注意：部分副厂主机永远不会完全关机，而是进入休眠状态，类似手机锁定屏幕但从未真正关机。激活此选项后，应用程序将在第一次中断连接后关闭，且可能不会在下次启动时自动重新打开。\n\n是否要停用上述重新连接设置？</string>
-    <string name="kill_on_disconnect_disable_and_enable">停用并激活</string>
-    <string name="kill_on_disconnect_enable_anyway">仍然激活</string>
-    <string name="kill_on_disconnect_boot_warning">您已激活「开机时启动」。如果应用程序在中断连接时关闭，而此设备进入休眠模式而非关机，应用程序可能不会在下次点火时自动重新打开，因为不会产生开机事件——设备只是从睡眠模式中唤醒。</string>
-    <string name="kill_on_disconnect_screen_on_warning">您已激活「屏幕打开时启动」。此设置会在每次屏幕打开时打开应用程序。结合中断连接时关闭，应用程序将在中断连接后关闭，但在屏幕再次打开时立即重新打开，形成重启循环。</string>
-    <string name="kill_on_disconnect_conflicts_disabled">冲突的设置已被停用</string>
+    <string name="kill_on_disconnect_warning">以下自动重连设置将与「断开连接时退出应用」冲突：\n\n%1$s\n\n原有的连接设置（自动连接、自动启动）在车机开机时仍然有效，但第一次断开后应用会直接退出，不再尝试重连。\n\n注意：部分副厂车机不会真正关机，而是像手机锁屏一样进入休眠。开启本项后，应用会在第一次断开后退出，且下次点火可能不会自动打开。\n\n要关闭上述自动重连设置吗？</string>
+    <string name="kill_on_disconnect_disable_and_enable">关闭冲突项并开启</string>
+    <string name="kill_on_disconnect_enable_anyway">仍然开启</string>
+    <string name="kill_on_disconnect_boot_warning">你已开启「开机时启动」。若应用在断开连接时退出，而车机熄火后是进入休眠而非真正关机，下次点火不会再触发开机事件，应用可能不会自动打开。</string>
+    <string name="kill_on_disconnect_screen_on_warning">你已开启「亮屏时启动」。该设置会在每次亮屏时打开应用；与「断开连接时退出应用」叠加，会形成断开即退出、亮屏又打开的重启循环。</string>
+    <string name="kill_on_disconnect_conflicts_disabled">已关闭冲突的设置</string>
     <string name="wifi_disabled_info">信息：Wi-Fi 已关闭。</string>
     <string name="bt_not_enabled">信息：Bluetooth 已关闭。</string>
 
     <!-- Vehicle Info Settings -->
     <string name="vehicle_info_settings">车辆信息</string>
-    <string name="vehicle_info_settings_description">自订您的车辆在手机上的显示方式</string>
+    <string name="vehicle_info_settings_description">自定义车辆在手机上的显示信息</string>
     <string name="ui_scale">UI 缩放</string>
-    <string name="ui_scale_home">主画面</string>
-    <string name="ui_scale_settings">设置画面</string>
+    <string name="ui_scale_home">主页</string>
+    <string name="ui_scale_settings">设置页</string>
     <string name="category_vehicle">车辆</string>
     <string name="category_head_unit">车机</string>
     <string name="vehicle_display_name_label">显示名称</string>
@@ -448,10 +453,10 @@
     <string name="vehicle_year_label">年份</string>
     <string name="vehicle_year_description">车辆年份</string>
     <string name="vehicle_id_label">车辆 ID</string>
-    <string name="vehicle_id_description">仅为内部识别码。更改此项将导致您的手机将此视为不同的车辆，重置此车的 Android Auto 偏好设置。</string>
+    <string name="vehicle_id_description">这只是内部识别码。改动后手机会把它当成另一辆车，并重置该车的 Android Auto 偏好。</string>
     <string name="head_unit_make_label">制造商</string>
     <string name="head_unit_make_description">车机制造商</string>
-    <string name="head_unit_make_hint">您的手机会在 Android Auto 设置中显示此名称。</string>
+    <string name="head_unit_make_hint">手机会在 Android Auto 设置里显示这个名称。</string>
     <string name="head_unit_model_label">型号</string>
     <string name="head_unit_model_description">车机型号</string>
     <string name="vehicle_year_error_invalid">请输入有效年份</string>
@@ -459,18 +464,18 @@
     <string name="vehicle_info_restart_note">每次连接时，这些数据都会发送至 Android Auto。</string>
 
     <string name="not_supported_nativeaa">似乎不支持原生无线连接</string>
-    <string name="not_supported_nativeaa_desc">您的设备可能不支持原生无线所需的蓝牙或 Wi-Fi 功能。您可以尝试连接，但如果失败，请改用「Wireless Helper」或「Auto (主机服务器)」模式。</string>
+    <string name="not_supported_nativeaa_desc">你的设备可能不支持原生无线所需的蓝牙或 Wi-Fi 功能。可以尝试连接；若失败，请改用「无线助手」或「自动（车机服务器）」模式。</string>
     <string name="shortcut_selfmode_title">本机模式</string>
     <string name="shortcut_selfmode_desc">在此设备上启动 Android Auto</string>
     <string name="wait_for_wifi">启动 WiFi Direct 前等待 WiFi</string>
-    <string name="wait_for_wifi_description">开机时，在启动 WiFi Direct 之前等待 WiFi 连接。适用于主机开机后需要几秒才能连上 WiFi 的情况。</string>
-    <string name="wait_for_wifi_timeout">WiFi 等待逾时</string>
+    <string name="wait_for_wifi_description">开机时，在启动 WiFi Direct 之前等待 WiFi 连接。适用于车机开机后需要几秒才能连上 WiFi 的情况。</string>
+    <string name="wait_for_wifi_timeout">WiFi 等待超时</string>
     <string name="wireless_24ghz_warning">注意：在 2.4GHz 设备上使用无线 Android Auto 可能会导致延迟、卡顿和断开连接。如果您遇到问题，请通过 USB 进行测试，以确认是否为网络限制。</string>
     <string name="supported_nativeaa">增强型无线支持</string>
-    <string name="supported_nativeaa_desc">好消息！您的设备支持「原生无线」模式，这将提供更无缝的 Android Auto 体验。\n\n要激活此功能，我们需要刷新您的蓝牙缓存。请：\n1. 移除手机上现有的配对\n2. 点击「确定」以重新启动蓝牙\n3. 重新配对您的手机\n\n您想现在切换到原生 AA 模式吗？</string>
-    <string name="fake_speed_title">停用视频锁定 (虚拟速度)</string>
-    <string name="fake_speed_description">向手机报告稳定的低速 (0.5 m/s)，以防止驾驶时视频内容被锁定。请谨慎使用。</string>
-    <string name="wireless_mode_helper">苏醒助手 (Wireless Helper)</string>
+    <string name="supported_nativeaa_desc">好消息！你的设备支持「原生无线」模式，这将提供更无缝的 Android Auto 体验。\n\n要开启此功能，需要刷新蓝牙缓存。请：\n1. 移除手机上现有的配对\n2. 点击「确定」以重新启动蓝牙\n3. 重新配对手机\n\n要现在切换到原生 AA 模式吗？</string>
+    <string name="fake_speed_title">行驶中不锁视频（模拟低速）</string>
+    <string name="fake_speed_description">向手机上报恒定低速（0.5 m/s），防止行驶中视频被手机锁定。请谨慎使用。</string>
+    <string name="wireless_mode_helper">无线助手 (Wireless Helper)</string>
     <string name="wireless_mode_native">原生 (Native)</string>
     <string name="wireless_mode_server">车机服务器 (Server)</string>
     <string name="server_mode_label">服务器模式</string>
@@ -496,27 +501,27 @@
     <string name="exit_dialog_background">移至背景</string>
     <string name="gesture_hint">提示：用两根手指从左侧边缘滑动即可打开退出功能表。</string>
     <string name="audio_latency_multiplier">音频延迟倍增器</string>
-    <string name="audio_latency_multiplier_description">调整音频缓冲区大小 (低 = 低延迟, 高 = 低断断续续)</string>
+    <string name="audio_latency_multiplier_description">调整音频缓冲区大小（低 = 延迟低，高 = 卡顿少）</string>
     <string name="audio_queue_capacity">音频队列容量 (Backpressure)</string>
     <string name="media_action_previous">上一首</string>
     <string name="media_action_play">播放</string>
     <string name="media_action_pause">暂停</string>
     <string name="media_action_next">下一首</string>
     <string name="media_session_aa_status_placeholder">已连接</string>
-    <string name="sync_media_session_aa_metadata">在媒体工作阶段显示 AA 目前播放</string>
-    <string name="sync_media_session_aa_metadata_description">在系统媒体工作阶段与媒体通知中显示来自手机的歌曲名称、演出者、时长与专辑封面</string>
+    <string name="sync_media_session_aa_metadata">在系统媒体面板显示 AA 当前播放</string>
+    <string name="sync_media_session_aa_metadata_description">在系统媒体面板和媒体通知里显示手机端的歌曲名称、艺人、时长和专辑封面</string>
     <string name="error_usb_permission_failed">系统错误：无法要求 USB 权限对话框。</string>
 
     <!-- Custom loading screen -->
     <string name="loading_screen">加载画面</string>
-    <string name="loading_screen_default">缺省</string>
-    <string name="loading_screen_custom">自订</string>
-    <string name="loading_screen_dialog_title">自订加载画面</string>
+    <string name="loading_screen_default">默认</string>
+    <string name="loading_screen_custom">自定义</string>
+    <string name="loading_screen_dialog_title">自定义加载画面</string>
     <string name="loading_screen_select_file">选择文件</string>
     <string name="loading_screen_remove">移除</string>
     <string name="loading_screen_recommendation">建议分辨率：%1$dx%2$d</string>
     <string name="loading_screen_supported_formats">支持格式：图片（PNG、JPG、BMP、WEBP、GIF）\u2022 视频（MP4、MKV、WEBM、3GP）\u2022 最大：10 MB</string>
-    <string name="loading_screen_no_media">未选择自订媒体</string>
+    <string name="loading_screen_no_media">未选择自定义媒体</string>
     <string name="loading_screen_file_too_large">文件太大（最大 10 MB）</string>
     <string name="loading_screen_unsupported_format">不支持的格式。请使用图片或视频文件</string>
     <string name="loading_screen_file_error">无法加载所选文件</string>
@@ -533,10 +538,10 @@
     <string name="mic_echo_canceler">回音消除 (AEC)</string>
     <string name="mic_echo_canceler_description">尝试消除麦克风回音。若遇到无声或音频失真，请停用此功能。</string>
     <string name="mic_noise_suppressor">杂音抑制 (NS)</string>
-    <string name="mic_noise_suppressor_description">尝试降低背景杂音。若您的声音听起来很沉闷，请停用此功能。</string>
+    <string name="mic_noise_suppressor_description">尝试降低背景噪音。若你的声音听起来发闷，请关闭此功能。</string>
     <string name="mic_auto_gain_control">自动增益控制 (AGC)</string>
     <string name="mic_auto_gain_control_description">自动调整麦克风音量。若音量不稳定，请停用此功能。</string>
-    <string name="mic_feature_unsupported">此功能在您的设备上不受支持。</string>
+    <string name="mic_feature_unsupported">此设备不支持该功能。</string>
     <string name="bt_permission_denied">蓝牙权限遭拒，无法扫描设备。</string>
     <string name="wifi_autostart_title">WiFi 自动启动</string>
     <string name="wifi_autostart_content">已连接至 %s。点击以启动 Android Auto。</string>
@@ -552,8 +557,8 @@
     <string name="share_hotspot_qr_title">设置 Wireless Helper</string>
     <string name="share_hotspot_qr_desc">显示用于手机自动连接的 QR Code</string>
     <string name="hotspot_qr_description">Wireless Helper 设置 QR Code</string>
-    <string name="scan_with_wireless_helper">请使用您手机上 Wireless Helper 的 QR 码扫描仪扫描此 QR Code。</string>
-    <string name="share_hotspot_qr_error">无法取得作用中的 Wi-Fi 热点凭证。请确保您的热点已打开且已激活定位服务。</string>
+    <string name="scan_with_wireless_helper">用手机上 Wireless Helper 的二维码扫描功能扫此二维码。</string>
+    <string name="share_hotspot_qr_error">无法获取当前 Wi-Fi 热点信息。请确认热点已打开，且定位服务已开启。</string>
 
     <!-- Brightness, quick settings, key back, backup, wireless helper QR -->
     <string name="current_brightness_reading">当前亮度：%d / 255</string>
@@ -562,7 +567,7 @@
     <string name="category_backup">备份</string>
     <string name="export_settings">导出设置</string>
     <string name="export_settings_description">将设置备份保存为 JSON 文件</string>
-    <string name="export_settings_app_folder">保存至应用程序备份文件夹</string>
+    <string name="export_settings_app_folder">保存到应用备份文件夹</string>
     <string name="export_settings_downloads">保存至下载</string>
     <string name="export_settings_choose_location">选择保存位置</string>
     <string name="settings_exported">已导出设置</string>
@@ -570,24 +575,24 @@
     <string name="settings_backup_saved_to">设置备份已保存至：\n%1$s</string>
     <string name="share_settings_backup">分享设置备份</string>
     <string name="import_settings">导入设置</string>
-    <string name="import_settings_description">从 Open Headunit 备份还原设置</string>
-    <string name="import_settings_app_folder">从应用程序备份文件夹导入</string>
+    <string name="import_settings_description">从备份文件还原设置</string>
+    <string name="import_settings_app_folder">从应用备份文件夹导入</string>
     <string name="import_settings_downloads">从下载导入</string>
     <string name="import_settings_choose_file">选择备份文件</string>
-    <string name="import_settings_discard_pending">导入备份将会放弃未保存的设置变更。要继续吗？</string>
-    <string name="settings_imported">已导入设置：套用 %1$d 项、略过 %2$d 项</string>
+    <string name="import_settings_discard_pending">导入备份会丢弃未保存的设置修改，要继续吗？</string>
+    <string name="settings_imported">已导入设置：应用 %1$d 项、跳过 %2$d 项</string>
     <string name="settings_import_failed">设置导入失败：%1$s</string>
     <string name="no_settings_backups_title">找不到备份</string>
-    <string name="no_settings_backups_message">在应用程序备份文件夹中找不到 Open Headunit 备份。请先导出一个备份，然后从这里导入。</string>
-    <string name="no_settings_backups_downloads_message">在下载中找不到 Open Headunit 备份。请先将备份导出到下载，然后从这里导入。</string>
+    <string name="no_settings_backups_message">应用备份文件夹里没有找到备份。请先导出一份备份，再从这里导入。</string>
+    <string name="no_settings_backups_downloads_message">下载文件夹里没有找到备份。请先导出一份备份到下载，再从这里导入。</string>
     <string name="no_file_picker_title">没有可用的文件选择器</string>
-    <string name="no_file_picker_message">此设备没有兼容的文件选择器。您可以改用下载或应用程序备份文件夹。</string>
-    <string name="storage_permission_denied_backup">保存权限被拒绝。无法使用下载文件夹。</string>
-    <string name="reset_settings">重设为默认值</string>
-    <string name="reset_settings_description">清除所有设置、缓存数据及自动连接偏好设置。应用程序将重新启动以套用出厂默认值。</string>
-    <string name="reset_settings_confirm">您确定要将所有设置重设为默认值吗？这将重新启动应用程序。</string>
-    <string name="reset_settings_confirm_message">所有设置都会重设为默认值。备份和应用程序文件不会被删除。要继续吗？</string>
-    <string name="reset_settings_discard_pending">重设设置将会放弃未保存的变更。要继续吗？</string>
+    <string name="no_file_picker_message">此设备没有兼容的文件选择器，可改用下载或应用备份文件夹。</string>
+    <string name="storage_permission_denied_backup">未授予存储权限，无法使用下载文件夹。</string>
+    <string name="reset_settings">恢复默认设置</string>
+    <string name="reset_settings_description">清除所有设置、缓存数据和自动连接偏好。应用将重启以恢复出厂默认。</string>
+    <string name="reset_settings_confirm">确定要把所有设置恢复为默认吗？应用将会重启。</string>
+    <string name="reset_settings_confirm_message">所有设置将恢复为默认值，备份和应用文件不会被删除。要继续吗？</string>
+    <string name="reset_settings_discard_pending">恢复默认会丢弃未保存的修改，要继续吗？</string>
     <string name="settings_reset">设置已重设为默认值</string>
     <string name="settings_reset_failed">设置重设失败：%1$s</string>
     <string name="hotspot_ssid_hint">热点 SSID</string>
@@ -602,13 +607,13 @@
 
     <string name="btn_show_qr">显示 QR 码</string>
     <string name="renderer_fallback_surface">影像持续卡住，因此本次连接已切换为 SurfaceView。若运作稳定，请在设置中将查看模式设为 SurfaceView。</string>
-    <string name="dpi_resolution_over_panel_warning">你选择的分辨率 (%1$s) 高于你的面板。它会限制为 %2$s，DPI 也依此计算。若显示异常，请使用建议分辨率 (%2$s)。</string>
+
     <string name="renderer_confirm_question">你看得到 Android Auto 画面吗？</string>
     <string name="renderer_confirm_yes">是</string>
     <string name="renderer_confirm_switch">切换转译器</string>
     <string name="renderer_switched_to">转译器：%1$s</string>
 
-    <string name="self_mode_overlay_permission_description">为使单独模式能在背景稳定启动，请在下一个画面激活「显示在其他应用程序上层」的权限。</string>
+    <string name="self_mode_overlay_permission_description">为让独立模式在后台稳定启动，请在下一个页面开启「显示在其他应用上层」权限。</string>
     <string name="delete">删除</string>
     <string name="night_mode_coordinates">座标</string>
     <string name="geofence_locations_title">位置</string>
@@ -627,7 +632,7 @@
     <string name="geofence_delete_title">删除位置？</string>
     <string name="geofence_delete_message">此位置将被移除。</string>
     <string name="geofence_internet_title">需要互联网</string>
-    <string name="geofence_internet_message">加载地图需要互联网连接。地图图砖仅在您设置位置时下载。</string>
+    <string name="geofence_internet_message">加载地图需要联网。地图图块只在设置位置时下载。</string>
     <string name="geofence_radius_summary">半径：%1$d m</string>
     <string name="geofence_mode_dark">深色</string>
     <string name="geofence_mode_light">浅色</string>
@@ -639,12 +644,12 @@
     <string name="sunrise_location_builtin"> · 无定位，按内置成都双流位置计算</string>
     <string name="sunrise_location_fixed">固定地点</string>
     <string name="geofence_pick_on_map">在地图上选择</string>
-    <string name="geofence_overridden_note">当您位于已保存的地点内时，该地点会覆写此设置。</string>
+    <string name="geofence_overridden_note">在已保存的地点内时，该地点会覆盖此设置。</string>
     <string name="geofence_current_status_label">目前</string>
     <string name="geofence_current_status">%1$s（位于 %2$s 内）</string>
-    <string name="geofence_override_theme">在此强制套用主题</string>
+    <string name="geofence_override_theme">在此强制应用主题</string>
     <string name="geofence_dark_inside">在此区域内使用深色</string>
-    <string name="geofence_scope_label">套用对象</string>
+    <string name="geofence_scope_label">应用对象</string>
     <string name="geofence_scope_app">应用程序</string>
     <string name="geofence_scope_aa">Android Auto</string>
     <string name="geofence_scope_both">两者</string>
@@ -657,7 +662,7 @@
     <string name="appearance_off">关闭</string>
     <string name="location_manage_places">已保存的地点</string>
     <string name="location_outside_label">已保存地点之外</string>
-    <string name="location_places_desc">在您位于某个区域内时，设置明亮或深色外观。使用 GPS。</string>
+    <string name="location_places_desc">进入某个区域时切换亮色或深色外观。使用 GPS。</string>
     <string name="coordinates_enter">输入座标</string>
     <string name="coordinate_latitude">纬度</string>
     <string name="coordinate_longitude">经度</string>
@@ -677,22 +682,22 @@
     <string name="onb_skip">略过</string>
     <string name="onb_ready_finish">完成</string>
     <string name="onb_welcome_title">欢迎使用 Open Headunit</string>
-    <string name="onb_welcome_body">此快速设置会扫描您的设备，并为您挑选最佳的视频、显示及夜间模式设置。您稍后随时可以在设置中变更所有项目。</string>
+    <string name="onb_welcome_body">快速设置会扫描设备，并挑选最佳的视频、显示和夜间模式选项。之后随时可在设置里修改。</string>
     <string name="onb_safety_title">安全第一</string>
     <string name="onb_safety_accept">我已阅读并接受条款</string>
-    <string name="onb_connection_title">您如何连接？</string>
-    <string name="onb_connection_help">请选择您手机的连接方式。这能让设置画面专注于与您相关的项目。</string>
+    <string name="onb_connection_title">你怎么连接？</string>
+    <string name="onb_connection_help">选择手机的连接方式，设置页会只显示相关项。</string>
     <string name="onb_connection_cable_detail">手机以 USB 线直接插入车机。无线选项不会显示。</string>
     <string name="onb_connection_adapter_detail">USB 转接器将线材桥接为无线连接。会显示无线选项。</string>
     <string name="onb_connection_wifi_detail">手机通过 WiFi 连接。</string>
     <string name="onb_display_title">显示</string>
-    <string name="onb_display_detected">侦测到的面板：%1$d x %2$d px，%3$d dpi，硬件 %4$s。</string>
+    <string name="onb_display_detected">检测到的屏幕：%1$d x %2$d px，%3$d dpi，硬件 %4$s。</string>
     <string name="onb_display_size_label">屏幕尺寸</string>
     <string name="onb_display_orientation_label">屏幕方向</string>
-    <string name="onb_display_apply">套用建议设置</string>
-    <string name="onb_display_result">已套用：%1$s、%2$d dpi、%3$s、%4$s 查看。</string>
+    <string name="onb_display_apply">应用建议设置</string>
+    <string name="onb_display_result">已应用：%1$s、%2$d dpi、%3$s、%4$s。</string>
     <string name="onb_appearance_title">外观</string>
-    <string name="onb_appearance_theme_label">应用程序主题</string>
+    <string name="onb_appearance_theme_label">应用主题</string>
     <string name="onb_theme_auto">自动</string>
     <string name="onb_theme_light">浅色</string>
     <string name="onb_theme_dark">深色</string>
@@ -700,8 +705,8 @@
     <string name="onb_night_auto">自动</string>
     <string name="onb_night_day">日间</string>
     <string name="onb_night_night">夜间</string>
-    <string name="onb_night_light_sensor_available">已侦测到光线感应器，因此自动模式可依环境光线调整。</string>
-    <string name="onb_night_no_light_sensor">未侦测到光线感应器，因此自动模式会依日出与日落调整。</string>
+    <string name="onb_night_light_sensor_available">已检测到光线传感器，自动模式会按环境光线调整。</string>
+    <string name="onb_night_no_light_sensor">未检测到光线传感器，自动模式按日出日落调整。</string>
     <string name="onb_ready_title">一切就绪</string>
     <string name="onb_ready_summary">连接：%1$s\n分辨率：%2$s\n编码：%3$s\n\n您可以在设置中微调所有项目。</string>
     <string name="onb_language_help">选择应用编程语言。</string>
@@ -716,15 +721,15 @@
     <string name="onb_gps_phone">已连接的手机</string>
     <string name="onb_do_it_later">稍后设置</string>
     <string name="onb_display_dpi_label">Android Auto 大小</string>
-    <string name="onb_dpi_small">小</string>
-    <string name="onb_dpi_medium">中</string>
-    <string name="onb_dpi_large">大</string>
+
+
+
     <string name="onb_appearance_more_hint">你可以在设置中找到更多深色模式选项。</string>
     <string name="onb_automation_more_hint">你可以在自动连接与自动启动设置中找到更多选项。</string>
-    <string name="onb_dpi_help">较高的 DPI 会让 Android Auto 的图标与文本变大，画面能显示的内容较少；较低的 DPI 会让它们变小，能显示更多。连接 Android Auto 时生效。</string>
+
     <string name="onb_change_later">你可以稍后在设置中变更。</string>
-    <string name="dpi_automatic">自动</string>
-    <string name="dpi_automatic_desc">使用设备密度</string>
+
+
     <string name="onb_conn_usb_label">USB（或转接器）</string>
     <string name="onb_connection_self_detail">自主模式在本设备上运行 Android Auto，不需连接手机。</string>
     <string name="connection_kind_all">全部</string>
@@ -738,12 +743,12 @@
     <string name="resolution_high_bandwidth_message">此分辨率会占用更多带宽，需要稳定的连接：良好的 5GHz WiFi 或稳定的 USB 连接。若出现延迟，请选择较低的分辨率。</string>
     <string name="resolution_use_anyway">仍要使用</string>
     <string name="resolution_use_recommended">使用建议值</string>
-    <string name="dpi_automatic_desc_format">使用设备密度（%1$d DPI）</string>
-    <string name="dpi_input_hint">DPI</string>
-    <string name="onb_dpi_huge">巨大</string>
+
+
+
     <string name="onb_vehicle_title">你的车</string>
     <string name="onb_vehicle_input_hint">品牌或名称</string>
-    <string name="onb_vehicle_help_aa">这个名称会发送到 Android Auto，并显示在手机的连接纪录和 Android Auto 的欢迎画面上。</string>
+    <string name="onb_vehicle_help_aa">该名称会发给 Android Auto，显示在手机的连接记录和 AA 欢迎画面上。</string>
     <string name="onb_vehicle_help_advanced">你可以在高端分页中调整更多车辆细节。我们不会使用这些数据，只会发送给 Android Auto，因为它需要这些数据。</string>
     <string name="onb_summary_vehicle_format">车辆：%1$s</string>
     <string name="sunrise_reference_help">用来计算日出和日落时间的参考点。只需选择一次位置，无需 GPS 即可运作。</string>
@@ -751,7 +756,7 @@
     <!-- Onboarding permissions -->
     <string name="onb_summary_permissions_format">权限：已授予 %1$d / %2$d 项</string>
     <string name="onb_permissions_title">激活权限</string>
-    <string name="onb_permissions_help">打开应用程序所需的权限，以免日后出现意外提示。您随时可以更改这些设置。</string>
+    <string name="onb_permissions_help">预先开启应用所需权限，避免日后弹提示。之后随时可改。</string>
     <string name="onb_perms_enable_all">全部激活</string>
     <string name="perm_allow">允许</string>
     <string name="perm_granted">已授予</string>
@@ -767,13 +772,13 @@
     <string name="perm_notifications_title">通知</string>
     <string name="perm_notifications_help">在 Android Auto 运行期间显示持续通知。</string>
     <string name="perm_overlay_title">显示在其他应用程序上层</string>
-    <string name="perm_overlay_help">让应用程序在其他应用程序上层打开车机画面，包括自动启动。</string>
+    <string name="perm_overlay_help">允许应用在其他应用上层打开车机画面，包括自动启动场景。</string>
     <string name="perm_write_settings_title">修改系统设置</string>
     <string name="perm_write_settings_help">让应用程序自动打开热点以进行无线连接。</string>
     <string name="perm_storage_title">保存空间</string>
-    <string name="perm_storage_help">备份和还原设置，以及选择自订加载画面图片所需的权限。</string>
-    <string name="onb_dpi_recommended">您屏幕的建议值：%1$d dpi</string>
-    <string name="onb_ready_loading_intro">还有一件事：您现在可以设置自订加载画面，在汽车连接时显示。</string>
+    <string name="perm_storage_help">备份/还原设置和选择自定义加载画面图片所需的权限。</string>
+
+    <string name="onb_ready_loading_intro">最后：可以设置自定义加载画面，连接时显示。</string>
     <string name="onb_ready_loading_button">设置加载画面</string>
 
     <!-- Support / Bug Report -->
@@ -839,11 +844,11 @@
         <item>Volkswagen</item>
         <item>Volvo</item>
     </string-array>
-    <string name="dpi_size_s">S</string>
-    <string name="dpi_size_m">M</string>
-    <string name="dpi_size_l">L</string>
-    <string name="dpi_size_xl">XL</string>
-    <string name="dpi_value_format">%1$d DPI</string>
+
+
+
+
+
     <string name="pixel_aspect_ratio">像素宽高比</string>
     <string name="enter_pixel_aspect_ratio_value">像素宽高比 ×10000（10000 表示正方形像素）</string>
     <string name="cannot_open_settings">无法打开系统设置</string>
@@ -851,7 +856,7 @@
     <string name="static_bssid_enter_value">输入 BSSID（XX:XX:XX:XX:XX:XX）</string>
     <string name="static_bssid_desc">当系统权限阻止自动检测时，手动设置无线连接握手使用的 BSSID</string>
     <string name="use_measured_touch_surface">实验性触控对齐修复</string>
-    <string name="use_measured_touch_surface_description">按测量得到的投屏区域校准触控坐标。可能有助于解决 Android Auto 小控件的触控偏移。</string>
+    <string name="use_measured_touch_surface_description">按测量得到的投屏区域校准触控坐标。可尝试解决 Android Auto 小部件的触控偏移。</string>
     <string name="media_key_routing">将媒体按键发送到 Android Auto</string>
     <string name="media_key_routing_always">始终</string>
     <string name="media_key_routing_auto">自动</string>
@@ -1077,6 +1082,12 @@
     <string name="update_cast_active">投屏会话进行中，更新将在会话结束后恢复</string>
     <string name="update_dialog_title">发现新版本 %1$s</string>
     <string name="update_dialog_message">Gitee 上已发布 %1$s。是否立即下载并安装？安装过程中应用会关闭，装好后重新打开即可。</string>
+    <!-- 0.7.14 双二维码对话框（布局里无法带 format 参数，用无参版本） -->
+    <string name="update_qr_message">手机扫码打开下载页下载 APK，拷到 U 盘或用 ADB 装回车机；车机网络好也可直接点「下载并安装」（安装中应用会关闭，装好重新打开即可）。</string>
+    <string name="update_qr_github_label">GitHub 下载页</string>
+    <string name="update_qr_gitee_label">Gitee 下载页</string>
+    <string name="update_qr_github_url">github.com/deku772/QPlay/releases</string>
+    <string name="update_qr_gitee_url">gitee.com/deku772/QPlay/releases</string>
     <string name="update_download">下载并安装</string>
     <string name="update_later">稍后</string>
     <string name="update_release_page">Release 页面</string>
@@ -1107,12 +1118,12 @@
     <string name="about_thanks_title">致谢</string>
     <string name="about_thanks_body">本应用站在许多人的肩膀上。&lt;br/&gt;参考与借用的开源项目：&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt;（andrerinas）——本 fork 的上游；&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt;（fython，GPL-3.0）——CarPlay / AirPlay 协议栈；&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt;——CarPlay / MFi 参考实现；&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt;——CarPlay 运行时移植；&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt;（AndyShaman）——比亚迪 HUD 参考。&lt;br/&gt;&lt;br/&gt;SDK 与基础库：ICCOA CarLink SDK（小米 CarWith）、百度 CarLife SDK、BouncyCastle、jMDNS、EasyLogger、AndroidX 与 Material Components。&lt;br/&gt;&lt;br/&gt;CarPlay 由开源实现提供，未使用 Apple MFi 认证硬件，使用风险自负。</string>
     <string name="about_donors_title">捐助名单</string>
-    <string name="about_donors_body">每一笔捐赠，捐助者的名字都会刻在这里。<br/><br/>- 姜健（2026-12-09）<br/>- 2024（2026-12-11）##DONORS##</string>
+    <string name="about_donors_body">每一笔捐赠，捐助者的名字都会刻在这里。<br/><br/>- 姜健（2026-12-09）<br/>- 2024（2026-12-11）<br/>- 深蓝（2026-12-18，30 元）<br/>- 稀饭.exe（2026-12-19，10 元）##DONORS##</string>
 
     <!-- 0.3.10：设置 → 信息 → 查看设备信息 -->
     <string name="device_info">查看设备信息</string>
     <string name="device_info_description">显示车机型号、Android 版本、ABI、原生库与最近崩溃记录</string>
-    <string name="device_info_instructions">把下面的内容截图、复制或分享发给开发者，用于排查兼容问题。</string>
+    <string name="device_info_instructions">把下面的内容截图、复制或分享发给开发者。排查连接问题时，可把日志文件（存放在下方 logDir 路径）一并发送。</string>
     <string name="device_info_copy">复制全部</string>
     <string name="device_info_share">分享</string>
     <string name="device_info_refresh">刷新</string>
@@ -1152,7 +1163,7 @@
     <string name="hicar_qr_desc">HiCar 配对二维码</string>
     <string name="hicar_open">打开 HiCar 投屏</string>
     <string name="hicar_hint_common">无线：手机先与车机蓝牙配对，再用 HiCar 扫描投屏页二维码。有线：插上 USB 数据线。</string>
-    <string name="hicar_hint_car_hotspot">车机热点：请先在车机设置里打开热点，名称/密码要与「连接设置 → 车载热点」一致；手机需先与车机蓝牙配对。</string>
+    <string name="hicar_hint_car_hotspot">车机热点：请先在车机设置里打开热点，名称/密码要与下方填写的一致；手机需先与车机蓝牙配对。</string>
     <string name="hicar_need_bt">还没有配置车机蓝牙地址，请先填写。</string>
     <string name="category_hicar">HiCar 连接</string>
     <string name="hicar_transport">连接方式</string>
@@ -1164,10 +1175,36 @@
     <string name="hicar_bt_invalid">地址格式不对，应为 AA:BB:CC:DD:EE:FF。</string>
     <string name="hicar_band_value_24">2.4G</string>
     <string name="hicar_band_value_5">5G</string>
-    <string name="hicar_hotspot_need_config">���ڡ��������� �� �����ȵ㡹������ȵ����ƺ�����</string>
+    <string name="hicar_hotspot_need_config">请先填写热点名称和密码（首页 HiCar 页签或「连接设置 → 车载热点」）。</string>
     <string name="device_info_ble_self_test">BLE 自检</string>
     <string name="device_info_ble_self_test_started">自检已启动：约 3 秒与 11 秒后自动刷新结果</string>
     <string name="hotspot_config_label">热点名称和密码（需与系统热点一致）</string>
     <string name="hotspot_name_hint">热点名称</string>
     <string name="hotspot_password_hint">密码</string>
+    <string name="carlink_band_saved">车机热点频段已改为 %1$s，下次连接生效</string>
+    <string name="steering_wheel_page_title">方向盘按键与映射</string>
+    <string name="steering_wheel_page_desc">方控转发开关、CAN 键值与按键映射都在这一页。</string>
+    <string name="can_key_section">CAN 方控键值（仅奇瑞车机）</string>
+    <string name="can_sniff_none">最近侦听：本次启动还没收到方控键</string>
+    <string name="can_sniff_value">最近侦听到的 CAN 键值：%1$d</string>
+    <string name="can_sniff_hint">投屏成功后按方向盘键，上面会显示原始键值，照着填进对应功能即可（立即生效）。</string>
+    <string name="can_key_saved">已保存，立即生效</string>
+    <string name="can_key_invalid">请填 0–65535 的整数（0 = 不接管）</string>
+    <string name="keymap_android_section">Android 按键映射（通用）</string>
+    <string name="keymap_android_section_hint">这与上面的 CAN 键值是两条不同的路：CAN 走奇瑞车机总线，这里走 Android 键码。奇瑞车机填好上面三个键值即可，下面显示「暂未设置」属正常，不影响方控。非奇瑞车机收不到 CAN 键，才需要在这里点功能后按下方向盘键完成指派。</string>
+    <string name="hicar_nav_stream">导航声道</string>
+    <string name="hicar_media_stream">音乐声道</string>
+    <!-- HiCar 内联配置（0.7.1 用户要求）：蓝牙地址 + 热点名称/密码直接放在首页 Tab。 -->
+    <string name="hicar_bt_label">车机蓝牙地址</string>
+    <string name="hicar_bt_hint">AA:BB:CC:DD:EE:FF</string>
+    <string name="hicar_bt_inline_help">在车机「设置 → 关于本机 / 状态信息」里查看；留空则用系统地址。</string>
+    <string name="hicar_hotspot_fill_inline">热点名称/密码还没填，请在下方直接填写（也可在「连接设置 → 车载热点」填）。</string>
+    <string name="hicar_hotspot_need_inline">请先在上方填写车机热点名称和密码，再开始连接。</string>
+    <!-- 有线网络方式（0.7.3 移植 LinkeZhang/OpenHC 用户态协议栈）：免 VPN 授权的有线档。 -->
+    <string name="hicar_wired_net_title">有线网络方式</string>
+    <string name="hicar_wired_net_auto">自动</string>
+    <string name="hicar_wired_net_tun">总是 TUN</string>
+    <string name="hicar_wired_net_stack">用户态协议栈</string>
+    <string name="hicar_wired_net_saved">已保存，下次连接生效</string>
+    <string name="hicar_wired_net_stack_hint">当前走用户态协议栈：不需要 VPN 授权，也不和车机上的代理应用抢，插上线即可连接。</string>
 </resources>

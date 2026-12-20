@@ -16,7 +16,7 @@
     <string name="remove">Usuń</string>
     <string name="usb">USB</string>
     <string name="wifi">Wi-Fi</string>
-    <string name="dpi">Gęstość pikseli (DPI)</string>
+
     <string name="mic_sample_rate">Próbkowanie mikrofonu</string>
     <string name="keymap">Mapowanie klawiszy</string>
     <string name="night_mode">Tryb ciemny (CarWith)</string>
@@ -316,7 +316,7 @@
     <string name="wifi_disconnect_toast">Android Auto rozłączono: Jeśli używasz bezprzewodowego AA, wyłącz \"Przełączanie między sieciami\" lub \"Przyspieszenie sieci\" w ustawieniach WiFi telefonu</string>
     <string name="reset_usb_option">Zresetuj połączenie USB</string>
     <string name="reset_usb_timeout">Nie znaleziono urządzenia USB. Sprawdź połączenie.</string>
-    <string name="notification_service_running">Open Headunit działa</string>
+    <string name="notification_service_running">QPlay działa</string>
     <string name="notification_projection_active">Android Auto jest wyświetlane</string>
     <string name="shortcut_connect_title">Połącz</string>
     <string name="shortcut_connect_desc">Połącz z ostatnim urządzeniem</string>
@@ -589,7 +589,7 @@
 
     <string name="btn_show_qr">Pokaż kod QR</string>
     <string name="renderer_fallback_surface">Obraz ciągle się zawieszał, więc wyświetlanie zostało przełączone na SurfaceView na czas tej sesji. Jeśli działa stabilnie, ustaw Tryb widoku na SurfaceView w Ustawieniach.</string>
-    <string name="dpi_resolution_over_panel_warning">Wybrana rozdzielczość (%1$s) jest wyższa niż twój panel. Jest ograniczona do %2$s, a DPI jest dla niej wyliczane. Jeśli wygląda źle, użyj zalecanej rozdzielczości (%2$s).</string>
+
     <string name="renderer_confirm_question">Czy widzisz ekran Android Auto?</string>
     <string name="renderer_confirm_yes">Tak</string>
     <string name="renderer_confirm_switch">Zmień renderowanie</string>
@@ -702,15 +702,15 @@
     <string name="onb_gps_phone">Połączony telefon</string>
     <string name="onb_do_it_later">Zrób to później</string>
     <string name="onb_display_dpi_label">Rozmiar Android Auto</string>
-    <string name="onb_dpi_small">Mały</string>
-    <string name="onb_dpi_medium">Średni</string>
-    <string name="onb_dpi_large">Duży</string>
+
+
+
     <string name="onb_appearance_more_hint">Więcej opcji trybu ciemnego znajdziesz w Ustawieniach.</string>
     <string name="onb_automation_more_hint">Więcej opcji znajdziesz w ustawieniach automatycznego łączenia i automatycznego startu.</string>
-    <string name="onb_dpi_help">Wyższy DPI powiększa ikony i tekst Android Auto, więc mieści się mniej na ekranie. Niższy DPI je pomniejsza i mieści się więcej. Zmiana działa po połączeniu Android Auto.</string>
+
     <string name="onb_change_later">Możesz to zmienić później w Ustawieniach.</string>
-    <string name="dpi_automatic">Automatycznie</string>
-    <string name="dpi_automatic_desc">Użyj gęstości urządzenia</string>
+
+
     <string name="onb_conn_usb_label">USB (lub adapter)</string>
     <string name="onb_connection_self_detail">Tryb samodzielny uruchamia Android Auto na tym urządzeniu bez telefonu.</string>
     <string name="connection_kind_all">Wszystkie</string>
@@ -724,9 +724,9 @@
     <string name="resolution_high_bandwidth_message">Ta rozdzielczość zużywa znacznie więcej pasma i wymaga silnego połączenia: dobrego WiFi 5GHz lub stabilnego USB. Jeśli zauważysz lagi, wybierz niższą rozdzielczość.</string>
     <string name="resolution_use_anyway">Użyj mimo to</string>
     <string name="resolution_use_recommended">Użyj zalecanej</string>
-    <string name="dpi_automatic_desc_format">Używa gęstości urządzenia (%1$d DPI)</string>
-    <string name="dpi_input_hint">DPI</string>
-    <string name="onb_dpi_huge">Ogromny</string>
+
+
+
     <string name="onb_vehicle_title">Twój samochód</string>
     <string name="onb_vehicle_input_hint">Marka lub nazwa</string>
     <string name="onb_vehicle_help_aa">Ta nazwa jest wysyłana do Android Auto. Pojawia się w historii połączeń telefonu i na ekranie powitalnym Android Auto.</string>
@@ -758,7 +758,7 @@
     <string name="perm_write_settings_help">Umożliwia aplikacji automatyczne włączanie hotspotu dla połączeń bezprzewodowych.</string>
     <string name="perm_storage_title">Pamięć masowa</string>
     <string name="perm_storage_help">Potrzebne do tworzenia i przywracania kopii zapasowej ustawień oraz do wybrania niestandardowego obrazu ładowania.</string>
-    <string name="onb_dpi_recommended">Zalecane dla Twojego ekranu: %1$d dpi</string>
+
     <string name="onb_ready_loading_intro">Jeszcze jedno: możesz teraz ustawić niestandardowy ekran ładowania wyświetlany podczas łączenia samochodu.</string>
     <string name="onb_ready_loading_button">Skonfiguruj ekran ładowania</string>
 
@@ -823,11 +823,11 @@
         <item>Volkswagen</item>
         <item>Volvo</item>
     </string-array>
-    <string name="dpi_size_s">S</string>
-    <string name="dpi_size_m">M</string>
-    <string name="dpi_size_l">L</string>
-    <string name="dpi_size_xl">XL</string>
-    <string name="dpi_value_format">%1$d DPI</string>
+
+
+
+
+
     <string name="pixel_aspect_ratio">Pixel aspect ratio</string>
     <string name="enter_pixel_aspect_ratio_value">Pixel aspect ratio x10000 (10000 = square pixels)</string>
     <string name="cannot_open_settings">Could not open system settings</string>

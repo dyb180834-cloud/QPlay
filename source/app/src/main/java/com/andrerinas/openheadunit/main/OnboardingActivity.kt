@@ -62,7 +62,6 @@ class OnboardingActivity : BaseActivity() {
 
     private var selectedSize = SystemOptimizer.DisplaySizePreset.STANDARD_9_10
     private var selectedPortrait = false
-    private var dpiPicker: com.andrerinas.openheadunit.view.DpiPickerView? = null
 
     // Permissions step (registered here, before the activity is RESUMED).
     private var permissionBinder: PermissionRowBinder? = null
@@ -139,12 +138,10 @@ class OnboardingActivity : BaseActivity() {
         updateThemeButtonText()
         updateNightButtonText()
         permissionBinder?.rebind()
-        if (step == STEP_DPI) dpiPicker?.startDemo()
     }
 
     override fun onPause() {
         super.onPause()
-        dpiPicker?.stopDemo()
     }
 
     /**
@@ -153,7 +150,7 @@ class OnboardingActivity : BaseActivity() {
      * separate phone, so it is hidden there.
      */
     private fun isStepHidden(s: Int): Boolean =
-        s in setOf(STEP_CONNECTION, STEP_DISPLAY, STEP_DPI, 5, STEP_AUTOMATION, STEP_GPS, STEP_VEHICLE)
+        s in setOf(STEP_CONNECTION, STEP_DISPLAY, STEP_APPEARANCE, STEP_AUTOMATION, STEP_GPS, STEP_VEHICLE)
 
     /** The steps actually shown, in order, after removing the ones that do not apply. */
     private fun visibleSteps(): List<Int> = (0 until STEP_COUNT).filter { !isStepHidden(it) }
@@ -268,16 +265,6 @@ class OnboardingActivity : BaseActivity() {
             if (!checked) return@addOnButtonCheckedListener
             selectedPortrait = id == R.id.onb_orient_port
         }
-
-        // Graphical DPI picker (slider + preview + Small/Medium/Large tabs, all synced).
-        // Seed from the user's saved DPI when they already set one, so re-running the wizard
-        // does not overwrite their choice; the recommended value is shown as a hint instead.
-        dpiPicker = findViewById<com.andrerinas.openheadunit.view.DpiPickerView>(R.id.onb_dpi_picker).apply {
-            val m = realMetrics()
-            setPanelResolution(m.widthPixels, m.heightPixels)
-            dpi = settings.dpiPixelDensity.takeIf { it != 0 } ?: recommendedDpi()
-        }
-        updateDpiOverPanelWarning()
 
         // --- Appearance: full theme + night-mode pickers; more options live in Settings ---
         updateThemeButtonText()
@@ -423,13 +410,6 @@ class OnboardingActivity : BaseActivity() {
         if (step == STEP_READY) findViewById<TextView>(R.id.onb_ready_summary).text = summaryText()
         if (step == STEP_AUTOMATION) applyAutomationVisibility()
         if (step == STEP_PERMISSIONS) permissionBinder?.rebind()
-        if (step == STEP_DPI) {
-            findViewById<TextView>(R.id.onb_dpi_recommended).text =
-                getString(R.string.onb_dpi_recommended, recommendedDpi())
-            dpiPicker?.startDemo()
-        } else {
-            dpiPicker?.stopDemo()
-        }
         updateStepperDots()
     }
 
@@ -458,9 +438,9 @@ class OnboardingActivity : BaseActivity() {
 
     private fun onNext() {
         if (step == STEP_SAFETY) settings.hasAcceptedDisclaimer = true
-        // Apply the display recommendation + chosen DPI on Next, so the user does not
+        // Apply the display recommendation on Next, so the user does not
         // have to press "Apply recommended settings" for it to take effect.
-        if (step == STEP_DISPLAY || step == STEP_DPI) applyDisplaySettings()
+        if (step == STEP_DISPLAY) applyDisplaySettings()
         // [BUG_FIX] The chosen name always becomes the display name, but only a real car brand
         // may become the reported manufacturer. Reporting make "Google" alongside model
         // "Desktop Head Unit" is what makes Android Auto list apps installed from outside the
@@ -608,27 +588,6 @@ class OnboardingActivity : BaseActivity() {
         return getString(R.string.onb_display_detected, m.widthPixels, m.heightPixels, m.densityDpi, codec)
     }
 
-    private fun recommendedDpi(): Int =
-        SystemOptimizer(this).calculateOptimalSettings(selectedSize, selectedPortrait).recommendedDpi
-
-    /** Warn (in red) when the current resolution is higher than the panel: the DPI is computed for
-     * the capped resolution the device actually projects (issue #767). Relevant mainly for
-     * upgraders who forced a resolution above their panel; fresh installs get a fitted value. */
-    private fun updateDpiOverPanelWarning() {
-        val warn = findViewById<TextView>(R.id.onb_dpi_over_panel_warning) ?: return
-        val m = realMetrics()
-        val ceiling = SystemOptimizer.recommendedResolution(m.widthPixels, m.heightPixels)
-        val chosen = Settings.Resolution.fromId(settings.resolutionId)
-        val over = m.widthPixels > 0 && chosen != null && chosen != Settings.Resolution.AUTO &&
-            (chosen.width > ceiling.width || chosen.height > ceiling.height)
-        if (over) {
-            warn.text = getString(R.string.dpi_resolution_over_panel_warning, chosen!!.resName, ceiling.resName)
-            warn.visibility = View.VISIBLE
-        } else {
-            warn.visibility = View.GONE
-        }
-    }
-
     /**
      * True for users who already ran the app before this wizard version (finished the old wizard,
      * or an earlier onboarding). Their display settings are a working config we must not overwrite.
@@ -637,15 +596,14 @@ class OnboardingActivity : BaseActivity() {
         settings.hasCompletedSetupWizard ||
             settings.onboardingVersion in 1 until CURRENT_ONBOARDING_VERSION
 
-    /** Writes the recommended display settings plus the DPI chosen in the picker. Called when
-     * leaving the Display and Android Auto size steps, so no separate Apply tap is needed. */
+    /** Writes the recommended display settings. Called when leaving the Display step, so no
+     * separate Apply tap is needed. */
     private fun applyDisplaySettings() {
         val result = SystemOptimizer(this).calculateOptimalSettings(selectedSize, selectedPortrait)
         val panel = realMetrics()
         // Only auto-apply the video setup on a genuinely fresh install. Upgraders already have a
         // working config (view mode, codec, resolution, orientation), and silently overwriting it
-        // has stranded users on a black screen (issue #767), so we leave those untouched and only
-        // apply the DPI the user set in the picker.
+        // has stranded users on a black screen (issue #767), so we leave those untouched.
         if (!isUpgrader()) {
             val previousViewMode = settings.viewMode
             // Set the resolution the panel warrants (the shared panel ceiling; mild downscaling of a
@@ -657,12 +615,7 @@ class OnboardingActivity : BaseActivity() {
             // If we changed the renderer, confirm the picture on the first projection.
             if (settings.viewMode != previousViewMode) settings.pendingRendererConfirm = true
         }
-        // Next is a button, so it never takes focus off the DPI field; without this a value the
-        // user typed and did not confirm would be dropped in favour of the previous one.
-        dpiPicker?.commitPendingInput()
-        settings.dpiPixelDensity = dpiPicker?.dpi ?: result.recommendedDpi
         settings.commit()
-        updateDpiOverPanelWarning()
     }
 
     // --- Appearance (reuse the same option arrays as the settings screen) ---
@@ -745,16 +698,16 @@ class OnboardingActivity : BaseActivity() {
         @Volatile
         var deferredThisSession = false
         private const val KEY_STEP = "onb_step"
-        private const val STEP_COUNT = 11
+        private const val STEP_COUNT = 10
         private const val STEP_SAFETY = 1
         private const val STEP_CONNECTION = 2
         private const val STEP_DISPLAY = 3
-        private const val STEP_DPI = 4
-        private const val STEP_AUTOMATION = 6
-        private const val STEP_GPS = 7
-        private const val STEP_VEHICLE = 8
-        private const val STEP_PERMISSIONS = 9
-        private const val STEP_READY = 10
+        private const val STEP_APPEARANCE = 4
+        private const val STEP_AUTOMATION = 5
+        private const val STEP_GPS = 6
+        private const val STEP_VEHICLE = 7
+        private const val STEP_PERMISSIONS = 8
+        private const val STEP_READY = 9
 
         // The manufacturer half of the Desktop Head Unit identity we report by default.
         private const val DHU_MAKE = "Google"

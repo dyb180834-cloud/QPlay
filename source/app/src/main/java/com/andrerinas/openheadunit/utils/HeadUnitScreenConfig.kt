@@ -432,14 +432,6 @@ object HeadUnitScreenConfig {
         return divideOrOne((screenWidthPx.toFloat() / screenHeightPx.toFloat()), getAspectRatio())
     }
 
-    fun getDensityDpi(): Int {
-        return if (this::currentSettings.isInitialized && currentSettings.dpiPixelDensity != 0) {
-            currentSettings.dpiPixelDensity
-        } else {
-            densityDpi
-        }
-    }
-
     fun getPixelAspectRatioE4(): Int {
         return if (this::currentSettings.isInitialized && currentSettings.pixelAspectRatioE4 > 0) {
             currentSettings.pixelAspectRatioE4
@@ -512,7 +504,6 @@ object HeadUnitScreenConfig {
     fun computeSettingsHash(settings: Settings): Int {
         var hash = 17
         hash = 31 * hash + settings.resolutionId
-        hash = 31 * hash + settings.dpiPixelDensity
         hash = 31 * hash + settings.pixelAspectRatioE4
         hash = 31 * hash + settings.insetLeft
         hash = 31 * hash + settings.insetTop

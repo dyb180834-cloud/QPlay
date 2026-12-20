@@ -365,6 +365,11 @@ class AapService : Service() {
         )
         AppLog.i("Registered dynamic BT link monitor (ACL 连/断 + A2DP/HFP)")
 
+        // USB 插拔观测（0.7.14，0.7.18 改幂等）：ICCOA 有线检测在 SDK 内部，插没插上线报表里之前是空白。
+        // 动态注册接 ATTACH/DETACH，连 VID/PID 和当前档位一起进日志；0.7.18 起无权限时主动调
+        // requestPermission()（CarLink 同款），不再只靠清单过滤器自动授权。
+        com.qplay.app.UsbPlugMonitor.ensureRegistered(this)
+
         // Wake detection receiver: catches SCREEN_ON, SCREEN_OFF, POWER_CONNECTED,
         // and all known OEM boot/ACC intents. Enables hibernate wake detection on
         // Quick Boot head units where BOOT_COMPLETED never fires.
@@ -481,6 +486,8 @@ class AapService : Service() {
         } catch (_: Exception) {}
         try { unregisterReceiver(wakeDetectReceiver) } catch (_: Exception) {}
         try { wifiAutoStartReceiver?.let { unregisterReceiver(it) } } catch (_: Exception) {}
+        // 监测点随服务一起消失，报告里的注册时刻必须同步清零，否则会把「没在监听」误读成「在监听但没事件」。
+        com.qplay.app.UsbPlugMonitor.markRegistered(0L)
         try { serviceScope.cancel() } catch (_: Exception) {}
         try { LogExporter.stopCapture() } catch (_: Exception) {}
         super.onDestroy()
@@ -589,7 +596,7 @@ class AapService : Service() {
             .setSmallIcon(R.drawable.ic_stat_aa)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
-            .setContentTitle("Open Headunit")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(contentText)
             .setContentIntent(PendingIntent.getActivity(
                 this, 101, notificationIntent,

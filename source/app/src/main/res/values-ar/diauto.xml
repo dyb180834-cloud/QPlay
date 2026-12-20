@@ -27,7 +27,7 @@
     <string name="da_waiting_hotspot">في انتظار تفعيل نقطة اتصال السيارة</string>
     <string name="da_waiting_hotspot_hint">السيارة لا تبثّ بعد: وضع الاتصال هو نقطة اتصال السيارة وهي متوقفة. شغّلها من إعدادات النظام، عُد إلى QPlay ثم اضغط «اتصال».</string>
     <string name="da_hotspot_ready">نقطة الاتصال جاهزة</string>
-    <string name="da_hotspot_ready_hint">نقطة الاتصال مفعّلة. اضغط «اتصال» لبدء البث — لا يقوم QPlay بتشغيلها أو إطفائها بنفسه.</string>
+    <string name="da_hotspot_ready_hint">نقطة الاتصال مفعّلة. اتصل بها من الهاتف ثم اضغط «اتصال» — سيظهر رمز الاتصال هنا.</string>
     <string name="da_pair">إقران هاتف</string>
     <string name="da_no_paired">اقرن هاتفك بالسيارة أولاً، ثم ارجع إلى هنا عند اكتمال الاقتران.</string>
     <string name="da_bluetooth_off">شغّل Bluetooth من إعدادات السيارة لتوصيل هاتفك.</string>

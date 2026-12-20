@@ -84,6 +84,12 @@ source/app/stubs/*.jar.before-*
 # 第三方 APK / 逆向样本，不入库（2026-12-03）
 .samples/
 
-# HiCar identity asset (device secret, not for the public repo)
-source/app/src/main/assets/openhc-identity.json
 .release-tmp/
+
+# release.sh 与 gh CLI 在仓库根的临时响应文件（发版中间产物，勿提交）
+/.gh-*.json
+
+.temp/
+
+# 本地编译产物目录（不入库；分发走 GitHub Releases）
+/release-output/

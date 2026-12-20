@@ -66,10 +66,18 @@ class ApReusePolicyTest {
     @Test
     fun `invalid ssid declines`() {
         assertEquals(Decision.DECLINE, decide(ok.copy(ssid = null)))
-        // SDK isValidSsid 口径：UTF-8 字节数 9..32（中文每字 3 字节）
-        assertEquals(Decision.DECLINE, decide(ok.copy(ssid = "short")))
+        // 本项目口径：UTF-8 字节数 1..32（中文每字 3 字节）。2026-12-05 起不再照抄 SDK 的
+        // ≥9 字节门槛 —— 老车机常见的短热点名（iCAR03）会被自己拒掉，热点开着却不注入。
+        assertEquals(Decision.DECLINE, decide(ok.copy(ssid = "")))
         assertEquals(Decision.DECLINE, decide(ok.copy(ssid = "x".repeat(33))))
         assertEquals(Decision.DECLINE, decide(ok.copy(ssid = "四个汉字四个汉字四个汉字四个")))  // 14 字 = 42 字节
+    }
+
+    @Test
+    fun `short hotspot name is accepted`() {
+        // 钉住 2026-12-05 的修订：短名不再被拒（回归会让 iCAR03 车主永远拿不到 AP 信息）
+        assertEquals(Decision.REUSE, decide(ok.copy(ssid = "iCAR03")))
+        assertEquals(Decision.REUSE, decide(ok.copy(ssid = "short")))
     }
 
     @Test
@@ -82,11 +90,14 @@ class ApReusePolicyTest {
     // ---- 有效性辅助函数本身 ----
 
     @Test
-    fun `ssid validity mirrors sdk byte-length rule`() {
+    fun `ssid validity is utf8 length 1 to 32`() {
         assertTrue(ApReusePolicy.isValidSsid("DIRECT-ICCOA-A1"))          // 16 字节
         assertTrue(ApReusePolicy.isValidSsid("一二三四五六七八九"))          // 9 字 × 3 = 27 字节
+        assertTrue(ApReusePolicy.isValidSsid("iCAR03"))                    // 6 字节，短名放行
+        assertTrue(ApReusePolicy.isValidSsid("一二"))                      // 6 字节，短名放行
+        assertTrue(ApReusePolicy.isValidSsid("x"))                         // 1 字节，下界
         assertFalse(ApReusePolicy.isValidSsid(null))
-        assertFalse(ApReusePolicy.isValidSsid("一二"))                      // 6 字节 < 9
+        assertFalse(ApReusePolicy.isValidSsid(""))                         // 0 字节 < 1
         assertFalse(ApReusePolicy.isValidSsid("一二三四五六七八九十一个"))   // 11 × 3 = 33 字节 > 32
     }
 

@@ -307,7 +307,7 @@ object CarLifeManager {
      */
     /**
      * Wire CarLife+ bridge callbacks into [LinkState] so the projection screen can show
-     * real progress. Called before each wireless start (idempotent: overwrites the vars).
+     * real progress. Called before each wireless or USB session start (idempotent: overwrites the vars).
      *
      * - onState  -> message + progress (connected/total channels)
      * - onFirstFrame -> connected=true (picture actually appeared)
@@ -398,59 +398,59 @@ object CarLifeManager {
                     // ★ 2026-12-03 切换到 CarLife+ 协议栈：老百度 SDK 走 protobuf 老版 CarLife，
                     //   而现在手机端车联 App 全是 CarLife+（0x18001 握手 / 0x18007 / 0x10008）。
                     //   实测老协议连 7240 收到 RST，TCP 能建但手机不推流，画面全黑。
-                    //   无线一律走 CarLifePlusBridge；USB(AOA) 仍保留老 SDK 路径。
+                    //   无线直接由 CarLifePlusBridge 发现手机并建链；USB 则复用同一协议栈接 AOA 回环泵。
                     plusStack = true
                     CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_ANDROID = 0
                     setupPlusCallbacks()
                     CarLifePlusBridge.start()
                     Log.i(TAG, "CarLife wireless: CarLife+ session start requested")
                 } else {
-                    // USB AOA（2026-12-03 二次修正）：**恢复老 protobuf 栈**。
-                    //   现场对照（车机上同源车机端 + 一加 Car+ 插线）：
-                    //     车机 listen 7200 组、栈连 127.0.0.1:7200、日志
-                    //     "Protocol Version Match Version: 1"、"contentEncrypt=false"
-                    //   → 手机在 AOA 配件模式下说的是老 CarLife protobuf，不是 CarLife+。
-                    //   上午把 USB 也切 CarLife+（0x18001 / 7240 组）是错的：语言不通，
-                    //   而且 7240 与无线监听抢端口。
-                    //   链路 = AOA bulk ↔ localhost:7200 组（AOAConnectManager 泵）
-                    //        ↔ 老栈 ConnectManager.startAllConnectSocket()。
+                    // USB AOA 只负责把手机切入配件模式并启动 bulk ↔ localhost 泵。
+                    // 泵绑定私有 17240 端口组，AOAHostSetup 在配件就绪后启动 CarLife+ 栈；
+                    // 视频、三路音频和触摸均由 CarLifePlusBridge 处理，不回退老 protobuf 出画面。
                     update { LinkState(message = "正在扫描 USB 设备…请把手机插到车机数据口") }
-                    // ★ 2026-12-04：AOA 泵已把 USB bulk 桥到 CarLife+ 的 7240 组
-                    //   （AOAConnectManager.setPlusPorts(true) + CarLifePlusBridge.startAtLocalhost()），
-                    //   所以视频/触摸也必须交给 CarLife+ 栈，否则 Surface 会被老 DecodeUtil 吃掉。
                     plusStack = true
                     setupPlusCallbacks()
                     CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_ANDROID = 1
                     ConnectManager.getInstance().initConnectType(ConnectManager.CONNECTED_BY_AOA)
                     ConnectManager.getInstance().startConnectThread()
-                    Log.i(TAG, "USB AOA connect started (legacy protobuf over local pump)")
+                    Log.i(TAG, "USB AOA connect started (CarLife+ over local pump)")
                 }
             } catch (e: Exception) {
+                sessionActive = false
+                update {
+                    it.copy(
+                        connected = false,
+                        failed = true,
+                        progress = 0,
+                        message = "CarLife 启动失败：${e.message ?: "未知错误"}",
+                    )
+                }
+                ProjectionArbiter.release(ProjectionMode.CARLIFE)
                 Log.e(TAG, "startConnect failed: ${e.message}", e)
             }
         }
     }
 
-    /** 断开连接。 */
+    /** 断开连接：每组资源独立收尾，任何单项失败都不能扣住协议租约。 */
     fun disconnect() {
         handler.post {
-            try {
-                sessionActive = false
-                // CarLife+ 会话先停（无线路径）。
-                runCatching { CarLifePlusBridge.stop() }
-                ConnectManager.getInstance().stopConnectThread()
-                ConnectManager.getInstance().stopAllConnectSocket()
-                // 无线监听也停掉，否则手机端再发广播会立刻把连接又拉起来。
-                runCatching { WifiConnectManager.getInstance().stopWifiConnectThread() }
-                // 主动扫描一起停。
-                peerScanner?.stop()
-                peerScanner = null
-                update { it.copy(connected = false, failed = false, progress = 0, message = "已断开") }
-                ProjectionArbiter.release(ProjectionMode.CARLIFE)
-                Log.i(TAG, "CarLife disconnected")
-            } catch (e: Exception) {
-                Log.e(TAG, "disconnect failed: ${e.message}", e)
-            }
+            sessionActive = false
+            runCatching { CarLifePlusBridge.stop() }
+                .onFailure { Log.w(TAG, "CarLife+ stop failed: ${it.message}") }
+            runCatching { ConnectManager.getInstance().stopConnectThread() }
+                .onFailure { Log.w(TAG, "AOA stop failed: ${it.message}") }
+            runCatching { ConnectManager.getInstance().stopAllConnectSocket() }
+                .onFailure { Log.w(TAG, "socket stop failed: ${it.message}") }
+            // 无线监听也停掉，否则手机端再发广播会立刻把连接又拉起来。
+            runCatching { WifiConnectManager.getInstance().stopWifiConnectThread() }
+                .onFailure { Log.w(TAG, "wireless stop failed: ${it.message}") }
+            runCatching { peerScanner?.stop() }
+                .onFailure { Log.w(TAG, "peer scanner stop failed: ${it.message}") }
+            peerScanner = null
+            update { it.copy(connected = false, failed = false, progress = 0, message = "已断开") }
+            ProjectionArbiter.release(ProjectionMode.CARLIFE)
+            Log.i(TAG, "CarLife disconnected")
         }
     }
 

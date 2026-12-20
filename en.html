@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QPlay — Mirror your phone onto the head unit</title>
+<meta name="description" content="QPlay: open-source head-unit projection receiver for CarLink / CarLife / HiCar / CarPlay — one APK.">
+<link rel="icon" href="marketing/images/qplay-icon.png" type="image/png">
+<style>
+  :root {
+    --paper: #faf9f6; --card: #ffffff; --ink: #23211d; --ink-2: #6d6a63; --ink-3: #97938a;
+    --line: #e8e5dd; --accent: #6b7a3a; --accent-ink: #4c5a28; --stable: #4c7a3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #16171a; --card: #1e2024; --ink: #eceae4; --ink-2: #a5a29a; --ink-3: #76736b;
+      --line: #2c2e33; --accent: #9fb06a; --accent-ink: #c6d49a; --stable: #8fbf7f;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font: 15px/1.75 -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 22px; }
+  a { color: var(--accent-ink); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .lang-switch { float: right; padding-top: 18px; color: var(--ink-3); font-size: 13px; }
+  .lang-switch a { margin-left: 12px; }
+
+  header { padding: 46px 0 30px; }
+  .hero { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .hero img { width: 96px; height: 96px; border-radius: 22px; background: #fff; flex: none; }
+  h1 { font: 600 clamp(26px, 5vw, 34px)/1.25 Georgia, serif; letter-spacing: .5px; }
+  .tagline { color: var(--ink-2); margin-top: 6px; max-width: 56ch; }
+  .tagline strong { color: var(--ink); font-weight: 600; }
+
+  section { padding: 34px 0; border-top: 1px solid var(--line); }
+  h2 { font: 600 19px/1.4 Georgia, serif; margin-bottom: 14px; }
+
+  .dl { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+  .dl .ver { font: 600 20px Georgia, serif; }
+  .dl .ver small { display: block; font: 400 12.5px sans-serif; color: var(--ink-3); }
+  .btn {
+    display: inline-block; border-radius: 10px; padding: 13px 22px;
+    font-weight: 600; font-size: 15px; text-align: center;
+  }
+  .btn.primary { background: var(--accent); color: #fff; min-width: 150px; }
+  .btn.primary:hover { background: var(--accent-ink); color: #16171a; text-decoration: none; }
+  .btn.ghost { border: 1px solid var(--line); background: var(--card); color: var(--ink); min-width: 150px; }
+  .btn.ghost:hover { border-color: var(--accent); text-decoration: none; }
+  @media (prefers-color-scheme: dark) { .btn.primary:hover { color: #121317; } }
+  .dl .meta { color: var(--ink-2); font-size: 13px; width: 100%; }
+  .dl .meta a { margin-right: 14px; white-space: nowrap; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 14px; }
+  .pcard { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .pcard .name { font-weight: 600; font-size: 15.5px; display: flex; align-items: center; gap: 8px; }
+  .badge { font: 600 11px/1 sans-serif; color: var(--stable); border: 1px solid var(--stable); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+  .pcard .who { color: var(--ink-2); font-size: 13px; margin-top: 7px; }
+  .pcard .how { color: var(--ink-3); font-size: 12.5px; margin-top: 5px; }
+
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  figure img { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
+  figure figcaption { color: var(--ink-3); font-size: 12px; margin-top: 6px; }
+
+  .channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+  .chan { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 13px 16px; font-size: 14px; }
+  .chan .t { color: var(--ink-3); font-size: 12px; letter-spacing: 1px; margin-bottom: 3px; }
+  .chan .v { font-weight: 600; }
+
+  ol.donors { color: var(--ink-2); padding-left: 20px; font-size: 14px; }
+  ol.donors li { margin: 3px 0; }
+  footer { padding: 30px 0 56px; color: var(--ink-3); font-size: 12.5px; }
+  footer .row { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="lang-switch"><a href="index.html">中文</a></div>
+
+  <header>
+    <div class="hero">
+      <img src="marketing/images/qplay-icon.png" alt="QPlay icon">
+      <div>
+        <h1>QPlay</h1>
+        <p class="tagline"><strong>Mirror your phone onto the head unit — one app on the car screen.</strong>Four links in one entry: CarLink · CarLife · HiCar · CarPlay. Installs on any Android 4.1+ head unit; no root, no flashing, no dongle.</p>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Download the latest release</h2>
+    <div class="dl">
+      <div class="ver">QPlay <span id="ver">0.8.13</span><small id="ver-sub">versionCode 125 · dual ABI (arm64 / armeabi-v7a)</small></div>
+      <a class="btn primary" id="dl-btn" href="https://github.com/deku772/QPlay/releases/latest">International · GitHub</a>
+      <a class="btn ghost" href="https://gitee.com/deku772/QPlay/releases">China · Gitee</a>
+      <div class="meta">
+        <a href="https://github.com/deku772/QPlay/releases">GitHub Releases</a>
+        <a href="https://gitee.com/deku772/QPlay/releases">Gitee mirror</a>
+        <span id="sha-note">SHA-256 checksum files included</span>
+      </div>
+    </div>
+    <p style="color:var(--ink-2);margin-top:12px">
+      Upgrades install over the old build (same package id). In-app update checks the Gitee mirror; it only verifies, never silent-installs.
+    </p>
+  </section>
+
+  <section>
+    <h2>Four links</h2>
+    <div class="grid">
+      <div class="pcard">
+        <div class="name">CarLink <span class="badge">Stable</span></div>
+        <div class="who">Xiaomi CarWith · OPPO Car+ · vivo Jovi InCar</div>
+        <div class="how">Wi-Fi Direct / car hotspot / USB wired</div>
+      </div>
+      <div class="pcard">
+        <div class="name">CarLife <span class="badge">Stable</span></div>
+        <div class="who">Baidu CarLife+ · OPPO Car+</div>
+        <div class="how">USB wired (AOA) · wireless (same Wi-Fi)</div>
+      </div>
+      <div class="pcard">
+        <div class="name">HiCar <span class="badge">Stable</span></div>
+        <div class="who">Huawei / Honor phones</div>
+        <div class="how">Car hotspot / local hotspot · USB wired</div>
+      </div>
+      <div class="pcard">
+        <div class="name">CarPlay <span class="badge">Stable</span></div>
+        <div class="who">iPhone</div>
+        <div class="how">Wi-Fi Direct + AirPlay · USB</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>On real hardware (user photos)</h2>
+    <div class="shots">
+      <figure>
+        <img src="marketing/images/qplay-real-04.png" alt="QPlay home screen" loading="lazy">
+        <figcaption>Home: four links, one entry</figcaption>
+      </figure>
+      <figure>
+        <img src="marketing/images/qplay-real-01.png" alt="Split-screen projection: nav + music" loading="lazy">
+        <figcaption>Projection split-screen: navigation + music</figcaption>
+      </figure>
+      <figure>
+        <img src="marketing/images/qplay-real-03.png" alt="HiCar quick cards and map" loading="lazy">
+        <figcaption>HiCar: quick cards + map</figcaption>
+      </figure>
+      <figure>
+        <img src="marketing/images/qplay-real-02.png" alt="HiCar lane-level navigation" loading="lazy">
+        <figcaption>HiCar lane-level navigation</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Updates &amp; community</h2>
+    <div class="channels">
+      <div class="chan"><div class="t">QQ GROUP</div><div class="v">1135896563</div></div>
+      <div class="chan"><div class="t">WECHAT</div><div class="v">轻消息</div></div>
+      <div class="chan"><div class="t">GITHUB</div><div class="v"><a href="https://github.com/deku772/QPlay">deku772/QPlay</a></div></div>
+      <div class="chan"><div class="t">GITEE MIRROR</div><div class="v"><a href="https://gitee.com/deku772/QPlay">deku772/QPlay</a></div></div>
+    </div>
+    <p style="color:var(--ink-2);margin-top:12px">
+      For <strong>research, learning and development</strong> only; safety and legal consequences of real-vehicle use are the user's responsibility. Never use projection while driving.
+    </p>
+  </section>
+
+  <section>
+    <h2>Donation wall</h2>
+    <p style="color:var(--ink-2);margin-bottom:10px">Sustained by voluntary support — every donor's name is engraved here and in the app's About page.</p>
+    <ol class="donors">
+      <li>Jiang Jian — 2026-12-09 (5 CNY)</li>
+      <li>2024 — 2026-12-11 (5 CNY)</li>
+      <li>Shenlan — 2026-12-18 (30 CNY)</li>
+      <li>Xifan.exe — 2026-12-19 (10 CNY)</li>
+    </ol>
+  </section>
+
+  <footer>
+    <div class="row">
+      <span>License: <a href="https://github.com/deku772/QPlay/blob/master/LICENSE">AGPL-3.0</a></span>
+      <span>Derivatives must keep attribution and provide source — see <a href="https://github.com/deku772/QPlay/blob/master/LICENSE-COMPLIANCE.md">LICENSE-COMPLIANCE.md</a></span>
+      <span>Upstream: Headunit Revived (andrerinas)</span>
+      <span>Feedback: <a href="https://github.com/deku772/QPlay/issues">GitHub Issues</a></span>
+    </div>
+  </footer>
+
+</div>
+<script>
+  fetch("https://api.github.com/repos/deku772/QPlay/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (rel) {
+      var ver = (rel.tag_name || "").replace(/^v/, "");
+      if (ver) {
+        document.getElementById("ver").textContent = ver;
+        document.getElementById("dl-btn").href = rel.html_url;
+        var apk = (rel.assets || []).filter(function (a) { return /\.apk$/.test(a.name) && !/-low\.apk$/.test(a.name); })[0];
+        if (apk) {
+          var sha = (rel.assets || []).filter(function (a) { return /\.sha256$/.test(a.name) && a.name.indexOf(apk.name) === 0; })[0];
+          document.getElementById("sha-note").textContent = sha ? "SHA-256: " + sha.name.replace(/\.sha256$/, "") : "SHA-256 checksum files included";
+        }
+      }
+    })
+    .catch(function () { /* static fallback */ });
+</script>
+</body>
+</html>

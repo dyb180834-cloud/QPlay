@@ -38,8 +38,9 @@ object AppLog {
          * log lines is always better than stalling the thread that produces them, and the count is
          * reported so a capture never silently under-reports.
          */
-        class File(val file: IoFile) : Logger, Closeable {
-            private val writer = BufferedWriter(OutputStreamWriter(FileOutputStream(file, true), Charsets.UTF_8))
+        class File(val fileInit: IoFile) : Logger, Closeable {
+            @Volatile var file: IoFile = fileInit
+            @Volatile private var writer: BufferedWriter = BufferedWriter(OutputStreamWriter(FileOutputStream(fileInit, true), Charsets.UTF_8))
             private val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
             private val queue = ArrayBlockingQueue<Any>(QUEUE_CAPACITY)
             private val dropped = AtomicInteger(0)
@@ -91,7 +92,11 @@ object AppLog {
                             }
                             // Flush when the burst is over rather than per line, so a kill loses at
                             // most what is still queued instead of a whole 8 KB buffer.
-                            if (queue.isEmpty()) writer.flush()
+                            if (queue.isEmpty()) {
+                                writer.flush()
+                                // 单文件超上限就切新文件，防止一个会话写太大（0.7.10）。
+                                if (file.length() > LogFilesHelper.MAX_SINGLE_FILE_SIZE) rotateFile()
+                            }
                         } catch (e: IOException) {
                             Log.e(TAG, "Failed to write AppLog file ${file.absolutePath}", e)
                         }
@@ -101,6 +106,23 @@ object AppLog {
                 }
                 try { writer.flush() } catch (_: IOException) {}
                 try { writer.close() } catch (_: IOException) {}
+            }
+
+            /** 当前文件超上限：关掉旧 writer，开同目录下一个文件，继续写。 */
+            private fun rotateFile() {
+                try { writer.flush(); writer.close() } catch (_: IOException) {}
+                val dir = file.parentFile ?: return
+                val base = file.name.removeSuffix(LogFilesHelper.LOG_FILE_SUFFIX)
+                var n = 1
+                var next = IoFile(dir, "${base}_$n${LogFilesHelper.LOG_FILE_SUFFIX}")
+                while (next.exists()) {
+                    n++
+                    next = IoFile(dir, "${base}_$n${LogFilesHelper.LOG_FILE_SUFFIX}")
+                }
+                file = next
+                writer = BufferedWriter(OutputStreamWriter(FileOutputStream(next, true), Charsets.UTF_8))
+                // 会话中途也可能切出好几个 10MB 文件，这里顺手把总量超限的旧文件清掉。
+                LogFilesHelper.rotateLogs(dir)
             }
 
             /**

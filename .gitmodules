@@ -1,3 +1,4 @@
 [submodule "third_party/openhc"]
 	path = third_party/openhc
-	url = https://github.com/GGBondLab/OpenHC.git
+	url = https://github.com/deku772/QPlay.git
+	branch = openhc-qplay

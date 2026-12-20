@@ -295,6 +295,15 @@ class AutoStartFragment : Fragment() {
             }
         ))
 
+        items.add(SettingItem.SettingEntry(
+            stableId = "usbIgnoreList",
+            nameResId = R.string.usb_ignore_list_label,
+            value = getUsbIgnoreSummary(),
+            onClick = {
+                showUsbIgnoreSelector()
+            }
+        ))
+
         items.add(SettingItem.ToggleSettingEntry(
             stableId = "autoStartUsb",
             nameResId = R.string.auto_start_usb_label,
@@ -361,7 +370,10 @@ class AutoStartFragment : Fragment() {
 
         // Hide options that do not apply to the chosen connection types. Bluetooth bridges
         // WiFi, so it is treated as WiFi scope.
-        val usbIds = setOf("listenForUsbDevices", "autoStartUsb", "reopenOnReconnection")
+        // usbIgnoreList 不参与过滤：插线自动拉起对任何连接方式的用户都可能被 U 盘触发。
+        // listenForUsbDevices 同理（2026-12-17 接通真实现后成为插线拉起总开关）：
+        // 插 SD 卡唤醒应用与连接方式无关，任何用户都可能需要关它。
+        val usbIds = setOf("autoStartUsb", "reopenOnReconnection")
         val wifiIds = setOf("autoStartBt", "autoStartWifiWarning", "autoStartWifi", "autoStartWifiSsid")
         val filtered = items.filterNot { item ->
             (item.stableId in usbIds && !settings.showsUsb()) ||
@@ -427,6 +439,59 @@ class AutoStartFragment : Fragment() {
         super.onDestroyView()
     }
 
+    /**
+     * USB 拉起忽略列表（0.7.17）：插线自动拉起按设备类别匹配后，U 盘等也会拉起应用；
+     * 在这里勾选的设备插上时不跳转。只能勾「此刻已接在车机上」的设备 —— 先插上再勾。
+     */
+    private fun showUsbIgnoreSelector() {
+        val usbManager = requireContext().getSystemService(android.content.Context.USB_SERVICE)
+                as? android.hardware.usb.UsbManager
+        val devices = usbManager?.deviceList?.values?.toList()?.sortedBy { it.deviceName } ?: emptyList()
+        if (devices.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.usb_ignore_no_devices, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val keys = devices.map { deviceKey(it) }
+        val labels = devices.mapIndexed { i, d ->
+            val desc = listOfNotNull(d.manufacturerName, d.productName)
+                .filter { it.isNotBlank() }.joinToString(" ")
+            if (desc.isEmpty()) keys[i] else "${keys[i]} · $desc"
+        }.toTypedArray()
+
+        val ignored = settings.ignoredUsbDevices
+        val checked = keys.map { it in ignored }.toBooleanArray()
+        val selected = ignored.toMutableSet()
+
+        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
+            .setTitle(R.string.select_usb_ignore_device)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                if (isChecked) selected.add(keys[which]) else selected.remove(keys[which])
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                settings.ignoredUsbDevices = selected
+                updateSettingsList()
+            }
+            .setNeutralButton(R.string.remove) { _, _ ->
+                settings.ignoredUsbDevices = emptySet()
+                updateSettingsList()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun deviceKey(device: android.hardware.usb.UsbDevice): String =
+        String.format(java.util.Locale.US, "%04x:%04x", device.vendorId, device.productId)
+
+    private fun getUsbIgnoreSummary(): String {
+        val ignored = settings.ignoredUsbDevices
+        return if (ignored.isEmpty()) {
+            getString(R.string.usb_ignore_none)
+        } else {
+            getString(R.string.usb_ignore_count_fmt).format(ignored.size)
+        }
+    }
+
     private fun showBluetoothDeviceSelector() {
         if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             bluetoothPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
@@ -490,8 +555,7 @@ class AutoStartFragment : Fragment() {
             .show()
     }
 
-    private fun getBluetoothSummaryText(): String {
-        if (pendingAutoStartBtMacs.isEmpty()) {
+    private fun getBluetoothSummaryText(): String {        if (pendingAutoStartBtMacs.isEmpty()) {
             return getString(R.string.bt_device_not_set)
         }
 

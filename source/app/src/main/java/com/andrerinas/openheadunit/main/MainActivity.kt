@@ -146,12 +146,36 @@ class MainActivity : BaseActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
-        // HiCar 手机插线时，清单里的 USB 过滤器别名会把本页拉起；这里直接转到 HiCar 页面，
-        // 由它按「插着手机」自动开始会话（否则用户插了线却停在我们自己的 CarPlay 首页）。
-        if (intent?.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            com.andrerinas.openheadunit.utils.AppLog.i("ICCOA: 检测到 USB 设备接入（HiCar 过滤器）→ 进入 HiCar 页面")
-            runCatching { startActivity(Intent(this, com.qplay.hicar.HiCarActivity::class.java)) }
-                .onFailure { com.andrerinas.openheadunit.utils.AppLog.w("ICCOA: 进入 HiCar 页面失败（${it.message}）") }
+        // 插线自动拉起（0.7.17）：过滤器别名默认启用后，任何匹配类别的 USB 设备都会把本页拉起。
+        // 拉起后的去向按档位分流，不再一律跳 HiCar —— CarLink 有线档被拉起时首页自己就在
+        // 「等待插入数据线」，SDK 认线接管；只有 HiCar 档才进 HiCar 页面。忽略列表里的设备
+        // （设置 → 自动连接 → USB 拉起忽略列表）不跳转、不打扰。
+        if (intent?.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED &&
+            Settings(this).listenForUsbDevices) {
+            val attached = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(android.hardware.usb.UsbManager.EXTRA_DEVICE,
+                    android.hardware.usb.UsbDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra<android.hardware.usb.UsbDevice>(android.hardware.usb.UsbManager.EXTRA_DEVICE)
+            }
+            val vidPid = attached?.let {
+                String.format(java.util.Locale.US, "%04x:%04x", it.vendorId, it.productId)
+            } ?: "?"
+            when {
+                attached != null && mainSettings.isUsbDeviceIgnored(attached.vendorId, attached.productId) ->
+                    com.andrerinas.openheadunit.utils.AppLog.i(
+                        "ICCOA: USB 设备 $vidPid 在忽略列表 → 不跳转，留在首页")
+                com.qplay.hicar.WirelessPreferences(this).homeHiCarTab -> {
+                    com.andrerinas.openheadunit.utils.AppLog.i(
+                        "ICCOA: 检测到 USB 设备接入（$vidPid，HiCar 档）→ 进入 HiCar 页面")
+                    runCatching { startActivity(Intent(this, com.qplay.hicar.HiCarActivity::class.java)) }
+                        .onFailure { com.andrerinas.openheadunit.utils.AppLog.w("ICCOA: 进入 HiCar 页面失败（${it.message}）") }
+                }
+                else ->
+                    com.andrerinas.openheadunit.utils.AppLog.i(
+                        "ICCOA: USB 设备接入（$vidPid）→ 当前非 HiCar 档，留在首页（有线待机自行接管）")
+            }
         }
 
         val appSettings = Settings(this)
@@ -254,6 +278,7 @@ class MainActivity : BaseActivity() {
         // before any state transition occurs. HomeFragment-driven auto-connects will
         // call beginAutoConnect() directly from their entry points.
         if (savedInstanceState == null &&
+            appSettings.listenForUsbDevices &&
             intent?.getStringExtra(EXTRA_LAUNCH_SOURCE) == "USB auto-start") {
             beginAutoConnect("USB auto-start", ConnectionUiMode.PILL)
         }
@@ -1116,7 +1141,10 @@ class MainActivity : BaseActivity() {
         
         // If the key was handled by our listener (e.g. in KeymapFragment), stop here
         if (handled) return true
-        
+
+        // 通话声音在响时，音量键改成调通话音量（0.7.4 移植 OpenHC 0.3.8）；其余情况照旧交还系统。
+        if (com.qplay.hicar.CallVolumeKeyHandler.handle(this, event)) return true
+
         // Otherwise continue with standard handling
         return super.dispatchKeyEvent(event)
     }

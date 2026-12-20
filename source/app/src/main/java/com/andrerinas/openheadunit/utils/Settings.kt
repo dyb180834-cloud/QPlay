@@ -388,12 +388,6 @@ class Settings(private val context: Context) {
             prefs.edit().putInt(KEY_PROJECTION_ORIENTATION, value).apply()
         }
 
-    var dpiPixelDensity: Int
-        get() = prefs.getInt("dpi-pixel-density", 0) // Default 0 for Auto
-        set(value) {
-            prefs.edit().putInt("dpi-pixel-density", value).apply()
-        }
-
     var pixelAspectRatioE4: Int
         get() = prefs.getInt("pixel-aspect-ratio-e4", 10000) // Default 10000 = 1.0 (square pixels)
         set(value) {
@@ -830,6 +824,29 @@ class Settings(private val context: Context) {
         set(value) { prefs.edit().putBoolean("steering-wheel-media-keys", value).apply() }
 
     /**
+     * CAN 方控键值（2026-12-13 用户要求开放填写）。
+     *
+     * 注意这是**奇瑞 CAN 语义的键码，不是 Android KeyEvent 键码**：CAN 163 是「上一首」，
+     * 而 Android 的 163 恰好是 KEYCODE_MEDIA_NEXT，直接透传会左右反掉，所以必须显式映射。
+     * 默认值是 iCAR03 实车实测（2026-11-16）。其它奇瑞车型若键码不同，可在
+     * 「方向盘按键」页按侦听到的值改；非奇瑞车机没有 com.chery.virtualcarservice，
+     * 这条路绑不上，应改用该页的 Android 键码映射（按下即捕获）。
+     *
+     * 填 0 表示该功能不接管（收到对应键值只记日志、不转发）。
+     */
+    var canKeyPrevious: Int
+        get() = prefs.getInt("can-key-previous", 163)
+        set(value) { prefs.edit().putInt("can-key-previous", value).apply() }
+
+    var canKeyNext: Int
+        get() = prefs.getInt("can-key-next", 165)
+        set(value) { prefs.edit().putInt("can-key-next", value).apply() }
+
+    var canKeyPlayPause: Int
+        get() = prefs.getInt("can-key-play-pause", 28)
+        set(value) { prefs.edit().putInt("can-key-play-pause", value).apply() }
+
+    /**
      * IccoaManager 的低端车机偏好文件（`mi_auto_lowend`）。投屏帧率/HEVC 由 SDK 初始化
      * （buildConfig）读取，故意与主 settings 分家：SDK 在 Application 早期初始化，
      * 届时可能还没有任何 UI 去触碰主 prefs。
@@ -849,8 +866,8 @@ class Settings(private val context: Context) {
 
     /**
      * 投屏分辨率档：0 = 2K（默认，协商画布等比放大到长边 2560，手机端按更高分辨率编码、
-     * 车机缩放显示）；1 = 1080p（长边 1920，面板原生直报）。
-     * 改档重连生效（会话内切换 = 断开当前会话）。与 castFps 同家（SDK init 时经
+     * 车机缩放显示）；1 = 1080p（长边 1920，面板原生直报）；2 = 720p（长边 1280，低带宽 /
+     * 低端车机降档用）。改档重连生效（会话内切换 = 断开当前会话）。与 castFps 同家（SDK init 时经
      * buildConfig 读取）。
      *
      * 键名带 2：初版 0=1080p/1=720p，砍 720p 换 2K 时改语义并换键，避免老安装里
@@ -858,7 +875,16 @@ class Settings(private val context: Context) {
      */
     var castResolution: Int
         get() = lowendPrefs.getInt("cast_resolution2", 0)
-        set(value) { lowendPrefs.edit().putInt("cast_resolution2", if (value == 1) 1 else 0).apply() }
+        set(value) { lowendPrefs.edit().putInt("cast_resolution2", value.coerceIn(0, 2)).apply() }
+
+    /**
+     * 有线档打断自动恢复（2026-12-17）：微信提示音等把手机音乐暂停后，车机自动补发
+     * PLAY 恢复播放（判定见 WiredAutoResumePolicy）。仅有线档生效 —— 无线/热点音乐走
+     * 独立通道，本就不受提示音影响。默认开。与 IccoaManager 同键同文件（mi_auto_lowend）。
+     */
+    var wiredAutoResume: Boolean
+        get() = lowendPrefs.getBoolean("wired_auto_resume", true)
+        set(value) { lowendPrefs.edit().putBoolean("wired_auto_resume", value).apply() }
 
     var separateAudioStreams: Boolean
         get() = prefs.getBoolean("separate-audio-streams", false)
@@ -936,9 +962,22 @@ class Settings(private val context: Context) {
         get() = prefs.getString("auto-start-wifi-ssid", "")!!
         set(value) { prefs.edit().putString("auto-start-wifi-ssid", value).apply() }
 
+    /** 「插线自动拉起」总开关（2026-12-17 起真正生效，此前该偏好没有任何实际效果）。 */
     var listenForUsbDevices: Boolean
         get() = prefs.getBoolean("listen-for-usb-devices", true)
         set(value) { prefs.edit().putBoolean("listen-for-usb-devices", value).apply() }
+
+    /**
+     * USB 自动拉起忽略列表（0.7.17）：插线自动拉起改成 CarLink 同款「按设备类别匹配」后，
+     * U 盘之类也会拉起应用；在这里登记的设备（"vid:pid" 小写十六进制，如 "0781:5583"）
+     * 插上时不跳转、不打扰。设置 → 自动连接 → USB 拉起忽略列表 里勾选。
+     */
+    var ignoredUsbDevices: Set<String>
+        get() = prefs.getStringSet("usb-ignore-devices", emptySet()) ?: emptySet()
+        set(value) { prefs.edit().putStringSet("usb-ignore-devices", value).apply() }
+
+    fun isUsbDeviceIgnored(vendorId: Int, productId: Int): Boolean =
+        String.format(java.util.Locale.US, "%04x:%04x", vendorId, productId) in ignoredUsbDevices
 
     var showToastMessages: Boolean
         get() = prefs.getBoolean("show-toast-messages", true)
@@ -1476,8 +1515,13 @@ class Settings(private val context: Context) {
 
 
         fun setUsbAttachedActivityEnabled(context: Context, enabled: Boolean) {
-            // UsbAttachedActivity（AA USB 自启）已随 AA 栈移除；保留空实现以兼容
-            // AutoStartFragment / MainActivity / SettingsBackupManager 的既有调用。
+            // UsbAttachedActivity（AA USB 自启）已随 AA 栈移除；此函数曾为空壳。
+            // 2026-12-17 接上真正的插线拉起总开关：清单里 USB 过滤器别名 UsbAttachAlias 的
+            // 启停（0.7.17 起默认启用，插 U 盘/SD 卡也会拉起应用，用户此前没有任何 UI 入口关掉）。
+            // 状态由 PackageManager 持久化（重启记忆、卸载才清除），与「监听 USB 设备」开关联动；
+            // 停用组件不会清掉系统里已勾的「默认使用」，再打开即恢复零弹窗。
+            // 单一事实源在 UsbAutoConnect（组件名构造与日志都在那边），这里只是转发。
+            com.qplay.hicar.UsbAutoConnect.setEnabled(context, enabled)
         }
 
         /**
@@ -1745,6 +1789,18 @@ class Settings(private val context: Context) {
     var usbLinkPreferred: Boolean
         get() = prefs.getBoolean("usb-link-preferred", false)
         set(value) = prefs.edit().putBoolean("usb-link-preferred", value).apply()
+
+    /**
+     * CarLife 通道：true = USB 有线（AOA），false = 无线（CarLife+ 同一局域网）。
+     *
+     * <p>刻意与 [usbLinkPreferred] 分开存储：CarLink 的无线建立在 ICCOA 的 BLE / WLAN 直连 /
+     * 车机热点上，CarLife+ 的无线则要求手机与车机在同一网段（手机开热点车机连，或反过来），
+     * 两套网络前提不同，共用一个开关会把「CarLink 选了有线」误当成「CarLife 也要有线」。
+     * 默认 true 保留 0.8.5 的 USB 有线行为，老用户升级后不会被静默切到无线。
+     */
+    var carlifeWired: Boolean
+        get() = prefs.getBoolean("carlife-wired", true)
+        set(value) = prefs.edit().putBoolean("carlife-wired", value).apply()
 
     // Whether the Native AA handshake opens with a WifiVersionRequest (Type 4), as real head units
     // and the OEM ZLink app do, instead of going straight to WifiStartRequest.

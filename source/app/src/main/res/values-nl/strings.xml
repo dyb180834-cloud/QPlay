@@ -15,7 +15,7 @@
     <string name="remove">Verwijder</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
-    <string name="dpi">Pixel dichtheid (DPI)</string>
+
     <string name="mic_sample_rate">Samplefrequentie van de microfoon</string>
     <string name="keymap">Keymap</string>
     <string name="night_mode">Donkere modus (CarWith)</string>
@@ -315,7 +315,7 @@
     <string name="wifi_disconnect_toast">Android Auto losgekoppeld: Bij draadloze AA, schakel \"Wisselen tussen netwerken\" of \"Netwerkversnelling\" uit in WiFi-instellingen van telefoon</string>
     <string name="reset_usb_option">USB-verbinding resetten</string>
     <string name="reset_usb_timeout">USB-apparaat niet gevonden. Controleer de verbinding.</string>
-    <string name="notification_service_running">Open Headunit is actief</string>
+    <string name="notification_service_running">QPlay is actief</string>
     <string name="notification_projection_active">Android Auto wordt geprojecteerd</string>
     <string name="shortcut_connect_title">Verbinden</string>
     <string name="shortcut_connect_desc">Verbinden met laatst bekende apparaat</string>
@@ -588,7 +588,7 @@
 
     <string name="btn_show_qr">QR-code tonen</string>
     <string name="renderer_fallback_surface">De video bleef bevriezen, daarom is de weergave voor deze sessie overgeschakeld naar SurfaceView. Als het stabiel is, stel View modes in op SurfaceView in Instellingen.</string>
-    <string name="dpi_resolution_over_panel_warning">De gekozen resolutie (%1$s) is hoger dan je scherm. Deze is beperkt tot %2$s en de DPI wordt daarvoor berekend. Als het er verkeerd uitziet, gebruik dan de aanbevolen resolutie (%2$s).</string>
+
     <string name="renderer_confirm_question">Zie je het Android Auto-scherm?</string>
     <string name="renderer_confirm_yes">Ja</string>
     <string name="renderer_confirm_switch">Renderer wisselen</string>
@@ -701,15 +701,15 @@
     <string name="onb_gps_phone">Verbonden telefoon</string>
     <string name="onb_do_it_later">Later doen</string>
     <string name="onb_display_dpi_label">Android Auto-grootte</string>
-    <string name="onb_dpi_small">Klein</string>
-    <string name="onb_dpi_medium">Gemiddeld</string>
-    <string name="onb_dpi_large">Groot</string>
+
+
+
     <string name="onb_appearance_more_hint">Je vindt meer opties voor de donkere modus in Instellingen.</string>
     <string name="onb_automation_more_hint">Je vindt meer opties in de instellingen voor Automatisch verbinden en Automatisch starten.</string>
-    <string name="onb_dpi_help">Een hogere DPI maakt de pictogrammen en tekst van Android Auto groter, waardoor er minder op het scherm past. Een lagere DPI maakt alles kleiner, waardoor er meer past. Dit wordt toegepast wanneer je Android Auto verbindt.</string>
+
     <string name="onb_change_later">Je kunt dit later wijzigen in Instellingen.</string>
-    <string name="dpi_automatic">Automatisch</string>
-    <string name="dpi_automatic_desc">Gebruik de dichtheid van het apparaat</string>
+
+
     <string name="onb_conn_usb_label">USB (of adapter)</string>
     <string name="onb_connection_self_detail">De zelfstandige modus draait Android Auto op dit apparaat zonder telefoon.</string>
     <string name="connection_kind_all">Alle</string>
@@ -723,9 +723,9 @@
     <string name="resolution_high_bandwidth_message">Deze resolutie gebruikt veel meer bandbreedte en heeft een sterke verbinding nodig: een goede 5GHz-WiFi of een stabiele USB-verbinding. Bij haperingen kies je een lagere resolutie.</string>
     <string name="resolution_use_anyway">Toch gebruiken</string>
     <string name="resolution_use_recommended">Aanbevolen gebruiken</string>
-    <string name="dpi_automatic_desc_format">Gebruikt de dichtheid van het apparaat (%1$d DPI)</string>
-    <string name="dpi_input_hint">DPI</string>
-    <string name="onb_dpi_huge">Enorm</string>
+
+
+
     <string name="onb_vehicle_title">Je auto</string>
     <string name="onb_vehicle_input_hint">Merk of naam</string>
     <string name="onb_vehicle_help_aa">Deze naam wordt naar Android Auto gestuurd. Hij verschijnt in de verbindingsgeschiedenis van je telefoon en op het welkomstscherm van Android Auto.</string>
@@ -757,7 +757,7 @@
     <string name="perm_write_settings_help">Laat de app de hotspot automatisch inschakelen voor draadloze verbindingen.</string>
     <string name="perm_storage_title">Opslag</string>
     <string name="perm_storage_help">Nodig om je instellingen te back-uppen en te herstellen en om een aangepaste laadafbeelding te kiezen.</string>
-    <string name="onb_dpi_recommended">Aanbevolen voor je scherm: %1$d dpi</string>
+
     <string name="onb_ready_loading_intro">Nog één ding: je kunt nu een aangepast laadscherm instellen, dat wordt getoond terwijl de auto verbinding maakt.</string>
     <string name="onb_ready_loading_button">Een laadscherm instellen</string>
 
@@ -824,11 +824,11 @@
         <item>Volkswagen</item>
         <item>Volvo</item>
     </string-array>
-    <string name="dpi_size_s">S</string>
-    <string name="dpi_size_m">M</string>
-    <string name="dpi_size_l">L</string>
-    <string name="dpi_size_xl">XL</string>
-    <string name="dpi_value_format">%1$d DPI</string>
+
+
+
+
+
     <string name="pixel_aspect_ratio">Pixel aspect ratio</string>
     <string name="enter_pixel_aspect_ratio_value">Pixel aspect ratio x10000 (10000 = square pixels)</string>
     <string name="cannot_open_settings">Could not open system settings</string>

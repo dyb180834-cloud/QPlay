@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QPlay 阶段进展与交接说明</title>
+<style>
+/* ========== Reset & Base ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { min-height: 100%; }
+body {
+  position: relative;
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", "Noto Sans SC", sans-serif;
+  color: #1f2d3d;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  background: linear-gradient(160deg, #f8fafc 0%, #ffffff 45%, #cfe0f5 100%);
+  min-height: 100vh;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 45% 35% at 18% 8%, rgba(255,255,255,0.55) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 88% 90%, rgba(255,255,255,0.45) 0%, transparent 55%);
+}
+body > * { position: relative; z-index: 1; }
+
+/* ========== 封面 ========== */
+.title {
+  position: relative;
+  overflow: hidden;
+  padding: 48px 40px;
+  background: linear-gradient(135deg, #1e3a5f 0%, #3b82f6 50%, #4f8ef7 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+}
+.title::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 55% at 18% 82%, rgba(255,255,255,0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 40% at 82% 18%, rgba(255,255,255,0.08) 0%, transparent 55%);
+  pointer-events: none;
+}
+.title > * { position: relative; z-index: 1; }
+.title h1 { font-size: 28px; font-weight: 800; margin: 0 0 10px 0; letter-spacing: 1px; color: #ffffff; }
+.title .subtitle { font-size: 15px; color: rgba(255,255,255,0.85); margin: 0 0 20px 0; line-height: 1.7; }
+.title .title-meta { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.18); }
+.title .meta-item { display: flex; flex-direction: column; }
+.title .meta-item .value { font-size: 17px; font-weight: 700; color: #ffffff; }
+.title .meta-item .label { font-size: 12px; color: rgba(255,255,255,0.7); margin-top: 2px; }
+
+/* ========== 状态胶囊 ========== */
+.status-pill {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-right: 8px;
+}
+.status-pill.success { background: #16a34a; color: #ffffff; }
+.status-pill.warning { background: #e8f0fe; color: #2563eb; }
+.status-pill.danger  { background: #FFF3E0; color: #d97706; }
+
+/* ========== 章节标题 ========== */
+h1.heading {
+  font-size: 26px;
+  color: #0f1e33;
+  margin: 36px 0 16px 0;
+  font-weight: 700;
+  border-left: 4px solid #3b82f6;
+  padding-left: 16px;
+}
+h2.heading {
+  font-size: 20px;
+  color: #0f1e33;
+  margin: 28px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #c9d6f3;
+  font-weight: 600;
+}
+
+/* ========== stat 指标卡 ========== */
+.stat-grid { display: flex; gap: 16px; margin: 0 0 16px 0; }
+.stat {
+  flex: 1;
+  text-align: center;
+  padding: 24px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  border-top: 3px solid #3b82f6;
+}
+.stat .num { font-size: 28px; color: #3b82f6; font-weight: 800; line-height: 1.1; }
+.stat .label { font-size: 12px; color: #5b6b80; margin-top: 6px; }
+
+/* ========== 任务列表 ========== */
+.task-list { list-style: none; padding: 0; margin: 0 0 16px 0; font-size: 15px; color: #1f2d3d; line-height: 1.8; }
+.task-list li {
+  margin-bottom: 10px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  border-left: 3px solid #e8f0fe;
+}
+.task-list li:hover { border-left-color: #3b82f6; }
+
+/* ========== timeline ========== */
+.timeline { list-style: none; padding: 0; margin: 0 0 16px 0; }
+.timeline li {
+  position: relative;
+  padding-left: 28px;
+  padding-bottom: 18px;
+  border-left: 2px solid #e8f0fe;
+  margin-left: 6px;
+}
+.timeline li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: -7px; top: 5px;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: #3b82f6;
+  border: 2px solid #f4f7fb;
+  box-shadow: 0 0 0 2px #e8f0fe;
+}
+.timeline strong { font-size: 14px; color: #2563eb; }
+.timeline p { font-size: 15px; color: #1f2d3d; margin: 4px 0 0 0; line-height: 1.8; }
+
+/* ========== callout ========== */
+.callout {
+  margin: 0 0 16px 0;
+  padding: 16px 24px;
+  background: #eef5ff;
+  border-left: 4px solid #3b82f6;
+  border-radius: 8px;
+}
+.callout[data-variant="warning"] { background: #FFF3E0; border-left-color: #d97706; }
+.callout p { font-size: 15px; color: #1f2d3d; margin: 0; line-height: 1.8; }
+
+/* ========== 列表 ========== */
+.list { margin: 0 0 16px 0; padding-left: 24px; font-size: 15px; color: #1f2d3d; line-height: 1.8; }
+.list li { margin-bottom: 8px; }
+.list li::marker { color: #3b82f6; }
+
+/* ========== 卡片 ========== */
+.card {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  padding: 24px;
+  margin: 0 0 16px 0;
+}
+.card h3 { font-size: 17px; color: #0f1e33; margin-bottom: 8px; }
+
+/* ========== 代码块 ========== */
+.code {
+  background: #0a1626;
+  color: #e2e8f0;
+  padding: 14px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  margin: 0 0 16px 0;
+  font-family: "Cascadia Code", "Fira Code", "SF Mono", "Source Code Pro", Consolas, monospace;
+}
+code.inline {
+  background: #eef5ff;
+  color: #2563eb;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+}
+
+/* ========== 表格 ========== */
+.table { width: 100%; border-collapse: collapse; margin: 0 0 16px 0; font-size: 14px; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+.table th { background: #c9d6f3; color: #0f1e33; text-align: left; padding: 10px 14px; font-weight: 700; font-size: 13px; }
+.table td { padding: 10px 14px; border-bottom: 1px solid #dbe4ef; color: #1f2d3d; line-height: 1.7; vertical-align: top; }
+.table tr:last-child td { border-bottom: none; }
+.table tr:nth-child(even) td { background: #f4f7fb; }
+
+/* ========== 段落 ========== */
+.paragraph { font-size: 15px; color: #1f2d3d; line-height: 1.8; margin: 0 0 16px 0; }
+.paragraph .muted { color: #5b6b80; font-size: 13px; }
+
+/* ========== 响应式 ========== */
+@media screen and (max-width: 600px) {
+  body { padding: 16px !important; }
+  h1 { font-size: 22px !important; }
+  h2 { font-size: 18px !important; }
+  h3 { font-size: 16px !important; }
+  .stat-grid { flex-direction: column; }
+  .title { padding: 40px 24px; }
+}
+
+/* ========== 打印优化 ========== */
+@media print {
+  body {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #f4f7fb;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body::before { display: none; }
+  .title { border-radius: 0; box-shadow: none; }
+  .stat, .task-list li, .table, .card { box-shadow: none; border: 1px solid #dbe4ef; }
+  section { break-inside: auto !important; }
+}
+</style>
+</head>
+<body class="mode-status" data-palette="ink-blue">
+
+  <!-- ===== 封面 ===== -->
+  <section class="title">
+    <h1>QPlay 阶段进展与交接说明</h1>
+    <p class="subtitle">安卓车机投屏应用 · 本阶段主线：CarLink 有线链路（插线认线 + 有线投屏）——排查、修复与全渠道发版。本文档面向接手者，覆盖进度、结论、待办与全套工程操作手册。</p>
+    <div class="title-meta">
+      <div class="meta-item">
+        <span class="value">0.8.3 (vc114)</span>
+        <span class="label">最新已发布版本</span>
+      </div>
+      <div class="meta-item">
+        <span class="value">0.8.3 已发版</span>
+        <span class="label">CarPlay 修复 + 插线拉起开关</span>
+      </div>
+      <div class="meta-item">
+        <span class="value">主线闭环</span>
+        <span class="label">有线认线排查全程完成</span>
+      </div>
+      <div class="meta-item">
+        <span class="value">浮动窗停编</span>
+        <span class="label">CI 只编 low 变体（2026-12-17）</span>
+      </div>
+    </div>
+      <div class="meta-item">
+        <span class="value">0.8.2 已发版</span>
+        <span class="label">720P + 提示 + 打断自动恢复</span>
+      </div>
+      <div class="meta-item">
+        <span class="value">主线闭环</span>
+        <span class="label">有线认线排查全程完成</span>
+      </div>
+      <div class="meta-item">
+        <span class="value">浮动窗停编</span>
+        <span class="label">CI 只编 low 变体（2026-12-17）</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 项目速览 ===== -->
+  <h1 class="heading">一、项目速览（接手先读）</h1>
+  <div class="card">
+    <h3>这是什么</h3>
+    <p class="paragraph">QPlay 是装在<strong>车机端</strong>的安卓应用（包名 <code class="inline">com.qplay.app</code>），支持三条投屏通道：CarLink（ICCOA 车联，小米 / OPPO / vivo 手机）、CarPlay、HiCar，各有有线 / 无线方式。用户主要是 QQ 群（<strong>1135896563</strong>）里的车友，群号展示在应用首页。开源仓库 <code class="inline">github.com/deku772/QPlay</code>，主分支 <code class="inline">master</code>，同步发布到 Gitee。</p>
+    <p class="paragraph">仓库结构：<code class="inline">D:\projects\qplay\source\</code> 是主工程（Gradle 多模块），<code class="inline">source\app\libs\icar-sdk.dex</code> 是注入的 ICCOA SDK，<code class="inline">.temp\</code> 里是一次性脚本（发布脚本、图标生成、日志批改等），<code class="inline">source\releases\</code> 存各版本 sha256 文件。</p>
+    <p class="paragraph"><strong>发布渠道</strong>：Gitee Release + GitHub Release + R2 应用商店（「03 APP 应用商店」，Cloudflare R2，公网 <code class="inline">download.9.9studio.fun/releases/03APP/</code>，QPlay 以外部应用形式挂在 catalog.json 里）。三者发版后都要核验。</p>
+  </div>
+
+  <!-- ===== 进度总览 ===== -->
+  <h1 class="heading">二、当前进度总览</h1>
+  <div class="stat-grid" data-cols="4">
+    <div class="stat">
+      <div class="num">0.8.3</div>
+      <div class="label">线上版本 (vc114) 全渠道已核验</div>
+    </div>
+    <div class="stat">
+      <div class="num">主线闭环</div>
+      <div class="label">有线认线排查全程完成</div>
+    </div>
+    <div class="stat">
+      <div class="num">已验证</div>
+      <div class="label">VIVO / OPPO / 作者车机均实测通过</div>
+    </div>
+    <div class="stat">
+      <div class="num">1 项</div>
+      <div class="label">待上车实测（有线卡屏修复）</div>
+    </div>
+  </div>
+  <ul class="task-list">
+    <li><span class="status-pill success">已完成</span> 0.7.14 ~ 0.8.3 八个版本全部发布 Gitee / GitHub / R2 并逐一核验（下载 200、字节数、sha256 三处一致）；0.8.2 含有线打断自动恢复，0.8.3 含 Android 9 CarPlay 必崩修复 + 插线拉起开关接通。</li>
+    <li><span class="status-pill success">已完成</span> HiCar 有线误弹 VPN 修复（0.7.15，K20 Pro 实测通过）；桌面图标体系定稿（白底绿树 / 应用内与通知栏透明）。</li>
+    <li><span class="status-pill success">已完成</span> CarLink 2.0（com.syncore.carlink 13.0515）拆包对照：确认与我们注入的 SDK 同源，差异在宿主壳（过滤器 / 常驻 / 权限），并据此完成 0.7.17 插线自动拉起改造。</li>
+    <li><span class="status-pill success">已完成</span> 设备信息 [USB] 实况段（0.7.16 引入、0.7.17 修正读错栈），车友报障可以一次截图定性。</li>
+    <li><span class="status-pill success">已解决</span> VIVO 车友「有线检测不到」：0.7.17 插线自动拉起（class 过滤）上线后系统弹出授权/选择框，有线连接正常——实测确认。</li>
+    <li><span class="status-pill success">已完成</span> 主动 USB 授权请求（0.8.0，拆包对照 CarLink 2.0 找出的机制差异）：UsbPlugMonitor 接入无权限时调 requestPermission()，监测点改由 SDK 就绪幂等注册。作者实测比亚迪车机正常、K20 Pro 无崩溃（RECEIVER_EXPORTED 修复已含）。</li>
+    <li><span class="status-pill success">已验证</span> OPPO 车友（k65v1_64_bsp，Android 9 test-keys）：升 0.8.0 主动授权弹窗生效、有线连接正常。</li>
+    <li><span class="status-pill success">已验证</span> 车友「返回桌面投屏断开」：升 0.8.1 重开自动重连，症状消失（根因为车机未开自启动）。</li>
+    <li><span class="status-pill success">已完成</span> 启动页分辨率档新增 720p（长边 1280），三档同一行；设置页分辨率点击循环 2K→1080p→720p（castResolution 存 0/1/2）。</li>
+    <li><span class="status-pill success">已完成</span> 启动页加 WLAN 直连失败引导提示：「若 WLAN 直连无法连接，请改用车载热点模式」（中英双文案，仅无线档显示）。</li>
+    <li><span class="status-pill success">已发版</span> 0.8.2（提交 56b81c8 + 70f74db + b05779b + 94749c5，tag v0.8.2）：720P 档、P2P 引导提示、有线自动重连（休眠防御）、有线打断自动恢复；浮动窗变体停编，Actions 只编 low。</li>
+    <li><span class="status-pill warning">待决策</span> Android 9 车机（k65v1_64_bsp）Wi-Fi Direct 数据链路建不起来（10008，见 4.4），是否把这类车机默认建链方式改成车载热点。</li>
+    <li><span class="status-pill warning">进行中</span> 有线投屏卡屏修复（0.7.16 带入）仍需作者上车验证触摸 / 声音 / 画面。</li>
+    <li><span class="status-pill success">已消除</span> 曾经的「授权弹窗坏」风险：0.8.0 主动 requestPermission 上线后 OPPO 车友实测弹窗生效，不再需要授权绕过方案。</li>
+  </ul>
+
+  <!-- ===== 版本时间线 ===== -->
+  <h1 class="heading">三、本阶段做完了什么（版本时间线）</h1>
+  <ol class="timeline">
+    <li>
+      <strong>0.7.14 (vc106) · sha256 0da68dc4…　提交 111c8e4 / ac911ad / 8f3d09f / bd63b01 / 2410c25</strong>
+      <p>CarPlay 老安卓兼容（移植 DiPlay-Legacy-Android，GPL-3.0）；USB 插拔事件写入诊断日志（UsbPlugMonitor）；首页加报障日志指引；更新检测改为每天静默一次 + 发现新版弹双二维码（GitHub / Gitee releases 固定链接，失败不重试不自动下载）；图标体系初版 + 桌面图标恢复白底。Gitee Release id=1461874、GitHub id=484458044。</p>
+    </li>
+    <li>
+      <strong>0.7.15 (vc107) · sha256 ee295803…　提交 0d9c969 / 9a99f60</strong>
+      <p>修复 HiCar 有线首页入口误弹 VPN 授权（漏走 WiredRoutePolicy 路由判定；部分车机 ROM 的授权页是僵尸框，点确定无效）。K20 Pro 实测不再弹。Gitee id=1462397、GitHub id=484534546。</p>
+    </li>
+    <li>
+      <strong>0.7.16 (vc108) · sha256 55398c8e…　提交 904b134 / 55aeafb</strong>
+      <p>修复有线投屏卡屏：纯投屏页 projectOnly 把链路模式写死成「无线」，有线会话的触摸 / 画面 / 声音全接错链路——改为跟随实际活跃链路，返回键先停活跃会话。设备信息新增 [USB] 实况段。Gitee id=1462968、GitHub id=484627886。</p>
+    </li>
+    <li>
+      <strong>0.7.17 (vc109) · sha256 ca61df83…　提交 e86ee1f / e432cab</strong>
+      <p>插线自动拉起对齐 CarLink 2.0：usb_device_filter 改按设备类别匹配（0/2/6/10/239/255 + AOA 18D1），别名默认启用；设置 → 自动连接新增「USB 拉起忽略列表」；插线路由按档位分流（只有 HiCar 档跳 HiCar 页）。修正 0.7.16 [USB] 段读错栈（CarLink 有线走 SDK 的 com.ucar.connect.aoa.*，不是本仓 CarLife 那套）。Gitee id=1463644、GitHub id=484820632。</p>
+    </li>
+    <li>
+      <strong>0.8.0 (vc111) · sha256 ff79a6b1…　提交 3278cbe / d848530</strong>
+      <p>补上主动 USB 授权请求（拆包对照 CarLink 2.0：它的 UsbPlugForwarder 主动调 requestPermission() 弹系统授权框，我们注入的 SDK 没这条路径，定制 ROM 上 perms 一直 false）。UsbPlugMonitor 接入无权限时主动请求；监测点改由 SDK 就绪幂等注册。开发中曾因漏 RECEIVER_EXPORTED 标志在 Android 14+ 上崩（已修）。作者实测比亚迪车机正常。Gitee id=1464484、GitHub id=485093707。</p>
+    </li>
+    <li>
+      <strong>0.8.1 (vc112) · sha256 4c871faf…　提交 17697da / 6d116d7</strong>
+      <p>有线档重开自动重连：车机杀进程 / 返回桌面再回来时手机往往还插着，以前只开 USB 检测干等轮询、用户得手动点「连接」。现在启动时若「上次用的是有线」（usbLinkPreferred 且 libusbio 可用）且手机仍插着、无活跃会话，主动补调一次 AOA（restoreAoa 幂等）。Gitee id=1464555、GitHub id=485121775。</p>
+    </li>
+    <li>
+      <strong>0.8.2 (vc113) · sha256 8051ab63…　提交 56b81c8 / 70f74db / b05779b / 94749c5 · tag v0.8.2</strong>
+      <p>① 分辨率档 720p；② 启动页 WLAN 直连失败引导提示；③ 有线档 USB 重新接入自动重连（基于误读场景的休眠防御）；④ <strong>有线打断自动恢复</strong>（b05779b）：微信提示音把手机音乐暂停后车机自动补发 PLAY（WiredAutoResumePolicy，10 项单测；车机侧对「阻止暂停」无解、对「暂停后恢复」可解——结论修正见 4.3）；⑤ CI 浮动窗变体停编（94749c5）。三渠道核验通过，Gitee id=1465912、GitHub id=485786148。</p>
+    </li>
+    <li>
+      <strong>0.8.3 (vc114) · sha256 7511630e…　提交 03b95de / e3a776d / dfd9b0a · tag v0.8.3</strong>
+      <p>① 修复 Android 9 车机 CarPlay 必崩（P2pStateListener 缺失，运行时门禁 + runCatching，见 4.5①，实测装车无崩溃）；② 设置「USB 插线自动拉起」接通真实现（原死开关，插 SD 卡唤醒应用无入口可关，见 4.6）。三渠道核验通过，Gitee id=1466909、GitHub id=485967117；Actions 编 low 变体（浮动窗已停编）。</p>
+    </li>
+  </ol>
+
+  <!-- ===== 主线排查 ===== -->
+  <h1 class="heading">四、主线问题：OPPO 车友「CarLink 有线检测不到」</h1>
+  <h2 class="heading">4.1 已确认的事实链</h2>
+  <ul class="list">
+    <li><strong>物理层已排除</strong>：车友反证同车同口同线，原版 CarPlay 和魔改版 CarLink 都能连 → 问题在软件侧（最初的「口/线不通数据」判断已纠正，勿再往物理层猜）。</li>
+    <li><strong>SDK 同源已确认</strong>：拆包 com.syncore.carlink 2.0（versionCode 130515，p2p / 非 p2p 两个变体），其 ICCOA SDK（com.ucar.connect.aoa.*、ShareLinkService、libusbio.so、AOA_DESCRIPTION="ICCOA CarLink"）与我们注入的 icar-sdk.dex 同源。差异在宿主壳。</li>
+    <li><strong>壳层三处差异</strong>：①插线过滤器——CarLink 按设备类别匹配（任何安卓手机插数据口都会拉起），我们旧版只匹配华为/荣耀 VID，OPPO 插线毫无反应；②常驻——CarLink 开机广播起前台服务全程活着，我们依赖「开机自启/亮屏自启」开关；③权限——CarLink 申请 MANAGE_USB 等平台权限（魔改版若平台签名可免 USB 授权弹窗直连），我们只能走系统授权弹窗，而这类车机 ROM 的系统弹窗已知不可靠（与 VPN 僵尸弹窗同类）。</li>
+    <li><strong>我们的认线机制</strong>：CarLink 有线认线 = ICCOA SDK 注入 dex 里的 AOAConnectThread 每秒轮询 UsbManager.getDeviceList()（日志 tag UCar_AOA*），不是广播驱动；本仓 com.baidu.carlifevehicle.connect.* 是 CarLife 有线用的另一套栈，别搞混（0.7.16 就在这栽过）。</li>
+    <li><strong>0.7.16 曾引入误诊源</strong>：[USB] 段首版读错栈，CarLink 有线待机显示 false/false 但轮询实际活着；0.7.17 已修正为 sdkAoa（直读 SDK 侧）+ clAoa*（CarLife 栈）。</li>
+  </ul>
+
+  <h2 class="heading">4.2 [USB] 段判读表（拿到车友截图后照此定性）</h2>
+  <table class="table" data-caption="依据 0.7.17 设备信息 [USB] 段">
+    <thead>
+      <tr><th>现象组合</th><th>结论</th><th>下一步处置</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>deviceCount: 0（确实插着线）</td><td>车机系统没枚举到手机，与 QPlay 无关</td><td>查口 / 线 / 手机 USB 模式；基本不会出现（魔改版能连）</td></tr>
+      <tr><td>deviceCount: 1 且 perms: false</td><td>系统看见了、应用拿不到 USB 授权（ROM 授权弹窗坏）</td><td><strong>做授权绕过方案</strong>（下一个开发点）</td></tr>
+      <tr><td>deviceCount: 1 且 perms: true 但 sdkAoa poller: false</td><td>SDK 认线轮询没起来（QPlay 侧问题）</td><td>查 restoreAoa() → startAOAConnectThread 链路</td></tr>
+      <tr><td>全部正常但仍连不上</td><td>AOA 协议层问题</td><td>按 UCar_AOAHostSetup 日志继续追（GET_PROTOCOL / 配件模式切换）</td></tr>
+    </tbody>
+  </table>
+  <aside class="callout" data-variant="tip">
+    <p><strong>实测结果（2026-12-16）</strong>：VIVO 车友 0.7.17 插线即连；作者比亚迪车机 0.8.0 debug 实测正常；OPPO 车友升 0.8.0 主动授权弹窗生效、有线正常；车友升 0.8.1 后「返回桌面断开」症状消失（根因为车机未开自启动，0.8.1 有线档重开自动重连兜住）。全链路闭环。</p>
+  </aside>
+
+  <h2 class="heading">4.3 音频问题：微信提示音暂停音乐（仅有线）—— 已实现自动恢复，待实车验证</h2>
+  <ul class="list">
+    <li><strong>机制</strong>：有线时手机音频输出整个走 USB 通道，微信提示音与音乐挤同一条路 —— 微信一响，手机系统把音频焦点让给提示音，音乐应用暂停（投屏画面不受影响，视频流是另一条通道）。无线 / 热点模式下音乐走 Wi-Fi 独立流媒体通道，提示音留在手机扬声器，互不干扰 —— 与用户观察一致。</li>
+    <li><strong>结论更新（2026-12-17）</strong>：原「车机侧无解」只对<strong>阻止暂停</strong>成立 —— 暂停是手机侧焦点行为，车机拦不住；但<strong>暂停后自动恢复</strong>可做：ICCOA 按键通道（<code class="inline">UCarAdapter.sendKeyEvent</code>，方控同一条路）能把 <code class="inline">KEY_CODE_MEDIA_PLAY</code> 发回手机，等价于用户手动点播放。三个现成信号支撑判定：①MusicInfo.isPlaying 实时上报手机音乐状态（播放→暂停跳变即打断信号）；②PhoneStateInfo.isVoipCall（SDK 内部就叫 isWechatQq）+ modem 通话状态可避开来电/微信语音通话；③通知/TTS 音源焦点事件可判「提示音正在响」，等它播完再恢复。</li>
+    <li><strong>已实现（随 0.8.2 发版，待实车验证）</strong>：<code class="inline">WiredAutoResumePolicy</code>（纯逻辑可单测）+ IccoaManager 集成。仅有线档生效：音乐播放→暂停且非用户操作（车机 3s 内发过 PAUSE 键 / 2.5s 内转发过触屏）时，等 1.5s（可 adb 调 <code class="inline">miauto_resume_delay</code>）且通知流播完后自动补发一次 PLAY；一次暂停最多补一次，不轮询重试。通话中 / 音乐 App 已销毁不介入；自动恢复后 8s 内再出现「非通知伴随」暂停视为用户反手，停止介入直到下次播放（微信连发两条消息有通知伴随，不会误判）。开关：CarLink 设置 →「打断自动恢复」，默认开。</li>
+    <li><strong>待实车验证</strong>：①微信来消息 → 音乐暂停约 1~2s 后自动恢复；②投屏上手动暂停 / 车机暂停键不被打扰；③来电与微信语音通话中不恢复；④看日志「通知伴随=是/否」取证微信提示音是否作为通知流推到车机（若恒为「否」，连发消息场景第二条会被反手规则误停，需按日志调判据）。<strong>执行判据</strong>：补发 PLAY 后日志出现「✗ 有线打断自动恢复：补发 PLAY 后 2500ms 音乐仍报暂停」＝该手机前端未执行按键（车机侧 sendKeyEvent 的 succeed 只代表发进控制通道，不证明手机执行）——陌生机型回传日志时按这行定性，按前端记录即可。</li>
+    <li><strong>根治方向（手机端，仍有效）</strong>：投有线时把微信提示音静音 / 开勿扰，可彻底避免暂停本身；自动恢复是车机侧的兜底补偿。</li>
+  </ul>
+
+  <h2 class="heading">4.4 WLAN 直连连不上（10008）</h2>
+  <ul class="list">
+    <li><strong>证据</strong>：k65v1_64_bsp（Android 9 test-keys）设备信息截图 —— startAdvertise 成功（手机弹窗可见）、transport=WLAN 直连、<strong>phase 30（服务端地址已下发）</strong>，随后反复 10008 ERROR_CONNECT_INNER_FAILED。</li>
+    <li><strong>诊断</strong>：P2P 组网通了、地址交换通了，但 Wi-Fi Direct 数据链路在这类车机上建不起来（射频限制，与代码里「热点占用射频后 P2P 组建不起来」的实车记录同类）。不是 QPlay bug。</li>
+    <li><strong>处置</strong>：引导改车载热点（启动页已加提示）；可选改进 —— Android 9 车机默认建链方式改热点。</li>
+  </ul>
+
+  <h2 class="heading">4.5 CarPlay 在 MENGBO S56_HQX（Android 9）上的两个发现（2026-12-17）</h2>
+  <ul class="list">
+    <li><strong>① Android 9 启动 CarPlay 必崩（已修，随 0.8.3）</strong>：建组前的 P2P 状态探针用隐藏 API requestP2pState，其监听器接口 P2pStateListener 在该 ROM 缺失，仅有 @RequiresApi(Q) 编译期标注无运行时门禁 → NoClassDefFoundError 三连崩（栈在 WiredAutoResumePolicyTest 同款崩溃报告，三份一致）。修复：SDK 门禁 + runCatching 兜底，见 WiredAutoResumePolicy 文件目录外的 WifiP2pGroupManager.kt / 提交 03b95de。</li>
+    <li><strong>② 该车疑似单射频策略，无线 CarPlay 判死</strong>：修好崩溃后建组能成功（p2p0 拿到 192.168.49.1 + dnsmasq 起来），但 P2P 组每 ~5 秒被 uid=1000 的系统服务 CMD_DISABLE_P2P 拆一次，iPhone 永远入不了组。同车 CarLink WLAN 直连完全正常（手机建组、车机 STA 角色），而「车机当 AP」的三条路（P2P 自建组 / 车机热点 / LocalOnlyHotspot）全部被同一策略挡 —— 用户实车佐证：该车「必须关热点」。结论：<strong>此车型 CarPlay 仅可用有线</strong>（iAP2 USB，不碰 Wi-Fi）。HiCar 有线实测能用（画质 720p 系手机侧协商，正常；略卡待查）。</li>
+  </ul>
+
+  <h2 class="heading">4.6 车友（Android 10 trinket）有线认线卡死待查（2026-12-17）</h2>
+  <ul class="list">
+    <li><strong>现象</strong>：无线 P2P 完全正常，有线一直连不上。证据链（设备信息截图）：手机已切进 AOA 配件模式（18D1:2D00 perms=true，授权已过）→ 但 sdkAoa poller=false（SDK 认线轮询线程死了）→ 手机每 ~11 秒重枚举一次（journal 里「AOA 守护已补调」成对反复出现）→ 数据通道永远建不完。</li>
+    <li><strong>疑点</strong>：手机挂在 Genesys USB Hub（05E3:0761）后面 —— SDK 对「已处于配件模式的手机」会先 resetDevice 复位再接管，复位经 hub 可能形成「复位→重枚举→再复位」死循环（待换口实验证实）。另：该 ROM 禁 app 读 logcat（SDK 日志采集 exit=1 反复），SDK 内部日志拿不到，定性证据缺口在这。</li>
+    <li><strong>待车友动作</strong>：①换 USB 口直插 / 换短线（绕开 hub）；②告知手机品牌型号与插线时手机端弹窗；③会 adb 的话抓一次 logcat（grep AOAHostSetup/AOAConnectManager）一锤定音。</li>
+    <li><strong>顺带修的存量 bug（随 0.8.3）</strong>：设置 → 自动连接「监听 USB 设备」是死开关（落盘函数空壳，什么也不控制）——插 U 盘/SD 卡拉起应用无 UI 入口可关。已接通真实现（停用 UsbAttachAlias 别名，PackageManager 持久化），改名「USB 插线自动拉起」，默认仍开，任何连接方式下可见（提交 e3a776d）。</li>
+  </ul>
+
+  <h2 class="heading">4.7 OPPO Car+ × 车载热点模式：双重不兼容（实锤，不再排查该组合）</h2>
+  <ul class="list">
+    <li><strong>现象（作者实测）</strong>：OPPO 手机选「车载热点」模式连接失败；作者演示时还确认 Car+ 发起连接时会关闭手机 Wi-Fi/热点（切回有线保 adb 的直接原因）。</li>
+    <li><strong>车机侧证据（logcat 实锤）</strong>：18:44:35 失败栈 —— SDK <code>createSoftAp</code> 构造热点配置时调 <code>WifiApConfigHelper.Builder</code> → <code>WifiManager.getWifiApConfiguration()</code>，该 ROM（WeCar Android 9）抛 <code>SecurityException: App not allowed to read or update stored WiFi Ap config (uid=10038)</code>，建链当场死亡。SDK 反编译证实此读取在复用判定之前<b>无条件执行</b>（WifiApService.java:723-736）——ApReuseMaintenance 的注入（让 SDK 走「复用既有热点」分支）设计用于能读配置的 ROM（Android 10 MIUI 等），在这台车上死在复用判定之前，够不着。</li>
+    <li><strong>手机侧证据（作者实测）</strong>：Car+ 发起连接时主动关手机 Wi-Fi —— 与热点模式（要求手机 Wi-Fi 连着车机 AP）直接矛盾。这正是 2026-11-29 决策「OPPO 默认推荐 WLAN 直连」的由来。</li>
+    <li><strong>结论</strong>：「OPPO Car+ × 车载热点模式 × WeCar ROM」双重不兼容（手机侧关 Wi-Fi + 车机侧禁读热点配置），QPlay 无解、也不该再排查。OPPO 在此车上的唯一无线通路是 WLAN 直连（P2P，手机建组）——作者实测 P2P 下 OPPO 无线正常。</li>
+    <li><strong>未做的选项</strong>：dex 补丁（支线 B）NOP 掉 SDK 的 getWifiApConfiguration 读取可救车机侧，但对 OPPO 无用（手机侧堵死）；仅当出现「能读配置的 ROM 上注入没生效」的报障再做。</li>
+  </ul>
+
+  <!-- ===== 待办 ===== -->
+  <h1 class="heading">五、待办与下一步</h1>
+  <ul class="task-list">
+    <li><span class="status-pill success">已解决</span> VIVO 车友有线认线（见 4.2 实测结果）；</li>
+    <li><span class="status-pill success">已验证</span> OPPO 车友（截图 perms=false 那位）：升 0.8.0 实测主动授权弹窗生效、有线连接正常——授权机制差异修复闭环。</li>
+    <li><span class="status-pill success">已验证</span> 车友「返回桌面断开」问题：升 0.8.1 后重开自动重连，症状消失（根因为车机未开自启动）。</li>
+    <li><span class="status-pill success">已决策</span> 0.8.2 已发版（三渠道核验通过）；0.8.3 已发版（CarPlay Android 9 必崩修复 + 插线拉起开关接通）；浮动窗变体停编，Actions 只编 low（variants.yml 已改）。</li>
+    <li><span class="status-pill warning">待决策</span> Android 9 车机默认建链方式是否改成车载热点（当前 WLAN 直连连不上，见 4.4）。</li>
+    <li><span class="status-pill warning">可选</span> 有线自动重连（56b81c8）保留或撤掉 —— 基于误读场景做的防御，当前休眠。</li>
+    <li><span class="status-pill warning">待实测</span> 作者上车验证：①有线投屏触摸 / 声音 / 画面（0.7.16 卡屏修复）；②CarLink 有线整链路；③有线打断自动恢复（见 4.3）；④有线 CarPlay（见 4.5，该车仅剩有线一条路）。</li>
+    <li><span class="status-pill warning">待实测</span> 插线拉起开关（0.8.3 接通）：作者车机关闭后插 SD 卡不再唤醒应用。</li>
+    <li><span class="status-pill warning">待跟进</span> 车友 Android 10 有线认线卡死（见 4.6）：等换口实验结果；坐实 hub+复位循环后在 QPlay 侧加复位循环检测 + 跳过 reset。</li>
+    <li><span class="status-pill success">已定性</span> OPPO Car+ × 车载热点模式双重不兼容（见 4.7），该组合不再排查；OPPO 用 WLAN 直连。</li>
+    <li><span class="status-pill warning">待跟进</span> MENGBO 车机 ADB 恢复后确认是谁在发 CMD_DISABLE_P2P（见 4.5），坐实即收档。</li>
+    <li><span class="status-pill warning">小改进</span> （未拍板）有线档「等待插线超时且无 USB 事件」时给用户一条 Toast 提示。</li>
+    <li><span class="status-pill warning">小改进</span> 「USB 拉起忽略列表」目前只有默认英文 + 简中文案，其余 19 个语言回落英文；如需补齐照 values/strings.xml 的 usb_ignore_* 四条翻译即可。</li>
+    <li><span class="status-pill warning">小清理</span> CarLife（CARLIFE 路径）老文案残留清理。</li>
+  </ul>
+
+  <!-- ===== 工程手册 ===== -->
+  <h1 class="heading">六、工程操作手册（交接重点）</h1>
+
+  <h2 class="heading">6.1 构建与签名</h2>
+  <pre class="code" data-lang="powershell"><code># 主工程在 source\，构建 github 变体 Release 包
+cd D:\projects\qplay\source
+.\gradlew.bat --no-daemon assembleGithubRelease   # 变体：github / low / floating
+# 产物：app\build\outputs\apk\github\release\QPlay-{版本}.apk（自动注入 ICCOA dex 并重签，签名 CN=miauto-local）
+# 核验签名与版本：
+D:\Android\build-tools\35.0.0\apksigner.bat verify --print-certs {apk}
+D:\Android\build-tools\35.0.0\aapt2.exe dump badging {apk}</code></pre>
+  <div class="callout" data-variant="warning">
+    <p><strong>哈希铁律</strong>：assemble 每次都会重新注入 ICCOA dex 并重签，APK 的 sha256 会变（字节数可能不变）。发版必须在<strong>最后一次构建之后</strong>计算哈希并写入 <code class="inline">source\releases\QPlay-{版本}.apk.sha256</code>，之后绝不再跑 gradle。</p>
+  </div>
+
+  <h2 class="heading">6.2 发版三渠道（脚本一键）</h2>
+  <pre class="code" data-lang="powershell"><code># 发布脚本按版本派生（.temp\do_0717_release.py，新版本复制改 V / VC / 切点即可）
+cd D:\projects\qplay\.temp
+$env:STEP="gitee";  $env:HTTPS_PROXY="http://127.0.0.1:7897"; python do_0717_release.py
+$env:STEP="github"; $env:HTTPS_PROXY="http://127.0.0.1:7897"; python do_0717_release.py
+$env:STEP="r2";     $env:HTTPS_PROXY="http://127.0.0.1:7897"; python do_0717_release.py
+# 脚本自动：读 CHANGELOG-zh.md 最新段做 Release notes → 建 Release → 传 apk+sha256 → 下载核验
+# R2 侧：上传 APK → 更新 catalog.json（versionCode/versionName/sha256/sizeBytes）→ 回读核验</code></pre>
+  <ul class="list">
+    <li>Gitee 直连即可；GitHub 必须走代理 <code class="inline">http://127.0.0.1:7897</code> 且 git 加 <code class="inline">-c http.sslBackend=openssl</code>，握手常失败，脚本内置循环重试。</li>
+    <li>凭据一律从 <code class="inline">%USERPROFILE%\.git-credentials</code> 读入内存（不打印、不硬编码）；R2 凭据在 <code class="inline">C:\Users\Administrator\.config\03-app-store-cli\credentials.json</code>（bucket 99studio-releases，prefix releases/03APP/）。</li>
+    <li>本机<strong>没有 curl.exe</strong>，所有 HTTP 用 Python 标准库 urllib / boto3。</li>
+  </ul>
+
+  <h2 class="heading">6.3 已踩过的坑（务必沿用约定）</h2>
+  <table class="table" data-caption="改代码 / 操作时直接对照">
+    <thead>
+      <tr><th>坑</th><th>正确做法</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>PowerShell Set-Content 写 build.gradle.kts 会把中文注释写成乱码 → 编译失败</td><td>改该文件用 Python io.open(encoding='utf-8') 读写</td></tr>
+      <tr><td>git add -A 会卷进 CarPlay WIP、.temp、无关文件</td><td>提交按文件名精确 git add</td></tr>
+      <tr><td>urllib.request.Request 的 method 传位置参数会与 headers 冲突</td><td>method 必须用关键字参数</td></tr>
+      <tr><td>AndroidManifest.xml 内有历史 GBK 乱码注释段</td><td>只动自己需要的块，不要整文件重排 / 转码</td></tr>
+      <tr><td>低端车机（MTK 8321 / Android 9 / 32 位 / 仅 2.4G）Wi-Fi 直连建链不稳</td><td>此类机型建议引导热点模式或 USB 有线</td></tr>
+      <tr><td>gradle 跑两次 release 包哈希就变</td><td>见 6.1 哈希铁律</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="heading">6.4 测试与诊断</h2>
+  <ul class="list">
+    <li><strong>主测试机</strong>：Redmi K20 Pro（raphael），无线 ADB（mDNS 自动发现，IP 会漂移）；装 debug 包 <code class="inline">com.qplay.app.debug</code>（覆盖安装保留数据，别 uninstall）。车机侧另有两台在线设备可 <code class="inline">adb devices</code> 查看（多设备时命令要带 <code class="inline">-s 序列号</code>）。</li>
+    <li><strong>报障日志</strong>：journal 落盘在 <code class="inline">/data/data/&lt;包名&gt;/files/diagnostics/current.log</code>（debug 包用 <code class="inline">adb shell run-as com.qplay.app.debug</code> 读取），无条件记录，用户不用开任何开关；SDK 自身的 logcat 行由「SDK 扫描」任务定期刮进同一份日志（tag 前缀 UCar_*）。</li>
+    <li><strong>设备信息报告</strong>：设置 → 查看设备信息，[USB] 段是这次有线排查的核心证据（字段含义见 4.2）。</li>
+    <li><strong>UI 自动化</strong>：<code class="inline">adb shell uiautomator dump</code> + <code class="inline">input tap</code>；模拟插线用 <code class="inline">am start -S -a android.hardware.usb.action.USB_DEVICE_ATTACHED -n com.qplay.app.debug/com.andrerinas.openheadunit.main.MainActivity</code>（不带 EXTRA_DEVICE 时 vid/pid 显示 ?）。辅助脚本 <code class="inline">.temp\ui_parse.py</code>。</li>
+    <li><strong>反编译对照</strong>：build-tools 35.0.0 的 aapt2（badging / xmltree / resources）+ dexdump；SDK 类清单可用 Python 正则扫 dex 的类描述符（参考 .temp\cmp_carlink_dex.py、find_sdk_aoa_classes.py）。</li>
+    <li><strong>CarLink 对照样本</strong>：C:\Users\Administrator\Downloads\ 下的 Carlink_2.0_13.0515p2p.apk.1 与 Carlink_2.0_v13.0515.apk.1（com.syncore.carlink 2.0），重装或换机时可再拆。</li>
+  </ul>
+
+  <!-- ===== 风险 ===== -->
+  <h1 class="heading">七、风险与注意事项</h1>
+  <aside class="callout" data-variant="warning">
+    <p><strong>行为变更提醒（发群公告用）</strong>：0.7.17 起插线自动拉起对任何安卓手机 / U 盘生效；之前在 HiCar 里关过「插线时不再弹窗」的用户升级后会回到默认开启，需再关一次。误拉用「USB 拉起忽略列表」拦。</p>
+  </aside>
+  <aside class="callout" data-variant="warning">
+    <p><strong>未核验项</strong>：GitHub Actions 的 low / floating 变体产物本次未核验（CI 触发条件与 master 分支的关系没有回归过）；CarPlay / HiCar 有线真车链路本阶段没有可复现环境，依赖作者上车。</p>
+  </aside>
+  <aside class="callout" data-variant="tip">
+    <p><strong>协作约定</strong>：推送远端或发版需要作者明确点头；本地提交可以先行。调研结论要标注可核验来源；系统类改动逐模块实测后再交付。应用内数据全部本地存储，不接受上传云端。</p>
+  </aside>
+
+  <!-- ===== 尾页 ===== -->
+  <section class="title end_page">
+    <h1>交接完毕</h1>
+    <p class="subtitle">当前一切以 master（e432cab）与三渠道线上包为准；接手后第一件事是拿到车友的 [USB] 截图并按 4.2 判读。有任何一节不清楚，先看 .temp 里的脚本与 source 内注释——这个项目的关键决策都写在代码注释里。</p>
+    <div class="title-meta">
+      <div class="meta-item">
+        <span class="value">QPlay 0.7.17</span>
+        <span class="label">2026-12-16 整理</span>
+      </div>
+      <div class="meta-item">
+        <span class="value">QQ 群 1135896563</span>
+        <span class="label">用户支持渠道</span>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

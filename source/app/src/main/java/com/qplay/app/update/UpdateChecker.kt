@@ -17,16 +17,17 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - 触发点：**冷启动后台延迟触发**（调用方在 App.onCreate 里排，避开启动关键路径）
  *   + 设置页「检查更新」手动按钮（先手动、后自动，灰度节奏）。
  * - **in-flight 守卫**：同一时刻最多一次检测、一次下载（手动按钮在检测中显示进行中状态）。
- * - 总开关：`Settings.Global` `miauto_update_check`（默认 0/关，灰度期），
+ * - 总开关：`Settings.Global` `miauto_update_check`（**0.7.14 起默认开**，置 "0" 才关），
  *   数据源开关 `miauto_update_source`（`html`|`api`，默认 `html`）——
  *   **每次现读**（工程铁律：只在启动时读一次会导致「连着手机改开关永不生效」）。
- * - 节流：自动检测 ≥24h 一次；失败退避（连续失败翻倍，封顶 7 天）。
+ * - 节流：自动检测固定 ≥24h 一次；**失败不重试不退避**（0.7.14 用户决策：网络差的车机
+ *   连 Gitee 都拉不动，退避只会把下次检测推得越来越远，第二天再试即可）。
  * - 会话门禁：**提示与安装都受 §5.6 硬门禁** —— 是否「会话中」只认
  *   [com.qplay.app.IccoaManager.isCastActive()]，本类不自行推断。
  */
 object UpdateChecker {
 
-    /** 总开关（`Settings.Global`，默认关）。 */
+    /** 总开关（`Settings.Global`，0.7.14 起默认开；显式置 "0" 才关）。 */
     const val KEY_ENABLE = "miauto_update_check"
 
     /** 数据源开关（`Settings.Global`：`html` 默认 / `api` 兜底）。 */
@@ -82,11 +83,11 @@ object UpdateChecker {
     fun cachedApk(context: Context, release: RemoteRelease): File? =
         UpdateDownloader.cachedApk(context.applicationContext, release)
 
-    /** 总开关每次现读（灰度期默认关）。 */
+    /** 总开关每次现读；0.7.14 起默认开（用户要求每天静默检测一次，只要红点）。 */
     fun isEnabled(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR1) return false
         return try {
-            Settings.Global.getString(context.contentResolver, KEY_ENABLE) == "1"
+            Settings.Global.getString(context.contentResolver, KEY_ENABLE) != "0"
         } catch (_: Exception) {
             false
         }
@@ -158,8 +159,8 @@ object UpdateChecker {
         val prefs = prefs(appCtx)
         val last = prefs.getLong(KEY_LAST_CHECK_TS, 0L)
         if (last > 0L) {
-            val interval = backoffInterval(prefs.getInt(KEY_FAIL_STREAK, 0))
-            if (System.currentTimeMillis() - last < interval) return
+            // 固定 24h 节流；失败不退避（第二天照常再试，见类注释）。
+            if (System.currentTimeMillis() - last < AUTO_INTERVAL_MS) return
         }
         AppLog.i("更新检测：冷启动自动检测触发（数据源=${sourceName(appCtx)}）")
         check(appCtx, manual = false) { decision ->

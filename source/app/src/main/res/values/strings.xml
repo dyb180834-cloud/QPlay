@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">QPlay</string>
     <string name="menu">Menu</string>
     <string name="settings">Settings</string>
@@ -134,7 +134,7 @@
     <string name="resolution_use_anyway">Use anyway</string>
     <string name="resolution_use_recommended">Use recommended</string>
     <!-- DPI: warning when the chosen resolution is higher than the panel supports -->
-    <string name="dpi_resolution_over_panel_warning">Your chosen resolution (%1$s) is higher than your panel. It is limited to %2$s, and the DPI is calculated for that. If it looks off, use the recommended resolution (%2$s).</string>
+
     <!-- First-projection renderer confirmation (issue #767) -->
     <string name="renderer_confirm_question">Do you see the Android Auto screen?</string>
     <string name="renderer_confirm_yes">Yes</string>
@@ -152,10 +152,10 @@
     <string name="onb_do_it_later">Do it later</string>
     <string name="onb_display_dpi_label">Android Auto size</string>
     <!-- Full-word DPI size names, used as accessibility labels for the S/M/L/XL buttons -->
-    <string name="onb_dpi_small">Small</string>
-    <string name="onb_dpi_medium">Medium</string>
-    <string name="onb_dpi_large">Large</string>
-    <string name="onb_dpi_huge">Huge</string>
+
+
+
+
     <!-- Compact size abbreviations shown on the DPI preset buttons. Kept identical in every
          locale (globally recognized apparel sizing) so they never truncate. -->
     <string name="dpi_size_s" translatable="false">S</string>
@@ -164,15 +164,14 @@
     <string name="dpi_size_xl" translatable="false">XL</string>
     <string name="onb_appearance_more_hint">You can find more dark mode options in Settings.</string>
     <string name="onb_automation_more_hint">You can find more options in Auto-connect and Auto-start settings.</string>
-    <string name="onb_dpi_help">A higher DPI makes Android Auto icons and text larger, so less fits on screen. A lower DPI makes them smaller, so more fits. It applies when you connect Android Auto.</string>
+
     <!-- %1$d recommended DPI value -->
-    <string name="onb_dpi_recommended">Recommended for your screen: %1$d dpi</string>
+
     <string name="onb_change_later">You can change this later in Settings.</string>
-    <string name="dpi_automatic">Automatic</string>
-    <string name="dpi_automatic_desc">Use the device density</string>
-    <string name="dpi_automatic_desc_format">Uses the device density (%1$d DPI)</string>
-    <string name="dpi_value_format">%1$d DPI</string>
-    <string name="dpi_input_hint">DPI</string>
+
+
+
+
 
     <string name="title_activity_settings">SettingsActivity</string>
     <string name="dummy_button">Dummy Button</string>
@@ -187,7 +186,7 @@
     <string name="remove">Remove</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
-    <string name="dpi">Pixel density (DPI)</string>
+
     <string name="pixel_aspect_ratio">Pixel aspect ratio</string>
     <string name="mic_sample_rate">Mic sample rate</string>
     <string name="keymap">Keymap</string>
@@ -353,8 +352,13 @@
     <string name="usb_auto_connect_description">Automatically connect to a known USB device when the application is opened.</string>
     <string name="auto_start_bt_label">Auto-start on Bluetooth</string>
     <string name="auto_start_bt_description">Automatically open Open Headunit when a specific Bluetooth device connects.</string>
-    <string name="listen_for_usb_devices_label">Listen for USB Devices</string>
-    <string name="listen_for_usb_devices_description">Show the Android system prompt when a USB device is plugged in.</string>
+    <string name="listen_for_usb_devices_label">USB plug auto-launch</string>
+    <string name="listen_for_usb_devices_description">Let the system launch QPlay automatically when a matching USB device is plugged in — USB drives and SD-card readers included. When off, background plugging neither launches the app nor proactively requests USB permission; a wired session explicitly started by the user can still request permission when needed.</string>
+    <string name="usb_ignore_list_label">USB Auto-launch Ignore List</string>
+    <string name="usb_ignore_none">Not set (plug the device in, then tick it here)</string>
+    <string name="usb_ignore_count_fmt">Ignoring %d device(s)</string>
+    <string name="usb_ignore_no_devices">No USB device detected right now — plug it in (e.g. a USB stick) first, then come back to tick it.</string>
+    <string name="select_usb_ignore_device">Select devices to ignore</string>
     <string name="show_toast_messages">Show Toast Messages</string>
     <string name="show_toast_messages_description">Display status toast popups on connection, disconnect, and mode switching.</string>
     <string name="auto_start_usb_label">Auto-start on USB</string>
@@ -515,6 +519,12 @@
     <string name="update_cast_active">Projection is in progress. Updates wait until the session ends.</string>
     <string name="update_dialog_title">New version %1$s</string>
     <string name="update_dialog_message">Version %1$s is available on Gitee. Download and install it now? The app closes during installation — just open it again afterwards.</string>
+    <!-- 0.7.14 dual-QR dialog (layout cannot take format args; use the no-arg variant). -->
+    <string name="update_qr_message">Scan a QR code with your phone to open the download page and get the APK, then install it on the car via USB drive or ADB. If the car has good network, tap Download and install directly (the app closes during installation — just open it again afterwards).</string>
+    <string name="update_qr_github_label">GitHub releases</string>
+    <string name="update_qr_gitee_label">Gitee releases</string>
+    <string name="update_qr_github_url">github.com/deku772/QPlay/releases</string>
+    <string name="update_qr_gitee_url">gitee.com/deku772/QPlay/releases</string>
     <string name="update_download">Download and install</string>
     <string name="update_later">Later</string>
     <string name="update_release_page">Release page</string>
@@ -651,7 +661,7 @@
     <string name="wifi_disconnect_toast">Android Auto disconnected: If using wireless AA, disable \"Switch between networks\" or \"Network acceleration\" in phone WiFi settings</string>
     <string name="reset_usb_option">Reset USB Connection</string>
     <string name="reset_usb_timeout">USB device not found. Please check connection.</string>
-    <string name="notification_service_running">Open Headunit is running</string>
+    <string name="notification_service_running">QPlay is running</string>
     <string name="boot_loop_paused_title">Wireless start-up paused</string>
     <string name="boot_loop_paused_generic">This device restarted three times in a row shortly after Open Headunit started wireless, so wireless was left off this time. USB still works. Open the app to turn it back on.</string>
     <string name="boot_loop_paused_native_wifi_direct">This device restarted three times in a row shortly after Open Headunit started wireless, so wireless was left off this time. On some head units the WiFi chipset takes the whole system down when a phone joins a WiFi Direct network. Try switching Android Auto mode to the head unit hotspot. USB still works.</string>
@@ -1151,12 +1161,12 @@
     <string name="about_thanks_title">Credits</string>
     <string name="about_thanks_body">This app stands on other people\'s work.&lt;br/&gt;Open-source projects:&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt; (andrerinas) - the upstream this fork grew from;&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt; (fython, GPL-3.0) - the CarPlay / AirPlay stack;&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt; - CarPlay / MFi reference implementation;&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt; - CarPlay runtime port;&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt; (AndyShaman) - BYD HUD reference.&lt;br/&gt;&lt;br/&gt;SDKs and libraries: ICCOA CarLink SDK (Xiaomi CarWith), Baidu CarLife SDK, BouncyCastle, jMDNS, EasyLogger, AndroidX and Material Components.&lt;br/&gt;&lt;br/&gt;CarPlay is provided by an open-source implementation. It does not use Apple MFi certified hardware; use it at your own risk.</string>
     <string name="about_donors_title">Donation wall</string>
-    <string name="about_donors_body">Every donor\'s name will be engraved here.<br/><br/>- 姜健 (2026-12-09)<br/>- 2024 (2026-12-11)##DONORS##</string>
+    <string name="about_donors_body">Every donor\'s name will be engraved here.<br/><br/>- 姜健 (2026-12-09)<br/>- 2024 (2026-12-11)<br/>- 深蓝 (2026-12-18, 30 元)<br/>- 稀饭.exe (2026-12-19, 10 元)##DONORS##</string>
 
     <!-- 0.3.10: view device info from Settings -> Info -->
     <string name="device_info">Device info</string>
     <string name="device_info_description">Show head unit model, Android version, ABI, native libs and last crash report</string>
-    <string name="device_info_instructions">Screenshot, copy or share everything below and send it to the developer.</string>
+    <string name="device_info_instructions">Screenshot, copy or share everything below and send it to the developer. For connection issues, also send the log files stored at the logDir path shown below.</string>
     <string name="device_info_copy">Copy all</string>
     <string name="device_info_share">Share</string>
     <string name="device_info_refresh">Refresh</string>
@@ -1172,12 +1182,12 @@
     <string name="mode_selection_title">选择投屏模式</string>
     <string name="mode_carlink">CarLink</string>
     <string name="mode_carlink_desc">ICCOA 车联（小米/OPPO/vivo）</string>
-    <string name="mode_carlife">CarLife</string>
-    <string name="mode_carlife_desc">百度 CarLife（安卓手机）</string>
+    <string name="mode_carlife">CarLife+</string>
+    <string name="mode_carlife_desc">百度 CarLife+（安卓手机）</string>
     <string name="mode_carplay">CarPlay</string>
     <string name="mode_hicar">HiCar</string>
     <string name="mode_carplay_desc">苹果 CarPlay（iPhone）</string>
-    <string name="carlife_connecting">正在连接百度 CarLife…</string>
+    <string name="carlife_connecting">正在连接百度 CarLife+…</string>
     <string name="carlife_no_device">等待手机 USB 连接…</string>
     <string name="setup_hicar_title">HiCar（USB 有线，实验）</string>
     <string name="setup_hicar_hint">用 USB 数据线连接华为 / 荣耀手机，QPlay 作为 HiCar 车机端接收投屏。此方式与上面两种无线方式相互独立。</string>
@@ -1208,7 +1218,7 @@
     <string name="hicar_qr_desc">HiCar pairing QR code</string>
     <string name="hicar_open">Open HiCar projection</string>
     <string name="hicar_hint_common">Wireless: scan the QR code on the projection page with the phone\'s HiCar. Wired: plug in a USB data cable.</string>
-    <string name="hicar_hint_car_hotspot">Car hotspot: turn the hotspot on in the car settings first (name and password must match Connection settings → Car hotspot), and pair the phone with the car Bluetooth.</string>
+    <string name="hicar_hint_car_hotspot">Car hotspot: turn the hotspot on in the car settings first; the name and password must match the fields below, and the phone must be paired with the car Bluetooth.</string>
     <string name="hicar_need_bt">The car Bluetooth address is not set yet. Fill it in before starting.</string>
     <string name="category_hicar">HiCar</string>
     <string name="hicar_transport">Connection method</string>
@@ -1220,7 +1230,7 @@
     <string name="hicar_bt_invalid">Invalid address; expected AA:BB:CC:DD:EE:FF.</string>
     <string name="hicar_band_value_24">2.4G</string>
     <string name="hicar_band_value_5">5G</string>
-    <string name="hicar_hotspot_need_config">���ڡ��������� �� �����ȵ㡹������ȵ����ƺ�����</string>
+    <string name="hicar_hotspot_need_config">Fill in the hotspot name and password first (HiCar tab on the home screen, or Connection settings → Car hotspot).</string>
     <!-- 悬浮球 -->
     <string name="floating_ball_title">悬浮球</string>
     <string name="floating_ball_description">半透明小球：单击回 QPlay，双击回桌面，可拖动。需「显示在其他应用上层」权限</string>
@@ -1234,11 +1244,37 @@
     <string name="projection_swipe_to_desktop_off">投屏下滑将先回 QPlay</string>
     <string name="hicar_wifi_direct">WLAN 直连</string>
     <string name="hicar_wifi_hotspot">车机热点</string>
-    <string name="hicar_vpn_title">有线连接需要 VPN 授权</string>
+    <string name="hicar_vpn_title">有线连接的网络方式</string>
     <string name="hicar_vpn_message">这台车机缺少 VPN 授权页，有线连接用不了；请切到无线连接</string>
     <string name="device_info_ble_self_test">BLE self-test</string>
     <string name="device_info_ble_self_test_started">Self-test started; report refreshes in ~3 s and ~11 s</string>
     <string name="hotspot_config_label">Hotspot name &amp; password (must match system hotspot)</string>
     <string name="hotspot_name_hint">SSID</string>
     <string name="hotspot_password_hint">Password</string>
+    <string name="carlink_band_saved">Head-unit hotspot band set to %1$s; applies on next connection</string>
+    <string name="steering_wheel_page_title">Steering wheel keys and mapping</string>
+    <string name="steering_wheel_page_desc">Forwarding toggle, CAN key codes and key mapping, all on one page.</string>
+    <string name="can_key_section">CAN wheel key codes (Chery head units only)</string>
+    <string name="can_sniff_none">Last sniff: no wheel key received since launch</string>
+    <string name="can_sniff_value">Last sniffed CAN key code: %1$d</string>
+    <string name="can_sniff_hint">Once projection is connected, press a wheel key and its raw code shows above; type it into the matching function (applies immediately).</string>
+    <string name="can_key_saved">Saved, applies immediately</string>
+    <string name="can_key_invalid">Enter a whole number 0–65535 (0 = do not handle)</string>
+    <string name="keymap_android_section">Android key mapping (generic)</string>
+    <string name="keymap_android_section_hint">This is a different path from the CAN codes above: CAN uses the Chery head-unit bus, this uses Android key codes. On a Chery head unit the three CAN codes above are enough; the not-set rows below are normal and do not affect wheel keys. Non-Chery head units receive no CAN keys, so assign here by tapping a function and pressing the wheel key.</string>
+    <string name="hicar_nav_stream">Navigation audio channel</string>
+    <string name="hicar_media_stream">Music audio channel</string>
+    <!-- HiCar inline config on the home tab (0.7.1): BT address + hotspot name/password -->
+    <string name="hicar_bt_label">Car Bluetooth address</string>
+    <string name="hicar_bt_hint">AA:BB:CC:DD:EE:FF</string>
+    <string name="hicar_bt_inline_help">Find it under car Settings → About / Status; leave empty to use the system address.</string>
+    <string name="hicar_hotspot_fill_inline">Hotspot name/password not set yet. Fill them in below (or in Connection settings → Car hotspot).</string>
+    <string name="hicar_hotspot_need_inline">Fill in the car hotspot name and password above before starting.</string>
+    <!-- Wired network mode (0.7.3): user-space TCP/IP stack ported from LinkeZhang/OpenHC, no VPN consent needed -->
+    <string name="hicar_wired_net_title">Wired network mode</string>
+    <string name="hicar_wired_net_auto">Auto</string>
+    <string name="hicar_wired_net_tun">Always TUN</string>
+    <string name="hicar_wired_net_stack">User-space stack</string>
+    <string name="hicar_wired_net_saved">Saved; takes effect on the next connection</string>
+    <string name="hicar_wired_net_stack_hint">Using the user-space stack: no VPN consent needed, and it does not conflict with proxy apps on the head unit. Just plug in the USB cable.</string>
 </resources>

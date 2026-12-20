@@ -21,15 +21,19 @@ import io.github.gcbond.openhc.core.nearby.NearbySession
 import io.github.gcbond.openhc.core.session.ReceiverConfig
 import io.github.gcbond.openhc.core.session.ReceiverSession
 import io.github.gcbond.openhc.core.session.SessionEvent
+import io.github.gcbond.openhc.core.session.SessionOutput
 import io.github.gcbond.openhc.core.session.SocketRunner
 import io.github.gcbond.openhc.core.session.VideoParameters
 import com.qplay.hicar.MediaKeys
+import com.qplay.hicar.stack.UsbSocketRunner
 import io.github.gcbond.openhc.platform.log.Log
 import io.github.gcbond.openhc.platform.media.VideoDecoder
+import io.github.gcbond.openhc.platform.net.NtbPort
 import io.github.gcbond.openhc.platform.net.VpnConsent
 import io.github.gcbond.openhc.platform.usb.PhoneUsbMode
 import io.github.gcbond.openhc.platform.usb.UsbDescriber
 import io.github.gcbond.openhc.platform.usb.UsbStage
+import io.github.gcbond.openhc.platform.usb.WiredNetwork
 import io.github.gcbond.openhc.platform.usb.WiredSession
 import io.github.gcbond.openhc.platform.usb.WiredEndReason
 import io.github.gcbond.openhc.platform.usb.WiredSessionConfig
@@ -60,10 +64,13 @@ import kotlin.concurrent.thread
  * 有连接要求期间由前台服务 [ConnectionService] 保活，切到后台也不断。
  *
  * 一次连接里各零件的接线顺序：
- * 1. 读身份资产、查 VPN 授权、打开信任库、定蓝牙地址和画布、选控制端口，建 [ReceiverConfig]（声明接受触摸）；
- * 2. 起前台服务；用 [SocketRunner] 跑 [ReceiverSession]：控制监听绑通配地址，只接受连到车机 IP 的连接；
- * 3. 收到 ControlListening(端口) 后，用 nearby 按这个端口和配置里同一个蓝牙地址生成 carInfo，开 [WiredSession] 等手机
- *    （监听事先绑在通配地址上，网卡就绪时不用再绑）；
+ * 1. 读身份资产、按设置和 VPN 授权定有线路由（TUN 或用户态协议栈，见 [WiredRoutePolicy]）、打开信任库、
+ *    定蓝牙地址和画布、选控制端口，建 [ReceiverConfig]（声明接受触摸）；
+ * 2. 起前台服务。TUN 档用 [SocketRunner] 跑 [ReceiverSession]：控制监听绑通配地址，只接受连到车机 IP 的连接；
+ *    用户态协议栈档 [SocketRunner] 全程不启动，直接进第 3 步；
+ * 3. TUN 档收到 ControlListening(端口) 后，用 nearby 按这个端口和配置里同一个蓝牙地址生成 carInfo，开 [WiredSession]
+ *    等手机（监听事先绑在通配地址上，网卡就绪时不用再绑）。用户态协议栈档没有内核监听，立刻发 carInfo，
+ *    等手机切成 USB 网卡、链路交上来时才建 [Attempt.usbRunner]，由它在用户态栈上开监听并跑协议；
  * 4. 收到 VideoNegotiated 时在协议线程上建 [VideoDecoder] 接到会话的视频回调，之后每帧同步送进解码器；
  * 5. 会话事件、有线状态映射成 [ConnectionSignal]，归并成 [state] 给界面。
  *
@@ -225,11 +232,15 @@ class ConnectionController(context: Context) {
     /**
      * 投屏视图换算好的触摸（主线程）。回控就绪前不发；发送在协议线程上做，异常就地接住：
      * 任务里抛出的异常会让整个执行器退出。
+     *
+     * 必须走 [Attempt.post] 而不是直接 `runner.submit`：用户态协议栈模式下 [Attempt.runner] 从未启动，
+     * 真正在跑的是手机切成 USB 网卡之后才建的 [Attempt.usbRunner]。直接投给 runner 的话任务永远不执行，
+     * 表现就是「画面能看、触摸完全没反应」。
      */
     fun sendInput(input: HiSightInput) {
         val current = inputTarget ?: return
         if (!current.inputReady) return
-        current.runner.submit {
+        current.post {
             try {
                 current.session.sendInput(input)
             } catch (e: IllegalStateException) {
@@ -311,11 +322,21 @@ class ConnectionController(context: Context) {
             IdentityLoader.Result.Missing -> return block(Notice.IdentityMissing)
             is IdentityLoader.Result.Invalid -> return block(Notice.IdentityInvalid(loaded.reason))
         }
-        // 每次开始前都重查：别的 VPN 应用被启用后，本应用的授权会被取代。
-        when (val consent = VpnConsent.check(app)) {
-            VpnConsent.Status.Granted -> Unit
-            is VpnConsent.Status.NeedsUserConsent -> return block(Notice.VpnConsentRequired)
-            is VpnConsent.Status.Unavailable -> return block(Notice.VpnUnavailable(consent.reason))
+        // 有线走哪条路由设置决定（自动 / 总是 TUN / 总是用户态协议栈，见 [WiredRoutePolicy]）。
+        // VPN 授权只有走 TUN 才需要：自动模式下没授权就降级到用户态协议栈，用户态协议栈档完全不碰 VPN。
+        // 这里算一次、存进 Attempt.route，后面 startWired 复用同一个结果——两处各算一遍会在中途授权状态
+        // 变化时分叉，出现「先启了内核 runner，再建 UsbSocketRunner 调 session.start」的撞车。
+        // 移植自 LinkeZhang/OpenHC 0.3.4（2026-12-13 用户要求吸收用户态协议栈有线档）。
+        val vpnGranted = VpnConsent.isGranted(app)
+        val wiredRoute = WiredRoutePolicy.decide(WiredNetworkPreferences(app).mode, vpnGranted)
+        Log.i(TAG, "VPN 授权：${if (vpnGranted) "有" else "无"}；有线方式：${wiredRoute.reason}")
+        // 每次开始前都重查：别的 VPN 应用被启用后，本应用的授权会被取代。走用户态协议栈时不需要授权。
+        if (!wiredRoute.userStack) {
+            when (val consent = VpnConsent.check(app)) {
+                VpnConsent.Status.Granted -> Unit
+                is VpnConsent.Status.NeedsUserConsent -> return block(Notice.VpnConsentRequired)
+                is VpnConsent.Status.Unavailable -> return block(Notice.VpnUnavailable(consent.reason))
+            }
         }
         val trustStore = try {
             FileTrustStore.open(trustDir)
@@ -379,7 +400,17 @@ class ConnectionController(context: Context) {
                 (mic?.toString() ?: if (micGranted) "关（设置里关了，不声明麦克风）" else "不声明（没有录音权限）"),
         )
         apply(ConnectionSignal.AttemptStarted(current.id))
-        current.runner.start()
+        current.route = wiredRoute
+        current.userStackMode = wiredRoute.userStack
+        if (current.userStackMode) {
+            // 用户态协议栈模式没有内核监听，等不来 ControlListening 事件，必须自己先把有线流程推起来：
+            // 发 carInfo 让手机切成 USB 网卡 → 链路交上来 → 才建 UsbSocketRunner（它会调用 session.start，
+            // 那个 Listen 动作由它自己在用户态栈上开，端口就是 carInfo 里这个）。
+            startWired(current, port)
+        } else {
+            // TUN 模式：runner 先起，控制监听绑在通配地址上，等 ControlListening 再走有线。
+            current.runner.start()
+        }
         watchTermination(current)
     }
 
@@ -404,7 +435,7 @@ class ConnectionController(context: Context) {
 
         /** 车机媒体键的去处（[MediaKeys]）：按键在主线程上转进来，投到协议线程上发给手机。 */
         val keys = MediaKeys.Target("有线 #$id") { key ->
-            if (!tearingDown) runner.submit { MediaKeys.sendNow("有线 #$id", key, session::sendInput) }
+            if (!tearingDown) post { MediaKeys.sendNow("有线 #$id", key, session::sendInput) }
         }
 
         /**
@@ -412,21 +443,61 @@ class ConnectionController(context: Context) {
          * 投到协议线程上发给手机；媒体焦点拿着与否报给 [MediaKeys]（媒体按钮会话跟着它建和关）。
          */
         val audio: AudioOutput = AudioOutput(app, id, mediaFocusChanged = { held -> MediaKeys.mediaFocus(keys, held) }) { change ->
-            runner.submit { session.sendAudioFocus(change) }
+            post { session.sendAudioFocus(change) }
         }
 
         /** 车机麦克风入口：麦克风回调在协议线程上，采到的声音经执行器投回协议线程送出；收尾时同样在执行器停下之后关。 */
         val mic: MicInput = MicInput(app, id)
         val session: ReceiverSession = ReceiverSession(config, sink, audio, mic)
+
+        /**
+         * 有线连接的用户态协议栈执行器。
+         *
+         * 只有 [WiredSessionConfig.NetworkMode.USER_STACK] 模式才会创建：那时没有 TUN，
+         * 由它自己从 USB 网卡读帧、跑 TCP、把数据交给 [session]。TUN 模式是 null，走 [runner]。
+         */
+        var usbRunner: UsbSocketRunner? = null
+
+        /**
+         * 这次连接的有线部分走用户态协议栈。
+         *
+         * 这时 [runner] 全程不启动：一个 [session] 只能被 start 一次，两个执行器都启会撞车；
+         * 而且 [runner] 用的是内核 socket，手机在 USB 网卡上的流量根本到不了它，启了也没用。
+         * 协议线程、收发、定时全由 [usbRunner] 一个人管。
+         */
+        var userStackMode: Boolean = false
+
+        /**
+         * 这次连接定的有线路由（设置 + VPN 授权一起决定，[beginAttempt] 里算一次）。
+         *
+         * [userStackMode] 与它同源：[startWired] 直接用它，不再自己算一遍。中途授权状态变化不会让两者分叉。
+         */
+        var route: WiredRoute = WiredRoute(userStack = false, reason = "")
+
         val runner: SocketRunner = SocketRunner(
             session,
             { event -> onProtocolEvent(this, event) },
             SocketRunner.Options(threadName = "OpenHC-Session-$id", log = { Log.i(TAG_SESSION, "[$id] $it") }),
         )
 
+        /**
+         * 把任务投到当前真正在跑的那个执行器上。
+         *
+         * 上层（触摸、媒体键、音频焦点、麦克风）只认这个入口，不关心走的是 TUN 还是用户态协议栈。
+         * 用户态协议栈模式要等手机切成 USB 网卡、[usbRunner] 建好才开始收任务；在那之前丢掉即可
+         * （那时会话还没连上手机，输入本来也没意义）。
+         */
+        fun post(task: (Long) -> List<SessionOutput>) {
+            if (!userStackMode) {
+                runner.submit(task)
+                return
+            }
+            (usbRunner ?: return).submit(task)
+        }
+
         init {
             mic.attach { bytes, done ->
-                runner.submit { now ->
+                post { now ->
                     done()
                     session.sendMicAudio(bytes, 0, bytes.size, now)
                 }
@@ -545,18 +616,44 @@ class ConnectionController(context: Context) {
             teardown(current)
             return
         }
+        // 用 beginAttempt 里算好的那份路由，不在这里重算：重算会在中途授权状态变化时和 userStackMode 分叉，
+        // 出现「两个执行器都启」的撞车（session.start 只能调用一次）。
+        val route = current.route
         val wiredConfig = WiredSessionConfig(
             carInfo = carInfo,
             carAddress = CAR_ADDRESS,
+            networkMode = if (route.userStack) {
+                WiredSessionConfig.NetworkMode.USER_STACK
+            } else {
+                WiredSessionConfig.NetworkMode.VPN_TUN
+            },
             timeouts = WiredTimeouts(permissionGraceMs = current.permissionGraceMs),
             vpnSessionName = VPN_SESSION_NAME,
             vpnConfigureIntent = AppIntents.openApp(app),
         )
+        Log.i(TAG, "有线方式：${route.reason}")
         val wired = WiredSession(app, wiredConfig, object : WiredSession.Callback {
             override fun onStateChanged(state: WiredState) {
                 post { onWiredState(current, state) }
             }
-            // 控制监听事先绑在通配地址上，网卡就绪时不用再绑。
+
+            // 用户态协议栈模式：网卡就绪时把链路接给 UsbSocketRunner，由它自己收发帧。
+            override fun onUsbLinkReady(network: WiredNetwork, link: NtbPort) {
+                val usbRunner = UsbSocketRunner(
+                    current.session,
+                    { event -> onProtocolEvent(current, event) },
+                    link,
+                    CAR_ADDRESS.address,
+                    UsbSocketRunner.Options(
+                        threadName = "OpenHC-UsbStack-${current.id}",
+                        log = { Log.i(TAG_SESSION, "[${current.id}] 用户态栈: $it") },
+                    ),
+                )
+                current.usbRunner = usbRunner
+                usbRunner.start()
+                Log.i(TAG, "用户态协议栈已启动，开始处理手机连接")
+            }
+            // TUN 模式下控制监听事先绑在通配地址上，网卡就绪时不用再绑。
         })
         current.wired = wired
         Log.i(TAG, "控制监听已就绪（端口 $port），carInfo ${carInfo.size} 字节已生成，开始等手机")
@@ -616,7 +713,8 @@ class ConnectionController(context: Context) {
     private fun watchTermination(current: Attempt) {
         thread(name = "OpenHC-SessionWatch-${current.id}", isDaemon = true) {
             try {
-                while (!current.runner.awaitTermination(WATCH_SLICE_MS)) {
+                // 用户态协议栈模式下 runner 根本没启动，等它永远等不到；要等的是真正在跑的那个。
+                while (!awaitRunnerTermination(current, WATCH_SLICE_MS)) {
                     // 一直等到执行器结束。
                 }
             } catch (e: InterruptedException) {
@@ -626,9 +724,19 @@ class ConnectionController(context: Context) {
         }
     }
 
+    /** 等这次连接真正在跑的执行器结束。[current] 里那个是哪个，取决于走的是 TUN 还是用户态协议栈。 */
+    private fun awaitRunnerTermination(current: Attempt, sliceMillis: Long): Boolean {
+        if (!current.userStackMode) return current.runner.awaitTermination(sliceMillis)
+        // usbRunner 是手机切成 USB 网卡之后才建的；在那之前一直等（除非这次连接已经在收尾）。
+        val runner = current.usbRunner ?: return current.tearingDown || current.finished
+        return runner.awaitTermination(sliceMillis)
+    }
+
     private fun onRunnerTerminated(current: Attempt) {
         if (current.finished) return
-        current.runner.failure?.let { failure ->
+        // 用户态协议栈模式下真正在跑的是 usbRunner，它的失败才是这次连接的失败。
+        val failure = if (current.userStackMode) current.usbRunner?.failure else current.runner.failure
+        failure?.let { failure ->
             Log.e(TAG, "第 ${current.id} 次连接的执行器意外结束", failure)
             current.causes.onFailure("执行器意外结束：${failure.javaClass.simpleName}：${failure.message}")
         }
@@ -647,6 +755,8 @@ class ConnectionController(context: Context) {
         current.inputReady = false
         MediaKeys.gone(current.keys)
         // 1. 协议层：链路还在时 TEARDOWN 才发得出去；会话已经结束时立即返回，否则最多阻塞几秒。
+        // 用户态协议栈模式下真正在跑协议的是 usbRunner，要关它；runner 从未启动，close 会立即返回。
+        current.usbRunner?.close()
         current.runner.close()
         // 声音：执行器已经停了，不会再有音频回调。
         current.audio.close()
@@ -676,7 +786,13 @@ class ConnectionController(context: Context) {
     }
 
     private fun maybeFinish(current: Attempt) {
-        if (current.finished || !current.tearingDown || !current.runner.isTerminated) return
+        if (current.finished || !current.tearingDown) return
+        if (current.userStackMode) {
+            // 用户态协议栈模式下 runner 从未启动（它的 isTerminated 永远是 false），要等的是 usbRunner。
+            if (current.usbRunner?.isTerminated == false) return
+        } else if (!current.runner.isTerminated) {
+            return
+        }
         if (current.wired != null && !current.wiredEnded) return
         current.finished = true
         if (attempt === current) {

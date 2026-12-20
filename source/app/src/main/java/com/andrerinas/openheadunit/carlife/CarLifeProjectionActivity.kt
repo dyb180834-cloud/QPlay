@@ -1,8 +1,17 @@
 package com.andrerinas.openheadunit.carlife
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -13,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
+import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.OwnScreenStart
@@ -42,6 +52,82 @@ class CarLifeProjectionActivity : AppCompatActivity() {
         fitSurfaceToVideo()
     }
 
+    /** 拔线即断开并回首页：用户拔线就是要走了，不该停在"正在连接"界面。 */
+    private val usbDetachReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
+                // 无线档不依赖 USB：拔插 U 盘/读卡器都不能杀掉局域网会话。
+                if (!App.provide(context).settings.carlifeWired) {
+                    AppLog.i("CarLifeProjection: 无线会话忽略 USB 拔出广播")
+                    return
+                }
+                // ★ 2026-12-18：车机 init.rc 周期重启内置 SD 读卡器（067b:2731）时也会
+                //   发系统级 DETACHED 广播。不过滤会把健康的 CarLife+ 会话误杀并退回首页
+                //   （内核日志实证：手机从未掉线）。只有 AOA 配件（手机）拔出才断开；
+                //   广播不带设备信息时保持旧行为兑底。
+                val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
+                }
+                if (device != null && !(device.vendorId == 0x18D1 && device.productId in 0x2D00..0x2D05)) {
+                    AppLog.i(
+                        "CarLifeProjection: USB 拔出广播来自非 AOA 设备 " +
+                            "vid=0x${Integer.toHexString(device.vendorId)}:pid=0x${Integer.toHexString(device.productId)} — 忽略，会话保持"
+                    )
+                    return
+                }
+                AppLog.i("CarLifeProjection: USB 拔出 — 立即断开并回首页")
+                CarLifeManager.disconnect()
+                exitToHome()
+            }
+        }
+    }
+
+    /**
+     * 方向盘方控 MediaSession：车机系统把方向盘媒体键派给"最近活跃 MediaSession"，
+     * 而不是发 MEDIA_BUTTON 广播。没有这个会话，方控按键被车机系统直接消费，到不了手机端。
+     * 和 CarLink 的 SteeringWheelKeyForwarder 同构。
+     */
+    private var mediaSession: MediaSession? = null
+
+    private fun createMediaSession() {
+        if (mediaSession != null) return
+        val session = MediaSession(applicationContext, "CarLifeSteeringWheel")
+        session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
+        session.setCallback(object : MediaSession.Callback() {
+            override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+                val event = mediaButtonIntent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                    ?: return super.onMediaButtonEvent(mediaButtonIntent)
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
+                val isDown = event.action == android.view.KeyEvent.ACTION_DOWN
+                AppLog.i("CarLifeProjection: MediaSession key code=${event.keyCode} action=${if (isDown) "DOWN" else "UP"}")
+                val ok = CarLifePlusBridge.sendHardKey(event.keyCode)
+                AppLog.i("CarLifeProjection: MediaSession -> CarLife+ sendHardKey=$event.keyCode -> $ok")
+                return ok || super.onMediaButtonEvent(mediaButtonIntent)
+            }
+        })
+        session.setPlaybackState(PlaybackState.Builder()
+            .setState(PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1.0f)
+            .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+                PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or
+                PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP)
+            .build())
+        // 必须 active：系统只把媒体键派给 active 的 MediaSession（dumpsys 里 active=false 时按键不会路由过来）。
+        session.isActive = true
+        mediaSession = session
+        AppLog.i("CarLifeProjection: MediaSession created — 方控按键将被转发到手机端")
+    }
+
+    private fun releaseMediaSession() {
+        mediaSession?.let {
+            it.release()
+            mediaSession = null
+            AppLog.i("CarLifeProjection: MediaSession released")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 与首页「旋转显示」保持一致（2026-12-03）。
@@ -57,26 +143,19 @@ class CarLifeProjectionActivity : AppCompatActivity() {
         CarLifeManager.onVideoSizeUi = onVideoSize
 
         // 初始化 CarLife SDK
-        CarLifeManager.init(this)
-        // 按首页「连接方式」档位决定走哪条链路：无线（同一局域网 UDP 广播）或 USB（AOA）。
-        // 之前这里写死调 startConnect()，CarLife 就永远只走 AOA —— 用户那句
-        // 「carlife 不支持无线吗」的根因（2026-12-03）。
-        val wireless = !com.andrerinas.openheadunit.utils.Settings(this).usbLinkPreferred
+        CarLifeManager.init(applicationContext)
+        // 通道跟随启动页 CarLife 小 Tab：无线 = CarLife+ 局域网，有线 = USB AOA。
+        val wireless = !App.provide(this).settings.carlifeWired
         AppLog.i("CarLifeProjection: link = ${if (wireless) "wireless" else "usb(AOA)"}")
-        // 首页无线档已经把链路连上了：这时再 startConnect() 会把 UDP 监听重置、
-        // 让 ConnectClient 以为「又在连接」，画面反而起不来。已连就只绑 Surface。
-        // 档位换了（无线 <-> 有线）必须换链路：只看 connected 会把旧链路的会话继续跑下去，
-        // 表现就是「切换无线/有线没有区别」（2026-12-03）。
+        // 已连接的会话只补绑 Surface；档位变了才断开按新档位重连。
         if (CarLifeManager.state.value.connected && CarLifeManager.isWirelessMode() != wireless) {
             AppLog.i("CarLifeProjection: 档位变了（wireless=${!wireless} -> $wireless），先断开再按新档位重连")
             CarLifeManager.disconnect()
             CarLifeManager.startConnect(wireless)
         } else if (CarLifeManager.state.value.connected) {
             AppLog.i("CarLifeProjection: 已连接，跳过重连")
-            // ★ 2026-12-03：即使 state 残留 connected=true，也必须把 7240 扫描器拉起来。
-            // 之前这里直接跳过，手机断开或换 IP 后车机啥也不做 → 用户看到「没反应」。
             CarLifeManager.ensureWirelessScanning(wireless)
-        com.qplay.app.floating.ProjectionRegistry.enter(this)
+            com.qplay.app.floating.ProjectionRegistry.enter(this)
         } else {
             CarLifeManager.startConnect(wireless)
         }
@@ -108,10 +187,24 @@ class CarLifeProjectionActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // ★ 2026-12-03：每次回到投屏页都兜底确保 7240 扫描器在跑（幂等，重复调用无副作用）。
-        // 覆盖「App 停在投屏页、用户去手机端操作、扫描器已停」的场景 —— 屏幕重新亮起/切回来即恢复。
-        val wireless = !com.andrerinas.openheadunit.utils.Settings(this).usbLinkPreferred
+        // 通道跟随启动页偏好；无线档只需保持发现，有线档等 AOA 泵。
+        val wireless = !App.provide(this).settings.carlifeWired
         CarLifeManager.ensureWirelessScanning(wireless)
+        // 监听拔线：立即断开回首页，不停在"正在连接"界面。
+        registerReceiver(usbDetachReceiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED))
+        // 创建 MediaSession：车机系统把方向盘媒体键派给"最近活跃 MediaSession"。
+        createMediaSession()
+        // ★ 方控放行位跟着页面生命周期走（同 IcocaProjectionActivity）：本页可见期间置 1，
+        //   让微车流 HardKeyServiceImpl 不再自己切歌；离开立即还原（全局位会隐藏状态栏）。
+        runCatching { App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(true) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        try { unregisterReceiver(usbDetachReceiver) } catch (_: Exception) {}
+        releaseMediaSession()
+        // ★ 方控放行位还原：桌面状态栏必须回来（见 CheryCanKeyBridge）。
+        runCatching { App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(false) }
     }
 
     private val surfaceCallback = object : SurfaceHolder.Callback {
@@ -154,6 +247,34 @@ class CarLifeProjectionActivity : AppCompatActivity() {
             lastW = 0
             lastH = 0
         }
+    }
+
+    /**
+     * 方向盘方控的 KeyEvent 通道：车机（Chery wecarflow）把方控媒体键注入前台窗口的
+     * input 管道（dmesg 实证：adb input keyevent 注入的键落在 dispatchKeyEvent，
+     * MediaSession 路由收不到）。CarLink 投屏页靠同构的 dispatchKeyEvent 收键，
+     * CarLife+ 投屏页此前没重写它，方控按键到不了手机端。
+     * 转发走 CommManager.sendKey：CarLife+ 会话活跃时它直接转 sendHardKey（0x68008），
+     * 与 MediaSession 路径共用同一管道，由上层处理重复。
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            AppLog.i(
+                "CarLifeProjection raw key: code=${event.keyCode} repeat=${event.repeatCount} " +
+                        "inWhitelist=${event.keyCode in FORWARDED_KEY_CODES}"
+            )
+        }
+        val isDown = event.action == KeyEvent.ACTION_DOWN
+        if ((isDown || event.action == KeyEvent.ACTION_UP) && event.keyCode in FORWARDED_KEY_CODES) {
+            val forwarded = App.provide(this).commManager.sendKey(
+                event.keyCode,
+                isDown,
+                event.downTime,
+                "projection"
+            )
+            if (forwarded) return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     /** 触摸事件回传到手机端。 */
@@ -200,6 +321,9 @@ class CarLifeProjectionActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         com.qplay.app.floating.ProjectionRegistry.leave(this)
+        releaseMediaSession()
+        // 兑底：少数路径可能跳过 onPause（进程被杀前），这里再还原一次放行位（幂等）。
+        runCatching { App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(false) }
         // 摘掉视频尺寸回调，避免静态单例持有已销毁的 Activity。
         if (CarLifeManager.onVideoSizeUi === onVideoSize) {
             CarLifeManager.onVideoSizeUi = null
@@ -211,6 +335,17 @@ class CarLifeProjectionActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Keys the steering wheel / hardware buttons drive on the phone. Back excluded. */
+        private val FORWARDED_KEY_CODES = setOf(
+            KeyEvent.KEYCODE_MEDIA_NEXT,
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_STOP,
+            KeyEvent.KEYCODE_HEADSETHOOK
+        )
+
         fun intent(context: android.app.Activity): Intent =
             Intent(context, CarLifeProjectionActivity::class.java)
     }

@@ -38,12 +38,15 @@ internal object UsbAutoConnect {
         false
     }
 
-    /** 关 = 回到清单里的默认（停用）。立即生效，不用重开应用。 */
+    /**
+     * 关 = 显式停用（0.7.17 起清单默认 enabled=true，DEFAULT 档会解析成「开」，
+     * 不能再当「关」用）。
+     */
     fun setEnabled(context: Context, enabled: Boolean) {
         val state = if (enabled) {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         } else {
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
         try {
             context.packageManager.setComponentEnabledSetting(component(context), state, PackageManager.DONT_KILL_APP)

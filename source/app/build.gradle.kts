@@ -14,6 +14,64 @@ import java.io.File
 import java.util.zip.Adler32
 import java.security.MessageDigest
 
+// 轻量 JSON 校验（构建期用，避免把坏的身份文件打进 APK）。只验语法合法性，不校验字段语义——
+// 字段语义由运行时的 IdentityAssets.parse 负责，这里只兜「文件被改坏/编码损坏/截断」这类问题。
+fun identityJsonValidator(text: String) {
+    var i = 0
+    val n = text.length
+    fun skipWs() { while (i < n && text[i].isWhitespace()) i++ }
+    fun expect(s: String) {
+        if (i + s.length > n || text.substring(i, i + s.length) != s) throw IllegalArgumentException("非法字面量")
+        i += s.length
+    }
+    fun parseString() {
+        i++
+        while (i < n) {
+            val c = text[i]
+            if (c == '"') { i++; return }
+            if (c == '\\') {
+                i++
+                if (i >= n) throw IllegalArgumentException("字符串转义不完整")
+                when (text[i]) {
+                    '"', '\\', '/', 'b', 'f', 'n', 'r', 't' -> i++
+                    'u' -> { i++; repeat(4) { if (i >= n) throw IllegalArgumentException("unicode 转义不完整"); i++ } }
+                    else -> throw IllegalArgumentException("非法转义")
+                }
+            } else i++
+        }
+        throw IllegalArgumentException("字符串未闭合")
+    }
+    fun parseNumber() {
+        if (i < n && text[i] == '-') i++
+        var saw = false
+        while (i < n && text[i].isDigit()) { i++; saw = true }
+        if (i < n && text[i] == '.') { i++; while (i < n && text[i].isDigit()) i++ }
+        if (i < n && (text[i] == 'e' || text[i] == 'E')) {
+            i++
+            if (i < n && (text[i] == '+' || text[i] == '-')) i++
+            while (i < n && text[i].isDigit()) i++
+        }
+        if (!saw) throw IllegalArgumentException("数字不合法")
+    }
+    fun parseValue() {
+        skipWs()
+        if (i >= n) throw IllegalArgumentException("意外结尾")
+        when (text[i]) {
+            '{' -> { i++; skipWs(); if (i < n && text[i] == '}') { i++; return }; while (true) { skipWs(); if (i >= n || text[i] != '"') throw IllegalArgumentException("对象键必须是字符串"); parseString(); skipWs(); if (i >= n || text[i] != ':') throw IllegalArgumentException("缺少冒号"); i++; parseValue(); skipWs(); if (i < n && text[i] == ',') { i++; continue }; if (i < n && text[i] == '}') { i++; return }; throw IllegalArgumentException("对象结束符不对") } }
+            '[' -> { i++; skipWs(); if (i < n && text[i] == ']') { i++; return }; while (true) { parseValue(); skipWs(); if (i < n && text[i] == ',') { i++; continue }; if (i < n && text[i] == ']') { i++; return }; throw IllegalArgumentException("数组结束符不对") } }
+            '"' -> parseString()
+            't' -> expect("true")
+            'f' -> expect("false")
+            'n' -> expect("null")
+            '-', in '0'..'9' -> parseNumber()
+            else -> throw IllegalArgumentException("非法字符 '${text[i]}'")
+        }
+    }
+    parseValue()
+    skipWs()
+    if (i != n) throw IllegalArgumentException("JSON 后有多余内容")
+}
+
 plugins {
     id("com.android.application")
     kotlin("android")
@@ -46,13 +104,8 @@ val bydHudAllowedPackages = setOf(
 // 产物名自动带 _floating 后缀，避免两个包互相覆盖。
 val floatingWindow = (findProperty("floating") as String?)?.toBoolean() ?: false
 val windowResizeable = if (floatingWindow) "true" else "false"
-// 老车机版开关：-Plow=true 把 minSdk 降到 15（Android 4.0.3+），并额外覆写
-// contract 库的 minSdk。和 floating 一样在 master 上直接编，保证带上最新特性，
-// 不再依赖落后的 low-version 分支（那条分支停在 0.5.8）。
-val lowEndBuild = (findProperty("low") as String?)?.toBoolean() ?: false
 val overrideLibraries = buildString {
     append("rikka.shizuku.provider, rikka.shizuku.api, rikka.shizuku.shared, rikka.shizuku.aidl, com.topjohnwu.superuser, io.github.gcbond.openhc.platform")
-    if (lowEndBuild) append(", com.andrerinas.openheadunit.contract")
 }
 
 android {
@@ -75,6 +128,18 @@ android {
             "${project.rootDir}/LICENSE"
         )
         into("${project.layout.buildDirectory.get().asFile}/generated/assets/root")
+    }
+
+    val validateIdentityJson = tasks.register("validateIdentityJson") {
+        val identityFile = file("src/main/assets/openhc-identity.json")
+        inputs.file(identityFile)
+        doLast {
+            val f = identityFile
+            check(f.exists()) { "缺少身份文件 $f" }
+            val text = f.readText()
+            check(text.length <= 64 * 1024) { "身份文件过大（超过 64KB），不像身份参数" }
+            identityJsonValidator(text)
+        }
     }
 
     // Scan available locales at configuration time and store as BuildConfig field
@@ -104,6 +169,7 @@ android {
 
     tasks.withType<com.android.build.gradle.tasks.MergeSourceSetFolders>().configureEach {
         dependsOn(copyRootAssets)
+        dependsOn(validateIdentityJson)
     }
 
     tasks.configureEach {
@@ -115,14 +181,13 @@ android {
     defaultConfig {
         // QPlay installs as its own package so it can sit alongside DiAuto / DiPlay.
         applicationId = "com.qplay.app"
-        minSdk = if (lowEndBuild) 15 else 16
+        minSdk = 16
         targetSdk = 36
-        versionCode = 91
-        versionName = "0.6.9"
+        versionCode = 125
+        versionName = "0.8.13"
         setProperty(
             "archivesBaseName",
-            if (lowEndBuild) "QPlay-${versionName}-low"
-            else if (floatingWindow) "QPlay-${versionName}_floating"
+            if (floatingWindow) "QPlay-${versionName}_floating"
             else "QPlay-${versionName}"
         )
         // 清单里 application / 投屏页的 resizeableActivity 都取这个占位符（见文件头部说明）。
@@ -285,10 +350,7 @@ android {
                 if(variant.buildType.name == "release") {
                     outputFileName = "QPlay-${variant.versionName}.apk"
                 }
-                // 低安卓版 / 浮窗版与全屏版同版本号，靠后缀区分，避免互相覆盖。
-                if (lowEndBuild) {
-                    outputFileName = outputFileName.removeSuffix(".apk") + "-low.apk"
-                }
+                // 浮窗版与全屏版同版本号，靠后缀区分，避免互相覆盖。
                 if (floatingWindow) {
                     outputFileName = outputFileName.removeSuffix(".apk") + "_floating.apk"
                 }
@@ -385,6 +447,9 @@ dependencies {
     //   发现车机，没有它无线侧根本不会出现「CarPlay 可用」。
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
     implementation("org.jmdns:jmdns:3.5.9")
+    // Concentus：老 Android 没有 Opus 解码器时的纯 Java Opus 实现。
+    //   与 CarPlay 的 Opus 能力探测（AudioCodecAvailability）配套；APK 体积增加约 300 KB。
+    implementation("io.github.jaredmdobson:concentus:1.0.2")
 
     // Multidex
     implementation("androidx.multidex:multidex:2.0.1")
@@ -451,10 +516,16 @@ val sdkDex = file("libs/icar-sdk.dex")
  *     见 patchAoaStartupCall()：把这条 invoke-direct 定点换成 6×nop，AOA 初始化
  *     改由 app 侧 AoaStartupGuard 在探测 libusbio 可加载后反射补调；加载失败则
  *     永久跳过（无线 CarLink 不受影响）。startAOAConnectManager 是 SDK dex 内
- *     **有定义**的私有方法，不能走 class_idx 重定向（会破坏 class_data 定义一致性），
- *     只能 NOP 调用点。
+ *    **有定义**的私有方法，不能走 class_idx 重定向（会破坏 class_data 定义一致性），
+ *    只能 NOP 调用点。
  *
- * 三步都不改变任何 DEX 偏移；最后统一重算 header 校验，再交给 D8 重写
+ * 四）AudioPlayerMgr.handleLossAudioFocus() 里的 2×sendKeyEvent(MEDIA_PAUSE)：
+ *    车机本地音源（微车流 BtBrowserClient / 爱趣听 / 车机锁屏提示音）抢焦点时，
+ *    SDK 会替手机按 PAUSE，实车取证证明这会引发「暂停→恢复→再暂停」的焦点乒乓
+ *    （2026-12-19）。NOP 掉这两条，通话需要的暂停由 app 侧补发。
+ *    见 patchAudioLossPauseKey()。
+ *
+ * 四步都不改变任何 DEX 偏移；最后统一重算 header 校验，再交给 D8 重写
  * （等长替换会打乱 string_ids 升序，D8 会自动重排所有 id 表）。
  */
 fun patchSdkDex(bytes: ByteArray): ByteArray {
@@ -493,6 +564,20 @@ fun patchSdkDex(bytes: ByteArray): ByteArray {
     // 32 位 Android ≤6：libusbio.so 加载失败时 AOA 初始化链启动即崩（issue #1）。
     // NOP 掉 startServices 里唯一的 startAOAConnectManager() 调用，改由 app 侧守护补调。
     patchAoaStartupCall(out)
+    // 车机本地音源抢焦点（微车流 BtBrowserClient / 爱趣听 / 车机锁屏音）时，SDK 会替手机按
+    // PAUSE —— 手机音乐被暂停后 AVRCP 状态翻转又引来下一轮抢焦点，形成「暂停→恢复→再暂停」
+    // 的乒乓。NOP 掉 handleLossAudioFocus 里两条 sendKeyEvent（MEDIA_PAUSE DOWN/UP），
+    // 丢焦点只压低本地播放、不再动手机；通话需要的暂停由 app 侧补发。
+    patchAudioLossPauseKey(out)
+    // 丢焦点后 SDK 写死的「2 秒内丢帧不申请焦点」窗口太长（车机本地音源抢焦点在实车上
+    // 表现为 2~3 秒静音）。定点把窗口常量 2000ms 改成 500ms，配合 app 侧 600ms 的快速
+    // 补闩，恢复压到 1 秒内。
+    patchAudioLossIgnoreWindow(out)
+    // 0.8.9 实测发现快速补闩会点燃与微车流的焦点拉锯战（LOSS→GAIN→再 LOSS 每 0.4~3 秒
+    // 一轮，音乐一卡一卡）。终极解法：音乐流彻底不依赖焦点——丢焦点时不再清 mHasFocus
+    //（写入门禁保持放行）、不再暂停本地播放器。拉锯战即使发生也完全无感；SDK 误以为
+    // 自己还持有焦点，也就不再参与抢，战争从我们这侧熄火。
+    patchMusicFocusIndependence(out)
     // DEX header 校验：signature = SHA1(byte[0x20:])，checksum = adler32(byte[0x0C:])。
     // checksum 范围覆盖 signature 字段本身 —— 必须先写 signature 再算 checksum，顺序反了会校验失败。
     val sha = MessageDigest.getInstance("SHA-1")
@@ -890,6 +975,406 @@ fun patchAoaStartupCall(out: ByteArray) {
     // 6 字节整体替换为 3×nop：零寄存器副作用，调用消失；方法定义保留供反射补调。
     for (k in 0 until 6) out[site + k] = 0
     logger.lifecycle(">>> SDK dex: ShareLinkService.startServices 的 startAOAConnectManager()V -> 6×nop (site=0x${site.toString(16)}, method_id $aoaIdx 保留)")
+}
+
+/**
+ * 把 AudioPlayerMgr.handleLossAudioFocus(...) 里仅有的两条
+ * invoke-virtual UCarAdapter;->sendKeyEvent(...)Z（MEDIA_PAUSE 的 DOWN 与 UP）
+ * 定点改写为 6×nop：丢焦点只 pause 本地播放器，**不再替手机按 PAUSE**。
+ *
+ * 为什么必须动它（2026-12-19 实车取证，iCAR03/微车流）：
+ *  - 车机本地音源（微车流 com.tencent.wecarflow 的 BtBrowserClient、爱趣听、
+ *    车机自己的锁屏/解锁提示音）以 GAIN 抢焦点时，SDK 的音乐轨收到永久 LOSS；
+ *  - handleLossAudioFocus 对 focusGain==1 且非瞬时的丢失，会向手机代发一对
+ *    KEY_CODE_MEDIA_PAUSE —— 手机音乐真被暂停；
+ *  - 车机侧随后把 PLAY 补回去（自动恢复），AVRCP 播放状态一翻转，微车流的
+ *    蓝牙源又来抢一次焦点 → 再 LOSS → 再 PAUSE —— 用户看到的就是
+ *    「锁屏暂停 → 几秒后恢复 → 又暂停」的乒乓循环（08:48:17 / 08:48:24 两次
+ *    wecarflow requestAudioFocus(GAIN) 与 SDK 音乐 LOSS 逐条对上）。
+ *  - NOP 掉这两条后：手机不再被按停 → 播放状态不翻转 → 没有下一轮抢焦点；
+ *    丢焦点期间音频帧被 SDK 丢弃（本地静音），看门狗补 allowGainAudioFocus 后
+ *    下一帧重新申请焦点、声音自动回来 —— 车机本地抢焦点退化成一次短暂压低。
+ *
+ * 通话语义由 app 侧补齐：modem/VoIP 通话开始时 IccoaManager 自己发一对 PAUSE
+ * （通话中的暂停是应该的），与原 SDK 行为一致。
+ *
+ * 与 Channel.close / startAOAConnectManager 补丁同手法：只改指令字节，不动任何
+ * id 表 → 零偏移变化。sendKeyEvent 方法定义保留（方控转发照用）。
+ * 定位按 class/name 查表 + opcode 0x6E + method_idx 全模式，SDK 换版本直接
+ * GradleException 报错，不会静默打错字节。
+ */
+fun patchAudioLossPauseKey(out: ByteArray) {
+    val strOff = dexU32(out, 0x3C).toInt()
+    val strSize = dexU32(out, 0x38).toInt()
+    val typeOff = dexU32(out, 0x44).toInt()
+    val typeSize = dexU32(out, 0x40).toInt()
+    val methOff = dexU32(out, 0x5C).toInt()
+    val methSize = dexU32(out, 0x58).toInt()
+    val classOff = dexU32(out, 0x64).toInt()
+    val classSize = dexU32(out, 0x60).toInt()
+
+    fun strIdx(s: String): Int {
+        for (i in 0 until strSize) if (dexString(out, strOff, i) == s) return i
+        return -1
+    }
+    val mgrDesc = strIdx("Lcom/ucar/vehiclesdk/player/AudioPlayerMgr;")
+    val adapterDesc = strIdx("Lcom/ucar/vehiclesdk/UCarAdapter;")
+    val lossName = strIdx("handleLossAudioFocus")
+    val sendName = strIdx("sendKeyEvent")
+    require(mgrDesc >= 0 && adapterDesc >= 0 && lossName >= 0 && sendName >= 0) {
+        "SDK dex 缺少 AudioPlayerMgr/sendKeyEvent 补丁所需字符串（SDK 版本变了？）"
+    }
+
+    fun typeIdx(desc: Int): Int {
+        for (i in 0 until typeSize) if (dexU32(out, typeOff + 4 * i).toInt() == desc) return i
+        return -1
+    }
+    val mgrType = typeIdx(mgrDesc)
+    val adapterType = typeIdx(adapterDesc)
+    require(mgrType >= 0 && adapterType >= 0) { "SDK dex 缺少 AudioPlayerMgr/UCarAdapter type_id" }
+
+    // 只按 class_idx + name_idx 找（不锁 proto：sendKeyEvent 在 UCarAdapter 只有一个定义，
+    // handleLossAudioFocus 在 AudioPlayerMgr 只有一个定义，命中数必须各为 1）。
+    fun findMethodIdx(cls: Int, name: Int): List<Int> {
+        val hits = mutableListOf<Int>()
+        for (i in 0 until methSize) {
+            val o = methOff + 8 * i
+            if (dexU16(out, o) == cls && dexU32(out, o + 4).toInt() == name) hits += i
+        }
+        return hits
+    }
+    val lossIds = findMethodIdx(mgrType, lossName)
+    val sendIds = findMethodIdx(adapterType, sendName)
+    require(lossIds.size == 1) { "SDK dex handleLossAudioFocus method_id 命中 ${lossIds.size} 个（SDK 版本变了？）" }
+    require(sendIds.size == 1) { "SDK dex UCarAdapter.sendKeyEvent method_id 命中 ${sendIds.size} 个（SDK 版本变了？）" }
+    val lossIdx = lossIds[0]
+    val sendIdx = sendIds[0]
+
+    // class_defs（32B）→ class_data → AudioPlayerMgr.handleLossAudioFocus 的 code_off
+    var codeOff = -1
+    for (i in 0 until classSize) {
+        val o = classOff + 32 * i
+        if (dexU32(out, o).toInt() == mgrType) {
+            val dataOff = dexU32(out, o + 24).toInt()
+            if (dataOff != 0) {
+                var p = dataOff
+                val (sf, q1) = dexUleb(out, p); p = q1
+                val (inf, q2) = dexUleb(out, p); p = q2
+                val (dm, q3) = dexUleb(out, p); p = q3
+                val (vm, q4) = dexUleb(out, p); p = q4
+                val fields = (sf + inf).toInt()
+                for (f in 0 until fields) {
+                    val (_, a) = dexUleb(out, p); p = a
+                    val (_, b) = dexUleb(out, p); p = b
+                }
+                val methods = (dm + vm).toInt()
+                var cur = 0
+                for (m in 0 until methods) {
+                    val (diff, a) = dexUleb(out, p); p = a
+                    val (_, b) = dexUleb(out, p); p = b
+                    val (code, c) = dexUleb(out, p); p = c
+                    cur += diff.toInt()
+                    if (cur == lossIdx) { codeOff = code.toInt(); break }
+                }
+            }
+            break
+        }
+    }
+    require(codeOff > 0) { "SDK dex 未找到 AudioPlayerMgr.handleLossAudioFocus 的 code_off" }
+
+    // code_item 头 16B；insns_size 以 16 位为单位。
+    // 目标指令：invoke-virtual {v..}, UCarAdapter;->sendKeyEvent(...)Z
+    //   = 6E xx <lo> <hi> xx xx（A=4 寄存器在次高半字节，寄存器序不锁，只锁 opcode+method_idx）。
+    // handleLossAudioFocus 里恰好两条（MEDIA_PAUSE 的 DOWN 与 UP）。
+    val insnsOff = codeOff + 16
+    val insnsEnd = insnsOff + dexU32(out, codeOff + 12).toInt() * 2
+    val lo = sendIdx and 0xFF
+    val hi = (sendIdx ushr 8) and 0xFF
+    val sites = mutableListOf<Int>()
+    var i = insnsOff
+    while (i + 6 <= insnsEnd) {
+        if ((out[i].toInt() and 0xFF) == 0x6E &&
+            (out[i + 2].toInt() and 0xFF) == lo && (out[i + 3].toInt() and 0xFF) == hi) {
+            sites += i
+        }
+        i++
+    }
+    require(sites.size == 2) {
+        "SDK dex handleLossAudioFocus 内 sendKeyEvent 调用命中 ${sites.size} 个（应为 2，SDK 版本变了？）"
+    }
+
+    // 每条 6 字节 → 3×nop：调用消失，寄存器零副作用（invoke-static getInstance 与
+    // sget-object 留在原分支里，未消费的返回值对 verifier 合法）。
+    for (site in sites) {
+        for (k in 0 until 6) out[site + k] = 0
+    }
+    logger.lifecycle(">>> SDK dex: AudioPlayerMgr.handleLossAudioFocus 的 2×sendKeyEvent(MEDIA_PAUSE) -> 6×nop×2 (sites=0x" +
+        sites.joinToString(",") { it.toString(16) } + ", method_id $sendIdx 保留)")
+}
+
+/**
+ * 在 class_data 里按 method_idx 找 code_off（class_defs → class_data → encoded_method 的
+ * diff 序）。与 Channel.close / startAOAConnectManager 补丁里内联的那份逻辑等价，
+ * 抽出来给第五个补丁共用，不动旧补丁。
+ */
+fun dexFindCodeOff(out: ByteArray, classTypeIdx: Int, methodIdx: Int): Int {
+    val classOff = dexU32(out, 0x64).toInt()
+    val classSize = dexU32(out, 0x60).toInt()
+    for (i in 0 until classSize) {
+        val o = classOff + 32 * i
+        if (dexU32(out, o).toInt() == classTypeIdx) {
+            val dataOff = dexU32(out, o + 24).toInt()
+            if (dataOff != 0) {
+                var p = dataOff
+                val (sf, q1) = dexUleb(out, p); p = q1
+                val (inf, q2) = dexUleb(out, p); p = q2
+                val (dm, q3) = dexUleb(out, p); p = q3
+                val (vm, q4) = dexUleb(out, p); p = q4
+                val fields = (sf + inf).toInt()
+                for (f in 0 until fields) {
+                    val (_, a) = dexUleb(out, p); p = a
+                    val (_, b) = dexUleb(out, p); p = b
+                }
+                val methods = (dm + vm).toInt()
+                var cur = 0
+                for (m in 0 until methods) {
+                    val (diff, a) = dexUleb(out, p); p = a
+                    val (_, b) = dexUleb(out, p); p = b
+                    val (code, c) = dexUleb(out, p); p = c
+                    cur += diff.toInt()
+                    if (cur == methodIdx) return code.toInt()
+                }
+            }
+            break
+        }
+    }
+    return -1
+}
+
+/**
+ * 把 AudioPlayerMgr.ignoreRequestAudioFocusIfNeeded() 的丢帧窗口常量
+ * OTHER_IGNORE_DATA_DURATION_WHEN_LOSS_FOCUS（2000ms，静态 final，javac 直接内联）
+ * 定点改写为 500ms：const/16 vX, #2000（13 xx D0 07）→ #500（13 xx F4 01）。
+ *
+ * 为什么动它：这个窗口是「丢焦点后，这段时间内连焦点都不申请、直接丢帧」的静默期。
+ * 原本 2 秒是给「真被通话/用户切源挤掉焦点」的保守缓冲；但 NOP 掉 PAUSE 代发之后，
+ * 车机本地音源的短暂抢焦点不再按停手机（播放状态不翻转、不会诱发下一轮抢焦点），
+ * 静音期只剩「等窗口过了重新申请焦点」这一件事 —— 2 秒纯白等。500ms 足够让系统
+ * 把焦点交接处理完（丢失回调 → 通知双方 → 栈更新），配合 app 侧 600ms 的快速补闩，
+ * 实车恢复时间从 2~3 秒压到 1 秒内。
+ *
+ * 只改字面量（2 字节），指令长度、寄存器分配都不变 → 零偏移变化。
+ * OPPO 分支的 10000ms（0x2710）不在此模式内，不受影响。
+ * 定位按 class/name 查表 + const/16 字面量全模式，SDK 换版本直接报错。
+ */
+fun patchAudioLossIgnoreWindow(out: ByteArray) {
+    val strOff = dexU32(out, 0x3C).toInt()
+    val strSize = dexU32(out, 0x38).toInt()
+    val typeOff = dexU32(out, 0x44).toInt()
+    val typeSize = dexU32(out, 0x40).toInt()
+    val methOff = dexU32(out, 0x5C).toInt()
+    val methSize = dexU32(out, 0x58).toInt()
+
+    fun strIdx(s: String): Int {
+        for (i in 0 until strSize) if (dexString(out, strOff, i) == s) return i
+        return -1
+    }
+    val mgrDesc = strIdx("Lcom/ucar/vehiclesdk/player/AudioPlayerMgr;")
+    val ignoreName = strIdx("ignoreRequestAudioFocusIfNeeded")
+    require(mgrDesc >= 0 && ignoreName >= 0) {
+        "SDK dex 缺少 ignoreRequestAudioFocusIfNeeded 补丁所需字符串（SDK 版本变了？）"
+    }
+    fun typeIdx(desc: Int): Int {
+        for (i in 0 until typeSize) if (dexU32(out, typeOff + 4 * i).toInt() == desc) return i
+        return -1
+    }
+    val mgrType = typeIdx(mgrDesc)
+    require(mgrType >= 0) { "SDK dex 缺少 AudioPlayerMgr type_id" }
+    val hits = mutableListOf<Int>()
+    for (i in 0 until methSize) {
+        val o = methOff + 8 * i
+        if (dexU16(out, o) == mgrType && dexU32(out, o + 4).toInt() == ignoreName) hits += i
+    }
+    require(hits.size == 1) {
+        "SDK dex ignoreRequestAudioFocusIfNeeded method_id 命中 ${hits.size} 个（SDK 版本变了？）"
+    }
+    val codeOff = dexFindCodeOff(out, mgrType, hits[0])
+    require(codeOff > 0) { "SDK dex 未找到 ignoreRequestAudioFocusIfNeeded 的 code_off" }
+
+    // const/16 vX, #int 2000：13 xx D0 07（21s 格式：opcode + 寄存器 + 16 位字面量）。
+    val insnsOff = codeOff + 16
+    val insnsEnd = insnsOff + dexU32(out, codeOff + 12).toInt() * 2
+    val sites = mutableListOf<Int>()
+    var i = insnsOff
+    while (i + 4 <= insnsEnd) {
+        if ((out[i].toInt() and 0xFF) == 0x13 &&
+            (out[i + 2].toInt() and 0xFF) == 0xD0 && (out[i + 3].toInt() and 0xFF) == 0x07) {
+            sites += i
+        }
+        i++
+    }
+    // javac 大概率只内联一次（赋值给局部 duration 后复用）；万一复用失败内联两次也全改。
+    require(sites.isNotEmpty() && sites.size <= 2) {
+        "SDK dex 丢帧窗口常量 2000 命中 ${sites.size} 个（预期 1~2，SDK 版本变了？）"
+    }
+    for (site in sites) {
+        out[site + 2] = 0xF4.toByte()   // 500 = 0x01F4
+        out[site + 3] = 0x01
+    }
+    logger.lifecycle(">>> SDK dex: AudioPlayerMgr 丢帧窗口 2000ms -> 500ms (${sites.size} 处 const/16)（OPPO 分支 10000ms 不变）")
+}
+
+/**
+ * 音乐流焦点独立（2026-12-19 晚，0.8.10）：
+ *  1）handleLossAudioFocus 里的 `bean.mHasFocus = false`（iput-boolean）→ 4×nop：
+ *     丢焦点后写入门禁 `if (bean.mHasFocus) player.write(data)` 保持放行，数据不再被丢；
+ *  2）handleLossAudioFocus 里的 `player.pause()`（invoke-virtual）→ 6×nop：
+ *     丢焦点不再暂停本地播放器（否则清了 mHasFocus 也一样静音，且 GAIN 永远不再来）。
+ *
+ * 为什么这是对的（0.8.9 实车取证）：
+ *  - 微车流蓝牙源抢焦点后会反复再抢，我们每次补闩重申请都会点燃下一轮，
+ *    拉锯战节拍 0.4~3 秒/轮，音乐「一卡一卡」；
+ *  - Android 焦点是协作式的：没焦点 ≠ 系统静音。清 mHasFocus + pause + 丢帧这三件
+ *    事全是 SDK 自己干的，NOP 掉之后丢焦点对声音零影响；
+ *  - NOP 掉 mHasFocus=false 还有个副产品：SDK 以为自己仍持有焦点，write() 的重申请
+ *    分支永远不触发 —— 我们不再参与抢焦点，拉锯战从应用这侧熄火。
+ *  - 通话语义不受影响：来电时 app 侧会代发 PAUSE（0.8.8 的补偿逻辑）；
+ *    -3（duck）本来就只打日志；-2/-1 走同一个 handleLossAudioFocus，一并 NOP。
+ *
+ * 已知取舍（记录在案）：用户主动切车机本地音源（收音机/爱趣听）时手机音乐不会被
+ * 自动暂停，会继续混音播放，需方控暂停。焦点拉锯战变为不可闻的 binder 噪音。
+ * 只改指令字节，不动任何 id 表 → 零偏移变化；定位按 class/name/field 查表 +
+ * opcode + id 全模式，SDK 换版本直接 GradleException。
+ */
+fun patchMusicFocusIndependence(out: ByteArray) {
+    val strOff = dexU32(out, 0x3C).toInt()
+    val strSize = dexU32(out, 0x38).toInt()
+    val typeOff = dexU32(out, 0x44).toInt()
+    val typeSize = dexU32(out, 0x40).toInt()
+    val protoOff = dexU32(out, 0x4C).toInt()
+    val protoSize = dexU32(out, 0x48).toInt()
+    val fieldOff = dexU32(out, 0x54).toInt()
+    val fieldSize = dexU32(out, 0x50).toInt()
+    val methOff = dexU32(out, 0x5C).toInt()
+    val methSize = dexU32(out, 0x58).toInt()
+
+    fun strIdx(s: String): Int {
+        for (i in 0 until strSize) if (dexString(out, strOff, i) == s) return i
+        return -1
+    }
+    val mgrDesc = strIdx("Lcom/ucar/vehiclesdk/player/AudioPlayerMgr;")
+    val stateDesc = strIdx("Lcom/ucar/vehiclesdk/player/AudioPlayerMgr\$AudioFocusState;")
+    val playerDesc = strIdx("Lcom/ucar/vehiclesdk/player/AudioPlayerV2;")
+    val hasFocusName = strIdx("mHasFocus")
+    val boolDesc = strIdx("Z")
+    val lossName = strIdx("handleLossAudioFocus")
+    val pauseName = strIdx("pause")
+    val shortyV = strIdx("V")
+    require(mgrDesc >= 0 && stateDesc >= 0 && playerDesc >= 0 && hasFocusName >= 0 &&
+        boolDesc >= 0 && lossName >= 0 && pauseName >= 0 && shortyV >= 0) {
+        "SDK dex 缺少焦点独立补丁所需字符串（SDK 版本变了？）"
+    }
+
+    fun typeIdx(desc: Int): Int {
+        for (i in 0 until typeSize) if (dexU32(out, typeOff + 4 * i).toInt() == desc) return i
+        return -1
+    }
+    val mgrType = typeIdx(mgrDesc)
+    val stateType = typeIdx(stateDesc)
+    val playerType = typeIdx(playerDesc)
+    val voidType = typeIdx(shortyV)
+    require(mgrType >= 0 && stateType >= 0 && playerType >= 0 && voidType >= 0) {
+        "SDK dex 缺少焦点独立补丁所需 type_id"
+    }
+
+    // proto ()V
+    var voidProto = -1
+    var protoCount = 0
+    for (i in 0 until protoSize) {
+        val o = protoOff + 12 * i
+        if (dexU32(out, o).toInt() == shortyV && dexU32(out, o + 4).toInt() == voidType) {
+            val params = dexU32(out, o + 8)
+            if (params == 0L || params == 0xFFFFFFFFL) { voidProto = i; protoCount++ }
+        }
+    }
+    require(protoCount == 1) { "SDK dex ()V proto_id 命中 $protoCount 个（SDK 版本变了？）" }
+
+    // field_idx：AudioFocusState.mHasFocus（class_idx u16 | type_idx u16 | name_idx u32）
+    val boolType = typeIdx(boolDesc)
+    var hasFocusField = -1
+    var fieldHits = 0
+    for (i in 0 until fieldSize) {
+        val o = fieldOff + 8 * i
+        if (dexU16(out, o) == stateType && dexU16(out, o + 2) == boolType &&
+            dexU32(out, o + 4).toInt() == hasFocusName) {
+            hasFocusField = i
+            fieldHits++
+        }
+    }
+    require(fieldHits == 1) { "SDK dex mHasFocus field_id 命中 $fieldHits 个（SDK 版本变了？）" }
+
+    // method_idx：handleLossAudioFocus（AudioPlayerMgr 内唯一）与 AudioPlayerV2.pause()V
+    fun findMethodIdx(cls: Int, name: Int, proto: Int = -1): List<Int> {
+        val hits = mutableListOf<Int>()
+        for (i in 0 until methSize) {
+            val o = methOff + 8 * i
+            if (dexU16(out, o) == cls && dexU32(out, o + 4).toInt() == name &&
+                (proto < 0 || dexU16(out, o + 2) == proto)) hits += i
+        }
+        return hits
+    }
+    val lossIds = findMethodIdx(mgrType, lossName)
+    val pauseIds = findMethodIdx(playerType, pauseName, voidProto)
+    require(lossIds.size == 1) { "SDK dex handleLossAudioFocus 命中 ${lossIds.size} 个（SDK 版本变了？）" }
+    require(pauseIds.size == 1) { "SDK dex AudioPlayerV2.pause 命中 ${pauseIds.size} 个（SDK 版本变了？）" }
+    val lossIdx = lossIds[0]
+    val pauseIdx = pauseIds[0]
+
+    val codeOff = dexFindCodeOff(out, mgrType, lossIdx)
+    require(codeOff > 0) { "SDK dex 未找到 handleLossAudioFocus 的 code_off" }
+    val insnsOff = codeOff + 16
+    val insnsEnd = insnsOff + dexU32(out, codeOff + 12).toInt() * 2
+
+    // 1) iput-boolean vX, vY, mHasFocus：5C xx <fldLo> <fldHi> → 2×nop
+    val fldLo = hasFocusField and 0xFF
+    val fldHi = (hasFocusField ushr 8) and 0xFF
+    var iputSite = -1
+    var iputHits = 0
+    var i = insnsOff
+    while (i + 4 <= insnsEnd) {
+        if ((out[i].toInt() and 0xFF) == 0x5C &&
+            (out[i + 2].toInt() and 0xFF) == fldLo && (out[i + 3].toInt() and 0xFF) == fldHi) {
+            iputSite = i
+            iputHits++
+        }
+        i++
+    }
+    require(iputHits == 1 && iputSite >= 0) {
+        "SDK dex handleLossAudioFocus 内 mHasFocus 置 false 命中 $iputHits 个（应为 1，SDK 版本变了？）"
+    }
+    for (k in 0 until 4) out[iputSite + k] = 0
+
+    // 2) invoke-virtual AudioPlayerV2.pause()V：6E xx <lo> <hi> → 3×nop
+    val pLo = pauseIdx and 0xFF
+    val pHi = (pauseIdx ushr 8) and 0xFF
+    var pauseSite = -1
+    var pauseHits = 0
+    i = insnsOff
+    while (i + 6 <= insnsEnd) {
+        if ((out[i].toInt() and 0xFF) == 0x6E &&
+            (out[i + 2].toInt() and 0xFF) == pLo && (out[i + 3].toInt() and 0xFF) == pHi) {
+            pauseSite = i
+            pauseHits++
+        }
+        i++
+    }
+    require(pauseHits == 1 && pauseSite >= 0) {
+        "SDK dex handleLossAudioFocus 内 player.pause() 命中 $pauseHits 个（应为 1，SDK 版本变了？）"
+    }
+    for (k in 0 until 6) out[pauseSite + k] = 0
+
+    logger.lifecycle(">>> SDK dex: 音乐流焦点独立 —— mHasFocus=false 与 player.pause() 均已 nop" +
+        " (iput=0x${iputSite.toString(16)}, pause=0x${pauseSite.toString(16)})")
 }
 
 // SDK 根目录探测顺序：ANDROID_HOME / ANDROID_SDK_ROOT 环境变量 → local.properties 的 sdk.dir

@@ -44,6 +44,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.qplay.app.ApReusePrefs
 import com.qplay.hicar.AppSettings
+import com.qplay.hicar.AudioPreferences
 import com.qplay.hicar.BluetoothAddressPolicy
 import com.qplay.hicar.ConnectionService
 import com.qplay.hicar.ConnectionUiState
@@ -51,6 +52,9 @@ import com.qplay.hicar.DeviceInfo
 import com.qplay.hicar.HiCarActivity
 import com.qplay.hicar.HiCarApp
 import com.qplay.hicar.Phase
+import com.qplay.hicar.WiredNetworkMode
+import com.qplay.hicar.WiredNetworkPreferences
+import com.qplay.hicar.WiredRoutePolicy
 import com.qplay.hicar.WirelessPreferences
 import com.qplay.hicar.wireless.WirelessNotice
 import com.qplay.hicar.wireless.WirelessPermissions
@@ -58,6 +62,7 @@ import com.qplay.hicar.wireless.WirelessPhase
 import com.qplay.hicar.wireless.WirelessService
 import com.qplay.hicar.wireless.WirelessUiState
 import io.github.gcbond.openhc.platform.net.VpnConsent
+import io.github.gcbond.openhc.platform.media.AudioStreamChoice
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import androidx.activity.result.contract.ActivityResultContracts
@@ -72,7 +77,7 @@ import kotlinx.coroutines.launch
  *    此前的 `layout-port/` 副本长期没跟上，竖屏下模式按钮与全部 Tab 在视图层级里根本不存在 ——
  *    那正是「代码里有、界面上没有」的根因。删掉副本后两者不可能再漂移。
  *  · **三种投屏模式各有自己的档位**：[applyModeVisibility] 决定显示哪些 Tab，
- *    [switchMode] 决定切过去时该起哪条链路（CarLink=ICCOA / CarLife=百度 AOA / CarPlay=无 MFi 硬件）。
+ *    [switchMode] 决定切过去时该起哪条链路（CarLink=ICCOA / CarLife=CarLife+ 无线或 AOA / CarPlay=无 MFi 硬件）。
  *  · 配对码的显隐完全由 [IcocaBridge.State.pinCode] 驱动（含 45 秒保留期），不再随阶段抖动。
  */
 class HomeFragment : Fragment() {
@@ -84,11 +89,23 @@ class HomeFragment : Fragment() {
     /** 当前投屏模式；[render] 据此决定哪些控件有意义。 */
     private var currentMode: ProjectionMode = ProjectionMode.CARLINK
 
-    /** CarLife 无线档「连上即自动拉起投屏页」的一次性守卫（断开后复位，允许重连再拉）。 */
-    private var carlifeProjectionAutoLaunched = false
+    /** WLAN 直连连续 10003（P2P 建链失败）计数，达到阈值后建议切换车载热点（见 [onCarLinkConnectFailed]）。 */
+    private var p2pBringupFailStreak = 0
+
+    /** 「建议切换车载热点」弹窗本进程只弹一次的守卫；重启应用后重置（用户可能改了主意）。 */
+    private var p2pSuggestionShown = false
 
     /** 上一枚已画到屏幕上的配对码，用于「只在真的变了才记日志」。 */
     private var lastShownPin: String? = null
+
+    /**
+     * CarLife 有线「插线自动连接」接收器。只注册一次，切到无线 / 离开 CarLife 时注销。
+     * 旧实现每次进 CarLife 都 registerReceiver 且从不注销，反复切 Tab 会叠出多个接收器。
+     */
+    private var carLifeUsbAttachReceiver: android.content.BroadcastReceiver? = null
+
+    /** 注册接收器时使用的 Context；注销必须用同一个（Application Context 注销不掉 Activity 的注册）。 */
+    private var carLifeUsbReceiverContext: Context? = null
 
     /**
      * onResume 兜底检查是否已经为「本次残留」记过日志。
@@ -300,9 +317,22 @@ class HomeFragment : Fragment() {
         view?.findViewById<Button>(R.id.mode_carlink)?.setOnClickListener {
             switchMode(ProjectionMode.CARLINK)
         }
-        // CarLife 档 2026-12-04 下线：按钮在布局里已 visibility=gone，这里不再挂点击。
+        view?.findViewById<Button>(R.id.mode_carlife)?.setOnClickListener {
+            switchMode(ProjectionMode.CARLIFE)
+        }
         view?.findViewById<Button>(R.id.mode_carplay)?.setOnClickListener {
             switchMode(ProjectionMode.CARPLAY)
+        }
+        // CarLife 无线 / 有线小 Tab（2026-12-18）：与 CarLink 的 link_mode_tabs 同款式，
+        // 但读 Settings.carlifeWired，不跟随 CarLink 的全局通道偏好。
+        view?.findViewById<MaterialButtonToggleGroup>(R.id.carlife_link_tabs)?.let { tabs ->
+            tabs.check(if (app.settings.carlifeWired) R.id.carlife_link_wired else R.id.carlife_link_wireless)
+            tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val wantWired = checkedId == R.id.carlife_link_wired
+                if (app.settings.carlifeWired == wantWired) return@addOnButtonCheckedListener
+                switchCarLifeLinkChannel(wantWired)
+            }
         }
         // HiCar 是第三种连接方式的 Tab（2026-12-05）：
         // 选它不跳页，而是把连接设置（有线/无线、车机热点、频段、蓝牙地址）直接展开在首页，
@@ -311,6 +341,12 @@ class HomeFragment : Fragment() {
             selectHiCar()
         }
         setupHicarPanel()
+        // 通道门禁与无线自动发现（2026-12-18）：有线只在 CarLife 档注册插线自动连接；
+        // 无线档在首页就挂发现，重启应用/从设置页回来都能自动连。
+        syncCarLifeUsbAutoConnect()
+        if (!hicarSelected && currentMode == ProjectionMode.CARLIFE && !app.settings.carlifeWired) {
+            startCarLifeWirelessIfIdle()
+        }
     }
 
     /** 是否选中了 HiCar Tab（它不属于 ProjectionMode，单独记）。 */
@@ -346,6 +382,15 @@ class HomeFragment : Fragment() {
             app.icocaBridge.disconnectSession()
             AppLog.i("HomeFragment: 进入 HiCar Tab —— 已停掉 CarLink(ICCOA) 链路")
         }
+        // CarLife 有线同样独占 AOA；进入 HiCar 时不能只换界面而留下后台 USB 会话。
+        if (CarLifeManager.isSessionActive() || CarLifeManager.state.value.connected) {
+            runCatching { CarLifeManager.disconnect() }
+            AppLog.i("HomeFragment: 进入 HiCar Tab —— 已停掉 CarLife 有线链路")
+        }
+        // 仅选择 CarLife 也会先占有仲裁租约；即使尚未打开投屏，进 HiCar 同样必须归还。
+        ProjectionArbiter.release(ProjectionMode.CARLIFE)
+        // HiCar 下不保留 CarLife 有线插线自动连接。
+        syncCarLifeUsbAutoConnect()
         highlightHiCarButton(true)
         applyHiCarVisibility()
         refreshHicarOptions()
@@ -355,13 +400,16 @@ class HomeFragment : Fragment() {
         AppLog.i("HomeFragment: HiCar tab selected")
     }
 
-    /** HiCar Tab 的可见性收口：收起 CarLink 的档位字段，只显示 HiCar 面板。 */
+    /** HiCar Tab 的可见性收口：收起 CarLink/CarLife 的档位字段，只显示 HiCar 面板。 */
     private fun applyHiCarVisibility() {
         val v = view ?: return
         v.findViewById<View>(R.id.block_link_mode)?.visibility = View.GONE
+        v.findViewById<View>(R.id.link_mode_tabs)?.visibility = View.GONE
+        v.findViewById<View>(R.id.carlife_link_tabs)?.visibility = View.GONE
         v.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility = View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = View.GONE
+        v.findViewById<View>(R.id.block_carlink_band)?.visibility = View.GONE
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = View.GONE
         v.findViewById<View>(R.id.hotspot_row)?.visibility = View.GONE
         v.findViewById<View>(R.id.link_action_row)?.visibility = View.GONE
@@ -370,6 +418,7 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.hint_text)?.visibility = View.GONE
         v.findViewById<View>(R.id.mode_hint)?.let { (it as TextView).text = getString(R.string.hicar_hint_common) }
         v.findViewById<View>(R.id.block_hicar)?.visibility = View.VISIBLE
+        updateGuideCard()
     }
 
     private fun highlightHiCarButton(on: Boolean) {
@@ -383,7 +432,7 @@ class HomeFragment : Fragment() {
             button.setTextColor(if (on) selected else normal)
         }
         if (on) {
-            listOf(R.id.mode_carlink, R.id.mode_carplay).forEach { id ->
+            listOf(R.id.mode_carlink, R.id.mode_carlife, R.id.mode_carplay).forEach { id ->
                 view?.findViewById<Button>(id)?.let {
                     it.backgroundTintList = surface
                     it.setTextColor(normal)
@@ -415,16 +464,21 @@ class HomeFragment : Fragment() {
             }
         }
         v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_wifi_tabs)?.let { tabs ->
-            // 车机自带热点需要名称密码，没配过时不能假装选中它。
-            val hotspot = prefs.carHotspot && prefs.carHotspotSettings() != null
-            tabs.check(if (hotspot) R.id.hicar_wifi_hotspot else R.id.hicar_wifi_direct)
+            // 0.7.1：名称/密码已内联在本页，选「车机热点」不再要求先配好凭证。
+            tabs.check(if (prefs.carHotspot) R.id.hicar_wifi_hotspot else R.id.hicar_wifi_direct)
             tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener
                 val hotspot = checkedId == R.id.hicar_wifi_hotspot
                 if (hotspot && prefs.carHotspotSettings() == null) {
-                    Toast.makeText(requireContext(), "先在「连接设置 → 车载热点」里填好热点名称和密码", Toast.LENGTH_LONG).show()
-                    tabs.check(R.id.hicar_wifi_direct)
-                    return@addOnButtonCheckedListener
+                    // 先试从「连接设置 → 车载热点」同步一份；还没有就保持选中，
+                    // 提示用户直接在下方内联填写（不再强制弹回 WLAN 直连）。
+                    val settings = Settings(requireContext())
+                    if (settings.hotspotSsid.isNotEmpty() && settings.hotspotPassword.length >= 8) {
+                        prefs.carHotspotName = settings.hotspotSsid
+                        prefs.carHotspotPassword = settings.hotspotPassword
+                    } else {
+                        Toast.makeText(requireContext(), R.string.hicar_hotspot_fill_inline, Toast.LENGTH_LONG).show()
+                    }
                 }
                 // 互斥：WLAN 直连关掉车机热点，车机热点关掉直连。
                 prefs.carHotspot = hotspot
@@ -435,6 +489,29 @@ class HomeFragment : Fragment() {
             }
         }
         v.findViewById<Button>(R.id.hicar_open_button)?.setOnClickListener { toggleHiCar() }
+        setupHicarInlineConfig()
+        // 频段（0.7.2 从设置页搬来）：只在无线 + 车机热点档显示，随 hicar_hotspot_config 收展。
+        v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_band_tabs)?.let { tabs ->
+            tabs.check(if (prefs.carHotspotFiveGhz) R.id.hicar_band_5 else R.id.hicar_band_24)
+            tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val five = checkedId == R.id.hicar_band_5
+                if (prefs.carHotspotFiveGhz == five) return@addOnButtonCheckedListener
+                prefs.carHotspotFiveGhz = five
+                AppLog.i("HomeFragment: HiCar 车机热点频段 → ${if (five) "5G" else "2.4G"}")
+                // 频段参与建网协商：会话在跑时先停掉，保证下次按新频段协商（同设置页口径）。
+                val app = requireActivity().application as? HiCarApp
+                val wasActive = app?.wireless?.state?.value?.active == true
+                if (wasActive) app?.wireless?.stop()
+                Toast.makeText(
+                    requireContext(),
+                    if (wasActive) "频段已切换，已停止当前连接，请重新连接" else "频段已切换，下次连接生效",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+        setupHicarAudioButtons()
+        setupHicarWiredNetButton()
         startHiCarInlineWatch()
         refreshHicarOptions()
         refreshNativeHiCarWarning()
@@ -492,43 +569,216 @@ class HomeFragment : Fragment() {
         val wired = prefs.hicarWired
         v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_link_tabs)?.visibility = View.VISIBLE
         v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_wifi_tabs)?.visibility = if (wired) View.GONE else View.VISIBLE
+        // 内联配置区（0.7.1）：蓝牙地址只在无线档显示；热点名称/密码只在选「车机热点」时显示。
+        v.findViewById<View>(R.id.hicar_config)?.visibility = if (wired) View.GONE else View.VISIBLE
+        v.findViewById<View>(R.id.hicar_hotspot_config)?.visibility =
+            if (!wired && prefs.carHotspot) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.hicar_vpn_card)?.visibility = if (wired) View.VISIBLE else View.GONE
+        // 有线网络方式（0.7.3）：只在有线档显示。
+        v.findViewById<Button>(R.id.hicar_wired_net_button)?.visibility = if (wired) View.VISIBLE else View.GONE
         if (wired) {
+            refreshHicarWiredNetLabel()
+            val route = WiredRoutePolicy.decide(
+                WiredNetworkPreferences(requireContext()).mode,
+                VpnConsent.isGranted(requireContext()),
+            )
             // 2026-12-10 修正误报：VpnService.prepare() 对「有授权页但还没同意」也返回 intent，
             // 这是 NeedsUserConsent（正常，首次点开始会弹授权框），不是「没有授权页」。只有
             // Unavailable 才是真的没有。旧代码把两样都当成「组件被精简」，K20 Pro 上误报。
-            val message = when (val consent = VpnConsent.check(requireContext())) {
+            // 0.7.3：走用户态协议栈时根本不碰 VPN，上面那些提示不适用，直接说当前走哪条路。
+            val message = if (route.userStack) {
+                getString(R.string.hicar_wired_net_stack_hint)
+            } else when (val consent = VpnConsent.check(requireContext())) {
                 VpnConsent.Status.Granted -> "VPN 已授权，可直接用数据线连接。"
                 is VpnConsent.Status.NeedsUserConsent ->
                     "有线连接首次需要系统 VPN 授权。点「开始连接」后会弹出授权框，选允许即可。"
-                is VpnConsent.Status.Unavailable -> "这台车机没有可用的 VPN 授权页：${consent.reason}。请切到无线。"
+                is VpnConsent.Status.Unavailable ->
+                    "这台车机没有可用的 VPN 授权页：${consent.reason}。可把「有线网络方式」改成用户态协议栈（免 VPN），或切到无线。"
             }
             v.findViewById<TextView>(R.id.hicar_vpn_message)?.text = message
         }
         v.findViewById<TextView>(R.id.hicar_hint)?.text = when {
             wired -> "有线：用 USB 数据线把手机接到车机，首次连接手机上会弹出授权/连接码。"
-            prefs.carHotspot && prefs.carHotspotSettings() != null -> getString(R.string.hicar_hint_car_hotspot)
+            prefs.carHotspot -> getString(R.string.hicar_hint_car_hotspot)
             else -> "WLAN 直连：车机建 WiFi P2P 组给手机加入，不开热点；手机扫码后按提示连接。"
         }
     }
 
-    /** 勾选「车机自带热点」：名称/密码为空时从「连接设置 → 车载热点」拷一份。 */
-    private fun applyHicarCarHotspot(prefs: WirelessPreferences, checked: Boolean) {
-        if (checked) {
-            if (prefs.carHotspotName.isEmpty() || prefs.carHotspotPassword.isEmpty()) {
-                val settings = Settings(requireContext())
-                val name = settings.hotspotSsid
-                val password = settings.hotspotPassword
-                if (name.isNotEmpty() && password.length >= 8) {
-                    prefs.carHotspotName = name
-                    prefs.carHotspotPassword = password
-                } else {
-                    Toast.makeText(requireContext(), "先在「连接设置 → 车载热点」里填好热点名称和密码", Toast.LENGTH_LONG).show()
+    /**
+     * HiCar 内联配置（0.7.1 用户要求）：蓝牙地址、车机热点名称/密码直接放在首页 Tab，
+     * 位于「WLAN 直连 / 车机热点」与「开始连接」之间，与 CarLink 同口径 —— 不再进
+     * 「设置 → 连接设置 → HiCar 设置」。回车或失焦即保存；格式不对给明确原因，不静默吞掉。
+     */
+    private fun setupHicarInlineConfig() {
+        val v = view ?: return
+        val ctx = requireContext()
+        val prefs = WirelessPreferences(ctx)
+        val appSettings = AppSettings(ctx)
+
+        val btInput = v.findViewById<EditText>(R.id.hicar_bt_input)
+        // 预填：手填值优先，否则显示系统读到的地址（让用户看到当前生效的是哪个）。
+        val shownAddress = BluetoothAddressPolicy.normalize(appSettings.manualBluetoothAddress)
+            ?: BluetoothAddressPolicy.normalize(DeviceInfo.systemBluetoothAddress(ctx))
+        btInput.setText(shownAddress.orEmpty())
+        fun saveBt() {
+            val raw = btInput.text?.toString()?.trim().orEmpty()
+            if (raw.isEmpty()) {
+                // 清空 = 回落系统地址（系统读不到时，开始连接会再提示填写）。
+                if (appSettings.manualBluetoothAddress != null) {
+                    appSettings.manualBluetoothAddress = null
+                    Toast.makeText(ctx, "已清除，将使用系统蓝牙地址", Toast.LENGTH_SHORT).show()
                 }
+                return
             }
+            val normalized = BluetoothAddressPolicy.normalize(raw)
+            if (normalized == null) {
+                Toast.makeText(ctx, R.string.hicar_bt_invalid, Toast.LENGTH_LONG).show()
+                btInput.setText(appSettings.manualBluetoothAddress.orEmpty())
+                return
+            }
+            if (normalized == appSettings.manualBluetoothAddress) {
+                btInput.setText(normalized)
+                return
+            }
+            appSettings.manualBluetoothAddress = normalized
+            btInput.setText(normalized)
+            Toast.makeText(ctx, "已保存：$normalized", Toast.LENGTH_SHORT).show()
         }
-        prefs.carHotspot = checked
-        refreshHicarOptions()
+        btInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
+                saveBt(); true
+            } else false
+        }
+        btInput.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveBt()
+        }
+
+        val ssidInput = v.findViewById<EditText>(R.id.hicar_hotspot_ssid)
+        val pwdInput = v.findViewById<EditText>(R.id.hicar_hotspot_password)
+        // 预填：HiCar 自己的凭证没填过时，从「连接设置 → 车载热点」同步（与 beginHiCarWireless 同源）。
+        var name = prefs.carHotspotName
+        var pwd = prefs.carHotspotPassword
+        if (name.isEmpty() || pwd.isEmpty()) {
+            val settings = Settings(ctx)
+            if (name.isEmpty()) name = settings.hotspotSsid
+            if (pwd.isEmpty()) pwd = settings.hotspotPassword
+        }
+        ssidInput.setText(name)
+        pwdInput.setText(pwd)
+        fun saveHotspot() {
+            val ssid = ssidInput.text?.toString()?.trim().orEmpty()
+            val password = pwdInput.text?.toString()?.trim().orEmpty()
+            if (ssid == prefs.carHotspotName && password == prefs.carHotspotPassword) return
+            prefs.carHotspotName = ssid
+            prefs.carHotspotPassword = password
+            // 同步到 Settings（连接设置页 / CarLink 内联配置同口径）。
+            Settings(ctx).apply {
+                hotspotSsid = ssid
+                hotspotPassword = password
+            }
+            Toast.makeText(ctx, "已保存", Toast.LENGTH_SHORT).show()
+        }
+        ssidInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
+                saveHotspot(); true
+            } else false
+        }
+        pwdInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                saveHotspot(); true
+            } else false
+        }
+        ssidInput.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveHotspot()
+        }
+        pwdInput.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveHotspot()
+        }
+    }
+
+    /**
+     * 导航/音乐声道（0.7.2 从「设置 → 连接设置 → HiCar 设置」搬来）：
+     * 两颗按钮直接显示当前值，点开选自动或 1～20 号；保存即持久化，下次连接生效。
+     */
+    private fun setupHicarAudioButtons() {
+        val v = view ?: return
+        refreshHicarAudioLabels()
+        v.findViewById<Button>(R.id.hicar_nav_stream_button)?.setOnClickListener {
+            editHicarStreamChannel(isNavigation = true)
+        }
+        v.findViewById<Button>(R.id.hicar_media_stream_button)?.setOnClickListener {
+            editHicarStreamChannel(isNavigation = false)
+        }
+    }
+
+    private fun refreshHicarAudioLabels() {
+        val v = view ?: return
+        val prefs = AudioPreferences(requireContext())
+        v.findViewById<Button>(R.id.hicar_nav_stream_button)?.text =
+            getString(R.string.hicar_nav_stream) + "：" + AudioStreamChoice.label(prefs.navigationStream)
+        v.findViewById<Button>(R.id.hicar_media_stream_button)?.text =
+            getString(R.string.hicar_media_stream) + "：" + AudioStreamChoice.label(prefs.mediaStream)
+    }
+
+    /** 声道选择：自动或 1～20 号（车机厂商加的声道号，编号同 DiPlay）。 */
+    private fun editHicarStreamChannel(isNavigation: Boolean) {
+        val ctx = requireContext()
+        val prefs = AudioPreferences(ctx)
+        val current = if (isNavigation) prefs.navigationStream else prefs.mediaStream
+        val labels = (0..20).map { if (it == 0) "自动" else "$it 号" }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(if (isNavigation) R.string.hicar_nav_stream else R.string.hicar_media_stream)
+            .setSingleChoiceItems(labels.toTypedArray(), current.coerceIn(0, 20)) { dialog, which ->
+                if (isNavigation) prefs.navigationStream = which else prefs.mediaStream = which
+                refreshHicarAudioLabels()
+                Toast.makeText(ctx, "已保存，下次连接生效", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /**
+     * 有线网络方式（0.7.3 移植 LinkeZhang/OpenHC 用户态协议栈，2026-12-13 用户要求）：
+     * 一颗按钮直接显示当前档，点开选自动 / 总是 TUN / 总是用户态协议栈；保存即持久化，下次连接生效。
+     * 用户态协议栈不需 VPN 授权，车机上常开代理（Clash 之类）时选它，两者不抢。
+     */
+    private fun setupHicarWiredNetButton() {
+        val v = view ?: return
+        refreshHicarWiredNetLabel()
+        v.findViewById<Button>(R.id.hicar_wired_net_button)?.setOnClickListener { editHicarWiredNetMode() }
+    }
+
+    private fun refreshHicarWiredNetLabel() {
+        val v = view ?: return
+        val mode = WiredNetworkPreferences(requireContext()).mode
+        v.findViewById<Button>(R.id.hicar_wired_net_button)?.text =
+            getString(R.string.hicar_wired_net_title) + "：" + getString(hicarWiredNetLabel(mode))
+    }
+
+    private fun hicarWiredNetLabel(mode: WiredNetworkMode): Int = when (mode) {
+        WiredNetworkMode.AUTO -> R.string.hicar_wired_net_auto
+        WiredNetworkMode.TUN -> R.string.hicar_wired_net_tun
+        WiredNetworkMode.USER_STACK -> R.string.hicar_wired_net_stack
+    }
+
+    private fun editHicarWiredNetMode() {
+        val ctx = requireContext()
+        val prefs = WiredNetworkPreferences(ctx)
+        val modes = WiredNetworkMode.entries
+        val labels = modes.map { getString(hicarWiredNetLabel(it)) }.toTypedArray()
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.hicar_wired_net_title)
+            .setSingleChoiceItems(labels, modes.indexOf(prefs.mode)) { dialog, which ->
+                prefs.mode = modes[which]
+                refreshHicarWiredNetLabel()
+                refreshHicarOptions()
+                AppLog.i("HomeFragment: HiCar 有线网络方式 → ${prefs.mode}")
+                Toast.makeText(ctx, R.string.hicar_wired_net_saved, Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun editHicarBluetoothAddress() {
@@ -549,6 +799,8 @@ class HomeFragment : Fragment() {
                     Toast.makeText(ctx, "地址格式不对，应为 AA:BB:CC:DD:EE:FF", Toast.LENGTH_LONG).show()
                 } else {
                     settings.manualBluetoothAddress = normalized
+                    // 首页内联输入框同步刷新（0.7.1）。
+                    view?.findViewById<EditText>(R.id.hicar_bt_input)?.setText(normalized)
                     Toast.makeText(ctx, "已保存：$normalized", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -690,6 +942,80 @@ class HomeFragment : Fragment() {
         kotlin.system.exitProcess(0)
     }
 
+    /**
+     * 切换 CarLink 无线建网方式（Tab 与「建链失败建议弹窗」共用一条路径）。
+     *
+     * <p>切「车机热点」时复用车机热点：flag 置回默认开（自愈历史上手动关过的存量设备），
+     * 热点名称/密码没填好只提示不拦截。transport 只在 SDK 首次初始化时读取；
+     * SDK 已起则必须重启才生效（同设置页）。
+     */
+    private fun switchCarLinkTransport(wantAp: Boolean) {
+        val newTransport = if (wantAp) "ap" else "p2p"
+        if (ApReusePrefs.transport(requireContext()) == newTransport) return
+        if (wantAp) {
+            ApReusePrefs.setFlag(requireContext(), true)
+            if (!ApReusePrefs.isValidSsid(ApReusePrefs.ssid(requireContext())) ||
+                !ApReusePrefs.isValidPassphrase(ApReusePrefs.password(requireContext()))
+            ) {
+                Toast.makeText(requireContext(), "车机热点尚未填好名称/密码，请在「连接设置 → 车载热点」补全", Toast.LENGTH_LONG).show()
+            }
+        }
+        ApReusePrefs.setTransport(requireContext(), newTransport)
+        app.settings.nativeApTransport = if (wantAp) 1 else 0
+        app.settings.wifiConnectionMode = 3
+        // 联动热点配置区可见性 + Tab 勾选状态（check 会再触发 listener，此时 transport 已相等，走同步分支返回，无回环）
+        view?.findViewById<View>(R.id.carlink_hotspot_config)?.visibility = if (wantAp) View.VISIBLE else View.GONE
+        view?.findViewById<MaterialButtonToggleGroup>(R.id.carlink_wifi_tabs)
+            ?.check(if (wantAp) R.id.carlink_wifi_hotspot else R.id.carlink_wifi_direct)
+        val sdkLive = app.icocaBridge.isSdkInitialized()
+        if (sdkLive) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("切换建网方式")
+                .setMessage("建网方式需重启应用才能生效。立即重启？")
+                .setPositiveButton("立即重启") { _, _ -> restartAppForTransport() }
+                .setNegativeButton("稍后", null)
+                .show()
+        } else {
+            Toast.makeText(requireContext(), "已切换到${if (wantAp) "车机热点" else "WLAN 直连"}", Toast.LENGTH_SHORT).show()
+        }
+        AppLog.i("Home: CarLink 建网方式 → $newTransport")
+    }
+
+    /**
+     * WLAN 直连建链失败 → 连续达到阈值时建议切换车载热点（0.7.13，MTK 8321 报障用户实测驱动）。
+     *
+     * <p>10003 = Wi-Fi P2P/热点没建成或手机没连上。这类车机（2.4G-only、低端方案）P2P 建组
+     * 本身就不稳，继续重试只会无限弹手机邀请（30 秒自动重播机制）；「车载热点」不需要 P2P
+     * 协商，通常能绕开。只在 WLAN 直连档提示；连续 3 次才弹，且本进程只弹一次，不做无限骚扰。
+     */
+    private fun onCarLinkConnectFailed(code: Int) {
+        if (code != 10003) {
+            // 非 10003（如 10008）不算 P2P 建组失败，不累积也不清零 —— 空转重播循环里两种码交替。
+            return
+        }
+        if (p2pSuggestionShown) return
+        if (ApReusePrefs.transport(requireContext()) != "p2p") return
+        p2pBringupFailStreak++
+        AppLog.i("Home: WLAN 直连建链失败（10003）连续 $p2pBringupFailStreak/$P2P_BRINGUP_FAIL_SUGGEST_THRESHOLD 次")
+        if (p2pBringupFailStreak < P2P_BRINGUP_FAIL_SUGGEST_THRESHOLD) return
+        p2pSuggestionShown = true
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("WLAN 直连多次建链失败")
+            .setMessage(
+                "这台车机用 WLAN 直连（Wi-Fi 直连）已连续 $P2P_BRINGUP_FAIL_SUGGEST_THRESHOLD 次建不起网络（错误 10003）。" +
+                    "部分车机（尤其仅支持 2.4G 的机型）对 Wi-Fi 直连的支持不稳定。\n\n" +
+                    "改用「车载热点」通常可以解决：手机连上车机热点即可投屏，无需 Wi-Fi 直连。"
+            )
+            .setPositiveButton("切换到车载热点") { _, _ ->
+                AppLog.i("Home: 用户接受建议，WLAN 直连 → 车载热点")
+                switchCarLinkTransport(true)
+            }
+            .setNegativeButton("仍用 WLAN 直连") { _, _ ->
+                AppLog.i("Home: 用户拒绝切换建议，继续 WLAN 直连")
+            }
+            .show()
+    }
+
     private fun toggleHiCar() {
         val prefs = WirelessPreferences(requireContext())
         if (prefs.hicarWired) {
@@ -709,9 +1035,22 @@ class HomeFragment : Fragment() {
         }
     }
 
-    /** 有线 HiCar：首页内联拉 VPN 授权，同意后直接建连（2026-12-10 去掉冗余配置页）。 */
+    /** 有线 HiCar：先按「有线网络方式」设置定路由（2026-12-16 修复漏改）。
+     * 用户态协议栈（2026-12-14 起默认档）根本不需要 VPN —— 直接建连，不弹授权框；
+     * 只有明确走 TUN（设置里选了 TUN / 自动且已授权）才需要 VPN 授权。
+     * 之前这里无条件查授权，等于把免 VPN 的默认档也拉了系统授权页：
+     * 用户看到的就是「VPN 不是去掉了吗，怎么还弹『应用 unknown 请求建立 VPN 连接』」。 */
     private fun startHiCarWired() {
         val ctx = requireContext()
+        val route = WiredRoutePolicy.decide(
+            WiredNetworkPreferences(ctx).mode,
+            VpnConsent.isGranted(ctx),
+        )
+        if (route.userStack) {
+            AppLog.i("HomeFragment: HiCar 有线走${route.reason}，不查 VPN 授权直接建连")
+            beginHiCarWired()
+            return
+        }
         when (val consent = VpnConsent.check(ctx)) {
             VpnConsent.Status.Granted -> beginHiCarWired()
             is VpnConsent.Status.NeedsUserConsent -> hicarVpnLauncher.launch(consent.intent)
@@ -728,6 +1067,23 @@ class HomeFragment : Fragment() {
 
     private fun startHiCarWireless() {
         val ctx = requireContext()
+        val prefs = WirelessPreferences(ctx)
+        // 0.7.1：选了「车机热点」但名称/密码没填 —— 明确拒绝开始并指到内联输入框，
+        // 不静默回落 WLAN 直连（usesWifiDirect 会在凭证为空时悄悄改走 P2P）。
+        if (prefs.carHotspot) {
+            if (prefs.carHotspotName.isEmpty() || prefs.carHotspotPassword.isEmpty()) {
+                val settings = Settings(ctx)
+                if (settings.hotspotSsid.isNotEmpty() && settings.hotspotPassword.length >= 8) {
+                    prefs.carHotspotName = settings.hotspotSsid
+                    prefs.carHotspotPassword = settings.hotspotPassword
+                }
+            }
+            if (prefs.carHotspotSettings() == null) {
+                Toast.makeText(ctx, R.string.hicar_hotspot_need_inline, Toast.LENGTH_LONG).show()
+                view?.findViewById<EditText>(R.id.hicar_hotspot_ssid)?.requestFocus()
+                return
+            }
+        }
         val manual = AppSettings(ctx).manualBluetoothAddress
         val system = DeviceInfo.systemBluetoothAddress(ctx)
         if (BluetoothAddressPolicy.normalize(manual) == null && BluetoothAddressPolicy.normalize(system) == null) {
@@ -927,6 +1283,8 @@ class HomeFragment : Fragment() {
         currentMode = mode
         ProjectionMode.save(requireContext(), mode)
         AppLog.i("HomeFragment: mode $previous -> $mode")
+        // 离开 CarLife（或切到无线）就注销插线自动连接接收器。
+        syncCarLifeUsbAutoConnect()
 
         // ① 先停旧链路：三模式共用同一个 USB AOA 配件会话，旧链路没收干净就起新链路，
         //    手机会收到两次 accessory ident —— ACCESSORY_STRING_COUNT 从 6 累加到 11，
@@ -999,13 +1357,16 @@ class HomeFragment : Fragment() {
 
             ProjectionMode.CARLIFE -> {
                 CarLifeManager.init(requireContext().applicationContext)
-                // 无线档：首页就把 UDP 7999 监听挂上 —— 手机端一打开 CarLife 就会广播，
-                // 车机停在首页也能直接连上，不必先点「打开投屏」再等（2026-12-03）。
-                if (!app.settings.usbLinkPreferred) {
-                    runCatching {
-                        com.baidu.carlifevehicle.connect.WifiConnectManager
-                            .getInstance().startWifiConnectThread()
-                    }
+                if (app.settings.carlifeWired) {
+                    // 有线：插线即自动连接，不需要手动点「打开投屏」。
+                    // 「打开投屏」只用于从首页返回投屏页 / 已在插着线时手动发起。
+                    syncCarLifeUsbAutoConnect()
+                    AppLog.i("HomeFragment: CarLife 已选择 USB 有线，等待插线自动连接")
+                } else {
+                    // 无线：手机端 CarLife+ 开 7240，车机在首页就挂 UDP 7999/8999 发现 + /24 扫描，
+                    // 手机一开 App 就能连上，不必先点「打开投屏」再等。
+                    syncCarLifeUsbAutoConnect()
+                    startCarLifeWirelessIfIdle()
                 }
             }
 
@@ -1025,10 +1386,9 @@ class HomeFragment : Fragment() {
      *
      *  · CarLink：连接方式（无线/有线）+ 分辨率（2K/1080p）+ 帧率（30/60）+ 热点 —— 全套可调，
      *    因为这几项都由 ICCOA 的 UCarConfig 决定，改档要重连。
-     *  · CarLife：**无线 / 有线都能走**（2026-12-03 修正）。无线不是 Wi-Fi Direct，
-     *    而是「手机与车机在同一局域网 + 手机端 CarLife App 往 UDP 7999 发广播」，
-     *    车机收到广播后取手机 IP 连 6 条 TCP（7240/8240 等）。所以这里给「连接方式」这一个 Tab，
-     *    分辨率/帧率仍由手机端协商，不显示。
+     *  · CarLife：**无线 / USB 有线两档**（2026-12-18 恢复无线）。无线不是 Wi-Fi Direct，
+     *    而是「手机与车机在同一局域网 + 手机端 CarLife+ 开 7240」；有线走 USB AOA 泵。
+     *    分辨率/帧率仍由手机端协商，首页只给通道 Tab。
      *  · CarPlay：本机无 MFi 硬件，全部隐藏。
      */
     private fun applyModeVisibility(mode: ProjectionMode) {
@@ -1038,27 +1398,102 @@ class HomeFragment : Fragment() {
         val carlink = mode == ProjectionMode.CARLINK
         val carlife = mode == ProjectionMode.CARLIFE
         val carplay = mode == ProjectionMode.CARPLAY
-        // 连接方式（无线/有线）两档都用得上：CarLink 是 ICCOA 的 BLE/热点，CarLife 是
-        // AOA 线缆 / 同一局域网 UDP 广播。分辨率、帧率仍只属于 CarLink；「打开系统热点设置」
-        // 2026-12-04 用户要求三档都显示：CarLife 有线复用 CarLink 有线，CarPlay 无线也依赖热点。
+        // 连接方式区：CarLink 与 CarLife 都需要，但两者的无线/有线偏好各自独立。
         v.findViewById<View>(R.id.block_link_mode)?.visibility =
             if (carlink || carlife) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.link_mode_tabs)?.visibility =
+            if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.carlife_link_tabs)?.visibility =
+            if (carlife) View.VISIBLE else View.GONE
+        // CarLink 的 P2P 建链失败提示只属于 CarLink；CarLife 无线走局域网发现，不适用。
+        v.findViewById<View>(R.id.carlink_p2p_fail_notice)?.visibility =
+            if (carlink) View.VISIBLE else View.GONE
         // 建网 Tab 只在 CarLink 无线档显示（USB 档、CarLife/CarPlay 下无意义）。
         v.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility =
             if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
-        // 热点配置区跟随建网 Tab：有线档不显示。
+        // 热点配置区只在「车机热点」(ap) 档显示，WLAN 直连 (p2p) 不需要。
         v.findViewById<View>(R.id.carlink_hotspot_config)?.visibility =
-            if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
+            if (carlink && !app.settings.usbLinkPreferred &&
+                ApReusePrefs.transport(requireContext()) == "ap") View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        // 频段块（2026-12-13）：与建网 Tab 同条件 —— 只在 CarLink 无线档有意义，
+        // USB 档没有射频可调；但不再跟着「车机热点」档走，WLAN 直连同样要能选频段。
+        v.findViewById<View>(R.id.block_carlink_band)?.visibility =
+            if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        // CarLife 无线也可能需要车机开热点给手机连，给一个系统热点入口；有线档不需要。
         v.findViewById<View>(R.id.hotspot_row)?.visibility =
-            if (carlink || carlife || carplay) View.VISIBLE else View.GONE
+            if (carlink || carplay || (carlife && !app.settings.carlifeWired)) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.refresh_pin_button)?.visibility = if (carlink) View.VISIBLE else View.GONE
         // 从 HiCar Tab 切回来时恢复被 applyHiCarVisibility 收起的状态区。
         v.findViewById<View>(R.id.status_qr_row)?.visibility = View.VISIBLE
         v.findViewById<View>(R.id.hint_text)?.visibility = View.VISIBLE
         if (!carlink) v.findViewById<View>(R.id.pairing_code_block)?.visibility = View.GONE
+        updateGuideCard()
+    }
+
+    /**
+     * 手机连接指南按 Tab 区分（0.7.1 用户要求）：
+     * CarLink → OPPO / 小米；CarPlay → iPhone；HiCar → 华为 / 荣耀。
+     * 切模式 / 切 HiCar Tab 都会走到这里，指南不再永远是 CarLink 那三段。
+     */
+    private fun updateGuideCard() {
+        val v = view ?: return
+        val title = v.findViewById<TextView>(R.id.guide_title) ?: return
+        val line0 = v.findViewById<TextView>(R.id.guide_line0)
+        val line1 = v.findViewById<TextView>(R.id.guide_line1) ?: return
+        val line2 = v.findViewById<TextView>(R.id.guide_line2) ?: return
+        val line3 = v.findViewById<TextView>(R.id.guide_line3) ?: return
+        val base = getString(R.string.home_carlink_guide)
+        // 总述行（白字）默认收起，只有 CarLink 档用
+        line0?.visibility = View.GONE
+        when {
+            hicarSelected -> {
+                title.text = "$base · HiCar"
+                line1.setText(R.string.home_hicar_huawei)
+                line2.setText(R.string.home_hicar_connect)
+                line3.setText(R.string.home_hicar_tip)
+                line3.visibility = View.VISIBLE
+            }
+            currentMode == ProjectionMode.CARLIFE -> {
+                title.text = "$base · CarLife"
+                if (app.settings.carlifeWired) {
+                    line1.setText(R.string.home_carlife_wired)
+                    line2.setText(R.string.home_carlife_open)
+                    line3.setText(R.string.home_carlife_tip)
+                } else {
+                    line1.setText(R.string.home_carlife_wireless)
+                    line2.setText(R.string.home_carlife_wireless_connect)
+                    line3.setText(R.string.home_carlife_wireless_tip)
+                }
+                line3.visibility = View.VISIBLE
+            }
+            currentMode == ProjectionMode.CARPLAY -> {
+                title.text = "$base · CarPlay"
+                line1.setText(R.string.home_carplay_iphone)
+                line2.setText(R.string.home_carplay_wireless)
+                line3.setText(R.string.home_carplay_tip)
+                line3.visibility = View.VISIBLE
+            }
+            else -> {
+                title.text = "$base · CarLink"
+                // 0.7.14：指南跟随「无线/有线」Tab —— 有线档给 USB 数据口 + 手机弹窗验证指引，
+                // 无线档保留原有 OPPO / 小米步骤。
+                // 0.7.14 后：支持范围总述提到最上面（白字），避免 OPPO 用户看到「Wi-Fi 直连」
+                // 以为不能用 USB 有线；有线档第一行也是这句，实际指引在后两行。
+                line0?.visibility = View.VISIBLE
+                line0?.setText(R.string.home_carlink_all_android)
+                if (app.settings.usbLinkPreferred) {
+                    line1.setText(R.string.home_carlink_wired)
+                    line2.setText(R.string.home_carlink_wired_check)
+                } else {
+                    line1.setText(R.string.home_carlink_oppo)
+                    line2.setText(R.string.home_carlink_xiaomi)
+                }
+                line3.visibility = View.GONE
+            }
+        }
     }
 
     private fun highlightModeButton(mode: ProjectionMode) {
@@ -1094,6 +1529,7 @@ class HomeFragment : Fragment() {
     override fun onDestroyView() {
         // 进度对话框 setCancelable(false)：视图销毁后必须收口，否则挂住 Activity 锁死界面。
         if (::updateController.isInitialized) updateController.release()
+        unregisterCarLifeUsbAutoConnect()
         super.onDestroyView()
     }
 
@@ -1179,6 +1615,7 @@ class HomeFragment : Fragment() {
                 view?.findViewById<View>(R.id.carlink_hotspot_config)?.visibility =
                     if (wantUsb) View.GONE else View.VISIBLE
                 app.icocaBridge.switchLinkChannel(wantUsb)
+                updateGuideCard()
                 // CarLife 之前完全没接这个 Tab：切了链路 CarLife 会话照旧跑在旧链路上，
                 // 用户看到的就是「切换无线和有线没区别」（2026-12-03）。这里把旧会话断掉，
                 // 回到投屏页会按新档位重新 startConnect。
@@ -1196,41 +1633,13 @@ class HomeFragment : Fragment() {
             tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wantAp = checkedId == R.id.carlink_wifi_hotspot
-                val newTransport = if (wantAp) "ap" else "p2p"
-                if (ApReusePrefs.transport(requireContext()) == newTransport) {
+                if (ApReusePrefs.transport(requireContext()) == if (wantAp) "ap" else "p2p") {
                     // 即使没切换，也同步一次可见性（首次渲染时可能没对上）
                     view.findViewById<View>(R.id.carlink_hotspot_config)
                         .visibility = if (wantAp) View.VISIBLE else View.GONE
                     return@addOnButtonCheckedListener
                 }
-                if (wantAp) {
-                    // 复用车机热点：flag 置回默认开（自愈历史上手动关过的存量设备）。
-                    ApReusePrefs.setFlag(requireContext(), true)
-                    if (!ApReusePrefs.isValidSsid(ApReusePrefs.ssid(requireContext())) ||
-                        !ApReusePrefs.isValidPassphrase(ApReusePrefs.password(requireContext()))
-                    ) {
-                        Toast.makeText(requireContext(), "车机热点尚未填好名称/密码，请在「连接设置 → 车载热点」补全", Toast.LENGTH_LONG).show()
-                    }
-                }
-                ApReusePrefs.setTransport(requireContext(), newTransport)
-                app.settings.nativeApTransport = if (wantAp) 1 else 0
-                app.settings.wifiConnectionMode = 3
-                // 联动热点配置区可见性
-                view.findViewById<View>(R.id.carlink_hotspot_config)
-                    .visibility = if (wantAp) View.VISIBLE else View.GONE
-                // transport 只在 SDK 首次初始化时读取；SDK 已起则必须重启才生效（同设置页）。
-                val sdkLive = app.icocaBridge.isSdkInitialized()
-                if (sdkLive) {
-                    MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("切换建网方式")
-                        .setMessage("建网方式需重启应用才能生效。立即重启？")
-                        .setPositiveButton("立即重启") { _, _ -> restartAppForTransport() }
-                        .setNegativeButton("稍后", null)
-                        .show()
-                } else {
-                    Toast.makeText(requireContext(), "已切换到${if (wantAp) "车机热点" else "WLAN 直连"}", Toast.LENGTH_SHORT).show()
-                }
-                AppLog.i("Home: CarLink 建网方式 → $newTransport")
+                switchCarLinkTransport(wantAp)
             }
         }
         // 车载热点内联配置（0.6.8）：选「车机热点」时显示名称/密码输入框，回车即保存。
@@ -1280,15 +1689,39 @@ class HomeFragment : Fragment() {
         // 初始可见性：按当前 transport 决定
         val isAp = ApReusePrefs.transport(requireContext()) == "ap"
         hotspotConfig.visibility = if (isAp) View.VISIBLE else View.GONE
-        // 分辨率档（iCAR03，2026-11-17）：改档需重连生效。
-        view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_resolution_tabs)?.let { tabs ->
-            tabs.check(if (app.settings.castResolution == 1) R.id.cast_resolution_1080 else R.id.cast_resolution_2k)
+        // 车机热点频段（2026-12-13 用户要求：像 HiCar 那样放在启动页帧率下面、常显）。
+        // 读写的就是全局 ask-five-ghz，与 IccoaFiveGhzGate 建网时同一个值 —— 不另存一份，
+        // 免得首页和全局设置各说一套。频段在建组时才读，所以是下次连接生效，这里明说。
+        // 可见性由 refreshModeUi / applyHiCarVisibility 按模式控制，不在这里跟着热点配置收展。
+        view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.carlink_band_tabs)?.let { tabs ->
+            tabs.check(if (app.settings.askFiveGhz) R.id.carlink_band_5 else R.id.carlink_band_24)
             tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener
-                val want1080 = checkedId == R.id.cast_resolution_1080
-                if (app.settings.castResolution == (if (want1080) 1 else 0)) return@addOnButtonCheckedListener
-                app.settings.castResolution = if (want1080) 1 else 0
-                AppLog.i("Home: 投屏分辨率档 → ${if (want1080) "1080p" else "2K"}（改档需重连生效）")
+                val want5g = checkedId == R.id.carlink_band_5
+                if (want5g == app.settings.askFiveGhz) return@addOnButtonCheckedListener
+                app.settings.askFiveGhz = want5g
+                val band = getString(if (want5g) R.string.hicar_band_value_5 else R.string.hicar_band_value_24)
+                AppLog.i("Home: CarLink 车机热点频段 → $band（下次连接生效）")
+                Toast.makeText(requireContext(), getString(R.string.carlink_band_saved, band), Toast.LENGTH_SHORT).show()
+            }
+        }
+        // 分辨率档（iCAR03，2026-11-17）：改档需重连生效。
+        view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_resolution_tabs)?.let { tabs ->
+            tabs.check(when (app.settings.castResolution) {
+                1 -> R.id.cast_resolution_1080
+                2 -> R.id.cast_resolution_720
+                else -> R.id.cast_resolution_2k
+            })
+            tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val want = when (checkedId) {
+                    R.id.cast_resolution_1080 -> 1
+                    R.id.cast_resolution_720 -> 2
+                    else -> 0
+                }
+                if (app.settings.castResolution == want) return@addOnButtonCheckedListener
+                app.settings.castResolution = want
+                AppLog.i("Home: 投屏分辨率档 → ${if (want == 1) "1080p" else if (want == 2) "720p" else "2K"}（改档需重连生效）")
                 app.icocaBridge.reinitForResolution()
                 Toast.makeText(requireContext(), R.string.cast_res_changed, Toast.LENGTH_SHORT).show()
                 render(app.icocaBridge.state.value)
@@ -1380,25 +1813,24 @@ class HomeFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { app.icocaBridge.state.collect { render(it) } }
+                // CarLink 连接失败事件（0.7.13）：错误码单发事件 —— WLAN 直连反复建链失败时
+                // 提示用户切换车载热点（MTK 8321 用户实测：10003 循环 + 手机被反复弹窗骚扰）。
+                launch { app.icocaBridge.connectFailed.collect { onCarLinkConnectFailed(it) } }
                 // CarLife 会话状态（2026-12-03）：启动页按钮要在「打开投屏 ⇄ 断开连接」之前切换。
-                launch { CarLifeManager.state.collect { renderCarLifeSessionUi() } }
-                // CarPlay 会话状态（2026-12-03 晚）：会话现在跨页面持续，首页要能看到并断开它。
-                launch { CarPlayRuntime.state.collect { renderCarPlaySessionUi() } }
-                // CarLife 无线档主动拉起（2026-12-04 用户要求）：手机广播被发现、TCP 链路连上后
-                // 直接拉起投屏页，不用再手动点「打开投屏」。仅无线档；有线（AOA）仍手动点。
+                // 有线自动连接：状态变为 connected 时自动打开投屏页。
                 launch {
+                    var wasConnected = CarLifeManager.state.value.connected
                     CarLifeManager.state.collect { s ->
-                        if (currentMode != ProjectionMode.CARLIFE) return@collect
-                        if (app.settings.usbLinkPreferred) return@collect
-                        if (s.connected && !carlifeProjectionAutoLaunched) {
-                            carlifeProjectionAutoLaunched = true
-                            AppLog.i("Home: CarLife 无线链路已连接，主动拉起投屏页")
+                        if (!wasConnected && s.connected && currentMode == ProjectionMode.CARLIFE) {
+                            AppLog.i("HomeFragment: CarLife 有线自动连接成功 — 自动打开投屏页")
                             openCarLifeProjection()
-                        } else if (!s.connected) {
-                            carlifeProjectionAutoLaunched = false
                         }
+                        wasConnected = s.connected
+                        renderCarLifeSessionUi()
                     }
                 }
+                // CarPlay 会话状态（2026-12-03 晚）：会话现在跨页面持续，首页要能看到并断开它。
+                launch { CarPlayRuntime.state.collect { renderCarPlaySessionUi() } }
             }
         }
 
@@ -1539,15 +1971,12 @@ class HomeFragment : Fragment() {
         // 同一段话在卡片里连出两遍没有意义 —— 底部那条直接收起。
         view.findViewById<TextView>(R.id.hint_text)?.let { hint ->
             hint.visibility = if (hicarSelected || currentMode == ProjectionMode.CARPLAY) View.GONE else View.VISIBLE
-            // CarLife 无线档要把本机 Wi-Fi 地址写出来：广播是 UDP、只在同一网段可见，
-            // 用户不确认这件事就永远等不到连接（2026-12-03）。
-            val cardLifeWireless = currentMode == ProjectionMode.CARLIFE &&
-                !app.settings.usbLinkPreferred
+            // CarLife 无线档要把本机 Wi-Fi 地址写出来：发现是局域网广播/扫描，不在同一网段就永远等不到。
+            val carlifeWireless = currentMode == ProjectionMode.CARLIFE && !app.settings.carlifeWired
             val text: CharSequence = when {
-                cardLifeWireless -> getString(
+                carlifeWireless -> getString(
                     R.string.da_hint_carlife_wireless,
-                    com.andrerinas.openheadunit.utils.NetworkAddresses
-                        .stationIpv4(requireContext()) ?: getString(R.string.home_ip_unavailable)
+                    carlifeLocalIpv4() ?: getString(R.string.home_ip_unavailable),
                 )
                 currentMode == ProjectionMode.CARLIFE -> getString(R.string.da_hint_carlife)
                 stopped -> getString(R.string.da_stopped_hint)
@@ -1636,10 +2065,102 @@ class HomeFragment : Fragment() {
         OwnScreenStart.start(requireActivity(), IcocaProjectionActivity.intent(requireContext()))
     }
 
-    /** CarLife 投屏页自带 SDK init + AOA 连接（见 CarLifeProjectionActivity.onCreate）。 */
+    /** CarLife 投屏页自带 SDK init + 连接（见 CarLifeProjectionActivity.onCreate）。 */
     private fun openCarLifeProjection() {
         CarLifeManager.init(requireContext().applicationContext)
+        // 按当前通道启动：无线 = CarLife+ 局域网发现；有线 = USB AOA。
+        // 会话已在跑就直接回投屏页（不重置链路），首次点击也能用。
+        if (!CarLifeManager.isSessionActive() && !CarLifeManager.state.value.connected) {
+            CarLifeManager.startConnect(wireless = !app.settings.carlifeWired)
+        }
         OwnScreenStart.start(requireActivity(), CarLifeProjectionActivity.intent(requireActivity()))
+    }
+
+    /**
+     * CarLife 无线/有线小 Tab 切换（2026-12-18）。
+     *
+     * 两档网络前提完全不同，切换时必须把旧会话整段停掉：无线会话还占着发现 socket / 解码器，
+     * 有线会话还占着 AOA 配件与仲裁租约。停完后按新档位立即起链路，用户不用再手动点一次。
+     */
+    private fun switchCarLifeLinkChannel(wantWired: Boolean) {
+        val wasActive = CarLifeManager.isSessionActive() || CarLifeManager.state.value.connected
+        app.settings.carlifeWired = wantWired
+        AppLog.i("Home: CarLife 连接方式 → ${if (wantWired) "USB 有线" else "无线"}（切换通道，断开旧会话）")
+        if (wasActive) runCatching { CarLifeManager.disconnect() }
+        syncCarLifeUsbAutoConnect()
+        if (currentMode == ProjectionMode.CARLIFE && !hicarSelected) {
+            CarLifeManager.init(requireContext().applicationContext)
+            // disconnect() 与 startConnect() 都 post 到主线程 Handler，先 post 的先执行，顺序安全。
+            CarLifeManager.startConnect(wireless = !wantWired)
+            if (!wantWired) warnCarLifeOffline()
+        }
+        render(app.icocaBridge.state.value)
+        updateGuideCard()
+    }
+
+    /** 无线档进入时若没连任何 Wi-Fi，给一次明确提示；扫描仍继续，等网络就绪后自动发现。 */
+    private fun warnCarLifeOffline() {
+        if (carlifeLocalIpv4().isNullOrBlank()) {
+            Toast.makeText(
+                requireContext(),
+                "车机当前未连 Wi-Fi：请先让车机连上手机热点，或与手机连同一个 Wi-Fi",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    /** 首页已选 CarLife 无线且没有会话时，补挂发现（重启应用/回到首页都能自动扫描）。 */
+    private fun startCarLifeWirelessIfIdle(warnIfOffline: Boolean = false) {
+        if (CarLifeManager.isSessionActive() || CarLifeManager.state.value.connected) return
+        CarLifeManager.init(requireContext().applicationContext)
+        AppLog.i("HomeFragment: CarLife 无线模式 — 启动 CarLife+ 发现/扫描")
+        CarLifeManager.startConnect(wireless = true)
+        if (warnIfOffline) warnCarLifeOffline()
+    }
+
+    /** 本机用于 CarLife 无线提示的地址：优先 station IP，车机自建热点时退回 AP 侧 IPv4。 */
+    private fun carlifeLocalIpv4(): String? =
+        com.andrerinas.openheadunit.utils.NetworkAddresses.stationIpv4(requireContext())
+            ?: runCatching {
+                com.andrerinas.openheadunit.carlife.LanPeers.localV4().firstOrNull()?.hostAddress
+            }.getOrNull()
+
+    /** 有线 CarLife：插线即自动连接；只在 CarLife 有线档且当前选中时注册。 */
+    private fun syncCarLifeUsbAutoConnect() {
+        val want = currentMode == ProjectionMode.CARLIFE && app.settings.carlifeWired && !hicarSelected
+        if (want) {
+            registerCarLifeUsbAutoConnect()
+        } else {
+            unregisterCarLifeUsbAutoConnect()
+        }
+    }
+
+    private fun registerCarLifeUsbAutoConnect() {
+        if (carLifeUsbAttachReceiver != null) return
+        val filter = android.content.IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED)
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                if (intent.action != android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+                if (currentMode != ProjectionMode.CARLIFE || !app.settings.carlifeWired) return
+                if (CarLifeManager.isSessionActive() || CarLifeManager.state.value.connected) return
+                AppLog.i("HomeFragment: CarLife USB 设备接入 — 自动启动有线连接")
+                CarLifeManager.startConnect(wireless = false)
+            }
+        }
+        // USB_ATTACHED 是系统广播：Android 14+ 动态注册必须显式声明导出，否则 SecurityException。
+        ContextCompat.registerReceiver(
+            requireContext(), receiver, filter, ContextCompat.RECEIVER_EXPORTED,
+        )
+        carLifeUsbAttachReceiver = receiver
+        carLifeUsbReceiverContext = requireContext()
+    }
+
+    private fun unregisterCarLifeUsbAutoConnect() {
+        val receiver = carLifeUsbAttachReceiver ?: return
+        val ctx = carLifeUsbReceiverContext
+        carLifeUsbAttachReceiver = null
+        carLifeUsbReceiverContext = null
+        if (ctx != null) runCatching { ctx.unregisterReceiver(receiver) }
     }
 
     /** CarPlay 投屏页在 surfaceCreated 里拉起协议栈（见 CarPlayProjectionActivity）。 */
@@ -1690,6 +2211,14 @@ class HomeFragment : Fragment() {
 
     companion object {
         // Retained for existing automation entry points; self projection has no standby control.
+
+        /**
+         * WLAN 直连连续多少次 10003（P2P 建链失败）后建议切换车载热点。
+         *
+         * 阈值太小会把「单次抖动」也当「车机不支持」；太大在 30 秒一轮的空转重播里
+         * 用户要多挨几分钟弹窗。3 次 ≈ 1.5~2 分钟，既确认是持续性问题又不拖太久。
+         */
+        private const val P2P_BRINGUP_FAIL_SUGGEST_THRESHOLD = 3
 
         /**
          * 切模式停完旧链路后，复查「手机是否还停在 AOA 配件模式」的延迟。

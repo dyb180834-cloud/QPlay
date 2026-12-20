@@ -280,7 +280,7 @@ class IphoneUsbHost(
         val outcome = UsbConfigurationSelection.select(
             target = configuration.id,
             interfaceIds = interfaces.keys.toList(),
-            setConfiguration = { connection.setConfiguration(configuration) },
+            setConfiguration = { selectUsbConfiguration(connection, configuration) },
             activeConfiguration = { activeConfiguration(connection) },
             // A forced claim detaches the kernel driver; the release leaves the interface unbound.
             detach = { id ->
@@ -432,7 +432,7 @@ class Iap2UsbSession internal constructor(
             val queueResult = synchronized(stateLock) {
                 checkOpenLocked()
                 pendingRead = request
-                readQueuePolicy.queue(buffer, ::checkOpenLocked) { request.queue(it) }
+                readQueuePolicy.queue(buffer, ::checkOpenLocked) { queueUsbRequest(request, it) }
             }
             if (!queueResult.queued) {
                 throw IphoneUsbException.DeviceUnavailable(
@@ -449,7 +449,7 @@ class Iap2UsbSession internal constructor(
                 )
             }
             val completed = try {
-                connection.requestWait(timeoutMillis)
+                waitForUsbRequest(connection, timeoutMillis)
             } catch (_: TimeoutException) {
                 return@synchronized drainTimedOutRead(request, buffer)
             }
@@ -505,7 +505,7 @@ class Iap2UsbSession internal constructor(
     private fun drainTimedOutRead(request: UsbRequest, buffer: ByteBuffer): ByteArray? {
         val cancelled = request.cancel()
         val completed = try {
-            connection.requestWait(CANCEL_DRAIN_TIMEOUT_MILLIS)
+            waitForUsbRequest(connection, CANCEL_DRAIN_TIMEOUT_MILLIS)
         } catch (_: TimeoutException) {
             throw failSession(
                 if (cancelled) "Timed out draining cancelled USBMUX read request"

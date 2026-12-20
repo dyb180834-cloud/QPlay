@@ -41,7 +41,7 @@
     <string name="da_waiting_hotspot">等待開啟車機熱點</string>
     <string name="da_waiting_hotspot_hint">車機尚未開始廣播：目前是「車機熱點」方式，但熱點尚未開啟。請到系統設定開啟並固定熱點，返回後點「連接」繼續。</string>
     <string name="da_hotspot_ready">車機熱點已就緒</string>
-    <string name="da_hotspot_ready_hint">熱點已開啟，點「連接」開始廣播。QPlay 不會自行開關熱點。</string>
+    <string name="da_hotspot_ready_hint">熱點已開啟。用手機連上車機熱點，再點下方「連接」開始配對 —— 連線碼隨後會顯示在這裡。</string>
     <string name="da_pair">配對手機</string>
     <string name="da_no_paired">請先將手機與車輛配對，完成後返回此處。</string>
     <string name="da_bluetooth_off">請在車輛設定中開啟藍牙以連線手機。</string>

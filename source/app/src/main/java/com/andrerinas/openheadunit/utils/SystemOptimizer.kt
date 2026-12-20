@@ -6,13 +6,11 @@ import android.media.MediaCodecList
 import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
-import kotlin.math.sqrt
 
 class SystemOptimizer(private val context: Context) {
 
     data class OptimizationResult(
         val recommendedResolutionId: Int,
-        val recommendedDpi: Int,
         val recommendedVideoCodec: String,
         val recommendedViewMode: Settings.ViewMode,
         val isWidescreen: Boolean,
@@ -54,21 +52,10 @@ class SystemOptimizer(private val context: Context) {
         val hasH265 = checkH265HardwareSupport()
 
         // 1. Resolution: the single "panel ceiling" source of truth (see panelCeiling), so the
-        // recommended resolution, the runtime cap and the DPI below all agree.
+        // recommended resolution and the runtime cap always agree.
         val panelCeil = panelCeiling(metrics.widthPixels, metrics.heightPixels, hasH265)
 
-        // 2. DPI Strategy. Derive the density from the resolution Android Auto will actually draw
-        // (the panel-capped resolution), not the raw panel pixels: when we downscale a small
-        // high-DPI panel, the surface AA renders is smaller, so using the panel pixels over-reports
-        // the density (issue #767). Diagonal of the effective surface / physical inches, nudged up
-        // a little for the car viewing distance.
-        val effectiveDiagonalPx = sqrt(
-            (panelCeil.width * panelCeil.width + panelCeil.height * panelCeil.height).toFloat()
-        )
-        val calculatedDpi = (effectiveDiagonalPx / sizePreset.diagonalInch) * LEGIBILITY_FACTOR
-        var recDpi = calculatedDpi.toInt()
-
-        // 3. View Mode Recommendation
+        // 2. View Mode Recommendation
         val recViewMode = when {
             // Very old devices (Android 4.x) often have distortion issues with SurfaceView,
             // so we recommend TextureView instead.
@@ -90,16 +77,7 @@ class SystemOptimizer(private val context: Context) {
         }
         AppLog.i("SystemOptimizer: SoC=${Build.HARDWARE}/${Build.BOARD} API=${Build.VERSION.SDK_INT} hasHwHevc=$hasH265 -> recommended viewMode=$recViewMode")
 
-        // 4. Apply orientation-based caps
-        if (isPortraitTarget) {
-            recDpi = recDpi.coerceAtMost(190)
-        } else {
-            recDpi = recDpi.coerceAtMost(240)
-        }
-
-        recDpi = recDpi.coerceAtLeast(110)
-
-        // Default to H.264. Many head units report HEVC support they cannot actually play back, so
+        // 3. Default to H.264. Many head units report HEVC support they cannot actually play back, so
         // only recommend H.265 when the panel is above Full HD (1440p/4K), where H.264 bandwidth
         // stops being practical and the saving is worth the risk. panelCeil.width > 1920 means the
         // panel warrants more than 1080p.
@@ -107,7 +85,6 @@ class SystemOptimizer(private val context: Context) {
 
         return OptimizationResult(
             recommendedResolutionId = panelCeil.id,
-            recommendedDpi = recDpi,
             recommendedVideoCodec = recommendedCodec,
             recommendedViewMode = recViewMode,
             isWidescreen = aspectRatio > 1.7f,
@@ -117,18 +94,11 @@ class SystemOptimizer(private val context: Context) {
     }
 
     companion object {
-        /**
-         * Small upward nudge on the computed density so the Android Auto UI reads well at the car
-         * viewing distance (the panel is farther from the eyes than a phone). Kept modest so the
-         * result stays near the ~150-170 dpi range that works well on head units instead of the
-         * larger, more cramped UI a raw physical-DPI value would give.
-         */
-        private const val LEGIBILITY_FACTOR = 1.1f
 
         /**
          * The single source of truth for the largest resolution a physical panel warrants, shared
-         * by the recommended resolution, the runtime resolution cap (HeadUnitScreenConfig) and the
-         * DPI calculation, so all three always agree (issue #767). Bucketed by the panel's real
+         * by the recommended resolution and the runtime resolution cap (HeadUnitScreenConfig), so
+         * the two always agree (issue #767). Bucketed by the panel's real
          * pixels, in landscape terms (long side x short side); 1440p/4K are gated behind hardware
          * HEVC on a recent enough Android, matching what the phone will actually stream. Mild
          * downscaling (e.g. 1080p onto a 1024x600 panel) is allowed on purpose; only genuinely

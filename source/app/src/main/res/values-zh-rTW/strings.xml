@@ -1,21 +1,21 @@
-<resources>
+﻿<resources>
     <string name="app_name">QPlay</string>
     <string name="menu">選單</string>
     <string name="settings">設定</string>
-    <string name="title_activity_settings">設定行為</string>
+    <string name="title_activity_settings">設定</string>
     <string name="dummy_button">虛擬按鈕</string>
     <string name="dummy_content">虛擬\n內容</string>
     <string name="allowed">已允許</string>
     <string name="ignored">已忽略</string>
     <string name="exit">離開</string>
     <string name="video">Android Auto</string>
-    <string name="self_mode">自我模式</string>
+    <string name="self_mode">獨立模式</string>
     <string name="to_android_auto">到 Android Auto</string>
     <string name="title">QPlay</string>
     <string name="remove">移除</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
-    <string name="dpi">像素密度 (DPI)</string>
+
     <string name="mic_sample_rate">麥克風取樣率</string>
     <string name="keymap">按鍵映射</string>
     <string name="night_mode">深色模式（CarWith 投屏）</string>
@@ -147,8 +147,8 @@
 
     <!-- Categories for SettingsFragment -->
     <string name="category_general">一般</string>
-    <string name="auto_start_self_mode">自動開始自我模式</string>
-    <string name="auto_start_self_mode_description">應用程式開啟時自動開始自我模式。</string>
+    <string name="auto_start_self_mode">自動進入獨立模式</string>
+    <string name="auto_start_self_mode_description">應用程式開啟時自動進入獨立模式（無需手機）。</string>
     <string name="usb_auto_connect">USB 自動連接</string>
     <string name="usb_auto_connect_description">應用程式開啟時自動連接到已知的 USB 裝置。</string>
     <string name="auto_start_bt_label">藍牙自動啟動</string>
@@ -161,8 +161,8 @@
     <string name="enter_wifi_ssid">輸入 Wi-Fi SSID</string>
     <string name="wifi_ssid_not_set">未設定</string>
 
-    <string name="listen_for_usb_devices_label">監聽 USB 裝置</string>
-    <string name="listen_for_usb_devices_description">在插入 USB 裝置時顯示 Android 系統提示。</string>
+    <string name="listen_for_usb_devices_label">USB 插线自动拉起</string>
+    <string name="listen_for_usb_devices_description">插入 USB 裝置時由系統自動拉起 QPlay——隨身碟、讀卡機、SD 卡等儲存裝置也會觸發。關閉後，背景插線不拉起應用，也不主動彈出 USB 授權框；主動發起有線連接時仍可視需要授權，重新打開開關即恢復原樣。</string>
     <string name="show_toast_messages">顯示 Toast 吐司訊息</string>
     <string name="show_toast_messages_description">在連線、中斷連線及切換模式時顯示狀態吐司快顯訊息。</string>
     <string name="auto_start_usb_label">USB 自動啟動</string>
@@ -248,7 +248,7 @@
     <string name="separate_audio_streams_description">為音樂、通話和通知分離音訊頻道，而不是單一的多媒體串流（可能在某些設備上無法正常運作）。</string>
     <string name="use_aac_audio">使用 AAC 音訊</string>
     <string name="use_aac_audio_description">使用 AAC 編碼器進行音訊處理以節省頻寬 (實驗性)。</string>
-    <string name="attach_hw_dsp_equalizer">硬體 DSP 等化器觸發器</string>
+    <string name="attach_hw_dsp_equalizer">硬體 DSP 等化器</string>
     <string name="attach_hw_dsp_equalizer_description">在音訊工作階段附加虛擬等化器效果，以在特定車機上強制進行硬體 DSP 路由。如果使用 ViPER4Android / ViperFX 或舊版 Android 上音訊沉悶，請保持停用。</string>
     <string name="audio_volume_offset">音量偏移</string>
     <string name="media_volume_offset">媒體</string>
@@ -321,14 +321,14 @@
     <string name="success">成功</string>
     <string name="failed">失敗</string>
     <string name="failed_start_android_auto">啟動 Android Auto 失敗</string>
-    <string name="failed_self_mode_android10">Google 可能在 Android 10 (AA 16.4+) 上封鎖了自我模式。請參閱 README。</string>
+    <string name="failed_self_mode_android10">Google 可能在 Android 10 (AA 16.4+) 上封鎖了獨立模式。請參閱 README。</string>
     <string name="android_auto_starting">Android Auto 啟動中…</string>
     <string name="connection_interrupted">連線中斷</string>
     <string name="connection_interrupted_detail">正在重試…</string>
     <string name="wifi_disconnect_toast">Android Auto 已斷線：若使用無線 AA，請在手機 WiFi 設定中停用「切換網路」或「網路加速」</string>
     <string name="reset_usb_option">重設 USB 連線</string>
     <string name="reset_usb_timeout">找不到 USB 裝置，請檢查連線。</string>
-    <string name="notification_service_running">Open Headunit 執行中</string>
+    <string name="notification_service_running">QPlay 執行中</string>
     <string name="notification_projection_active">Android Auto 投射中</string>
     <string name="shortcut_connect_title">連接</string>
     <string name="shortcut_connect_desc">連接至上次使用的裝置</string>
@@ -601,13 +601,13 @@
 
     <string name="btn_show_qr">顯示 QR 碼</string>
     <string name="renderer_fallback_surface">影像持續卡住，因此本次連線已切換為 SurfaceView。若運作穩定，請在設定中將檢視模式設為 SurfaceView。</string>
-    <string name="dpi_resolution_over_panel_warning">你選擇的解析度 (%1$s) 高於你的面板。它會限制為 %2$s，DPI 也依此計算。若顯示異常，請使用建議解析度 (%2$s)。</string>
+
     <string name="renderer_confirm_question">你看得到 Android Auto 畫面嗎？</string>
     <string name="renderer_confirm_yes">是</string>
     <string name="renderer_confirm_switch">切換轉譯器</string>
     <string name="renderer_switched_to">轉譯器：%1$s</string>
 
-    <string name="self_mode_overlay_permission_description">為使單獨模式能在背景穩定啟動，請在下一個畫面啟用「顯示在其他應用程式上層」的權限。</string>
+    <string name="self_mode_overlay_permission_description">為讓獨立模式在背景穩定啟動，請在下一個畫面開啟「顯示在其他應用程式上層」權限。</string>
     <string name="delete">刪除</string>
     <string name="night_mode_coordinates">座標</string>
     <string name="geofence_locations_title">位置</string>
@@ -713,15 +713,15 @@
     <string name="onb_gps_phone">已連接的手機</string>
     <string name="onb_do_it_later">稍後設定</string>
     <string name="onb_display_dpi_label">Android Auto 大小</string>
-    <string name="onb_dpi_small">小</string>
-    <string name="onb_dpi_medium">中</string>
-    <string name="onb_dpi_large">大</string>
+
+
+
     <string name="onb_appearance_more_hint">你可以在設定中找到更多深色模式選項。</string>
     <string name="onb_automation_more_hint">你可以在自動連線與自動啟動設定中找到更多選項。</string>
-    <string name="onb_dpi_help">較高的 DPI 會讓 Android Auto 的圖示與文字變大，畫面能顯示的內容較少；較低的 DPI 會讓它們變小，能顯示更多。連線 Android Auto 時生效。</string>
+
     <string name="onb_change_later">你可以稍後在設定中變更。</string>
-    <string name="dpi_automatic">自動</string>
-    <string name="dpi_automatic_desc">使用裝置密度</string>
+
+
     <string name="onb_conn_usb_label">USB（或轉接器）</string>
     <string name="onb_connection_self_detail">自主模式在本裝置上執行 Android Auto，不需連接手機。</string>
     <string name="connection_kind_all">全部</string>
@@ -735,9 +735,9 @@
     <string name="resolution_high_bandwidth_message">此解析度會佔用更多頻寬，需要穩定的連線：良好的 5GHz WiFi 或穩定的 USB 連線。若出現延遲，請選擇較低的解析度。</string>
     <string name="resolution_use_anyway">仍要使用</string>
     <string name="resolution_use_recommended">使用建議值</string>
-    <string name="dpi_automatic_desc_format">使用裝置密度（%1$d DPI）</string>
-    <string name="dpi_input_hint">DPI</string>
-    <string name="onb_dpi_huge">巨大</string>
+
+
+
     <string name="onb_vehicle_title">你的車</string>
     <string name="onb_vehicle_input_hint">品牌或名稱</string>
     <string name="onb_vehicle_help_aa">這個名稱會傳送到 Android Auto，並顯示在手機的連線紀錄和 Android Auto 的歡迎畫面上。</string>
@@ -769,7 +769,7 @@
     <string name="perm_write_settings_help">讓應用程式自動開啟熱點以進行無線連線。</string>
     <string name="perm_storage_title">儲存空間</string>
     <string name="perm_storage_help">備份和還原設定，以及選擇自訂載入畫面圖片所需的權限。</string>
-    <string name="onb_dpi_recommended">您螢幕的建議值：%1$d dpi</string>
+
     <string name="onb_ready_loading_intro">還有一件事：您現在可以設定自訂載入畫面，在汽車連線時顯示。</string>
     <string name="onb_ready_loading_button">設定載入畫面</string>
 
@@ -836,11 +836,11 @@
         <item>Volkswagen</item>
         <item>Volvo</item>
     </string-array>
-    <string name="dpi_size_s">S</string>
-    <string name="dpi_size_m">M</string>
-    <string name="dpi_size_l">L</string>
-    <string name="dpi_size_xl">XL</string>
-    <string name="dpi_value_format">%1$d DPI</string>
+
+
+
+
+
     <string name="pixel_aspect_ratio">Pixel aspect ratio</string>
     <string name="enter_pixel_aspect_ratio_value">Pixel aspect ratio x10000 (10000 = square pixels)</string>
     <string name="cannot_open_settings">Could not open system settings</string>
@@ -1073,7 +1073,7 @@
     <!-- 0.3.10：設定 → 資訊 → 查看裝置資訊 -->
     <string name="device_info">查看裝置資訊</string>
     <string name="device_info_description">顯示車機型號、Android 版本、ABI、原生庫與最近崩潰記錄</string>
-    <string name="device_info_instructions">把下面的內容截圖、複製或分享發給開發者，用於排查相容問題。</string>
+    <string name="device_info_instructions">把下面的內容截圖、複製或分享發給開發者。排查連線問題時，可把日誌檔案（存放在下方 logDir 路徑）一併發送。</string>
     <string name="device_info_copy">複製全部</string>
     <string name="device_info_share">分享</string>
     <string name="device_info_refresh">重新整理</string>
@@ -1109,7 +1109,7 @@
     <string name="hicar_qr_desc">HiCar 配對二維碼</string>
     <string name="hicar_open">打開 HiCar 投屏</string>
     <string name="hicar_hint_common">無線：手機先與車機藍牙配對，再用 HiCar 掃描投屏頁二維碼。有線：插上 USB 傳輸線。</string>
-    <string name="hicar_hint_car_hotspot">車機熱點：請先在車機設定裡打開熱點，名稱/密碼要與「連線設定 → 車機熱點」一致；手機需先與車機藍牙配對。</string>
+    <string name="hicar_hint_car_hotspot">車機熱點：請先在車機設定裡打開熱點，名稱/密碼要與下方填寫的一致；手機需先與車機藍牙配對。</string>
     <string name="hicar_need_bt">還沒有設定車機藍牙位址，請先填寫。</string>
     <string name="category_hicar">HiCar 連線</string>
     <string name="hicar_transport">連線方式</string>
@@ -1121,10 +1121,36 @@
     <string name="hicar_bt_invalid">位址格式不對，應為 AA:BB:CC:DD:EE:FF。</string>
     <string name="hicar_band_value_24">2.4G</string>
     <string name="hicar_band_value_5">5G</string>
-    <string name="hicar_hotspot_need_config">���ڡ��������� �� �����ȵ㡹������ȵ����ƺ�����</string>
+    <string name="hicar_hotspot_need_config">請先填寫熱點名稱和密碼（首頁 HiCar 頁籤或「連線設定 → 車載熱點」）。</string>
     <string name="device_info_ble_self_test">BLE 自檢</string>
     <string name="device_info_ble_self_test_started">自檢已啟動：約 3 秒與 11 秒後自動重新整理結果</string>
     <string name="hotspot_config_label">熱點名稱和密碼（需與系統熱點一致）</string>
     <string name="hotspot_name_hint">熱點名稱</string>
     <string name="hotspot_password_hint">密碼</string>
+    <string name="carlink_band_saved">車機熱點頻段已改為 %1$s，下次連接生效</string>
+    <string name="steering_wheel_page_title">方向盤按鍵與映射</string>
+    <string name="steering_wheel_page_desc">方控轉發開關、CAN 鍵值與按鍵映射都在這一頁。</string>
+    <string name="can_key_section">CAN 方控鍵值（僅奇瑞車機）</string>
+    <string name="can_sniff_none">最近偵聽：本次啟動還沒收到方控鍵</string>
+    <string name="can_sniff_value">最近偵聽到的 CAN 鍵值：%1$d</string>
+    <string name="can_sniff_hint">投屏成功後按方向盤鍵，上面會顯示原始鍵值，照著填進對應功能即可（立即生效）。</string>
+    <string name="can_key_saved">已儲存，立即生效</string>
+    <string name="can_key_invalid">請填 0–65535 的整數（0 = 不接管）</string>
+    <string name="keymap_android_section">Android 按鍵映射（通用）</string>
+    <string name="keymap_android_section_hint">這與上面的 CAN 鍵值是兩條不同的路：CAN 走奇瑞車機匯流排，這裡走 Android 鍵碼。奇瑞車機填好上面三個鍵值即可，下面顯示「暫未設置」屬正常，不影響方控。非奇瑞車機收不到 CAN 鍵，才需要在這裡點功能後按下方向盤鍵完成指派。</string>
+    <string name="hicar_nav_stream">導航聲道</string>
+    <string name="hicar_media_stream">音樂聲道</string>
+    <!-- HiCar 內聯設定（0.7.1）：藍牙位址 + 熱點名稱/密碼直接放在首頁 Tab。 -->
+    <string name="hicar_bt_label">車機藍牙位址</string>
+    <string name="hicar_bt_hint">AA:BB:CC:DD:EE:FF</string>
+    <string name="hicar_bt_inline_help">在車機「設定 → 關於本機 / 狀態資訊」裡查看；留空則用系統位址。</string>
+    <string name="hicar_hotspot_fill_inline">熱點名稱/密碼還沒填，請在下方直接填寫（也可在「連線設定 → 車載熱點」填）。</string>
+    <string name="hicar_hotspot_need_inline">請先在上方填寫車機熱點名稱和密碼，再開始連線。</string>
+    <!-- 有線網路方式（0.7.3 移植 LinkeZhang/OpenHC 使用者態協議棧）：免 VPN 授權的有線檔。 -->
+    <string name="hicar_wired_net_title">有線網路方式</string>
+    <string name="hicar_wired_net_auto">自動</string>
+    <string name="hicar_wired_net_tun">總是 TUN</string>
+    <string name="hicar_wired_net_stack">使用者態協議棧</string>
+    <string name="hicar_wired_net_saved">已儲存，下次連線生效</string>
+    <string name="hicar_wired_net_stack_hint">目前走使用者態協議棧：不需要 VPN 授權，也不和車機上的代理應用搶，插上線即可連線。</string>
 </resources>

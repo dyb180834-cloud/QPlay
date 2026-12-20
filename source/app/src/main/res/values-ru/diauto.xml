@@ -27,7 +27,7 @@
     <string name="da_waiting_hotspot">Ожидание точки доступа автомобиля</string>
     <string name="da_waiting_hotspot_hint">Автомобиль ещё не вещает: выбран режим точки доступа автомобиля, но она выключена. Включите её в настройках системы, вернитесь и нажмите «Подключить».</string>
     <string name="da_hotspot_ready">Точка доступа готова</string>
-    <string name="da_hotspot_ready_hint">Точка доступа включена. Нажмите «Подключить», чтобы начать вещание — QPlay не включает и не выключает её сам.</string>
+    <string name="da_hotspot_ready_hint">Точка доступа включена. Подключитесь к ней с телефона и нажмите «Подключить» — код подключения появится здесь.</string>
     <string name="da_pair">Сопрячь телефон</string>
     <string name="da_no_paired">Сначала выполните сопряжение телефона с автомобилем. Затем вернитесь сюда.</string>
     <string name="da_bluetooth_off">Включите Bluetooth в настройках автомобиля для подключения телефона.</string>

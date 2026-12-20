@@ -16,6 +16,7 @@ import com.shilapi.xcertplay.airplay.AirPlaySession
 import com.shilapi.xcertplay.airplay.AirPlaySessionListener
 import com.shilapi.xcertplay.airplay.AirPlayTcpAccepted
 import com.shilapi.xcertplay.airplay.PairingStore
+import com.shilapi.xcertplay.media.AudioCodecAvailability
 import com.shilapi.xcertplay.media.AndroidMediaSink
 import com.shilapi.xcertplay.mfi.MfiAuthenticator
 import com.shilapi.xcertplay.orchestration.CarPlayController
@@ -331,6 +332,18 @@ object CarPlayRuntime {
             hostName = "QPlay",
         )
 
+        val opusMediaCodec = AudioCodecAvailability.opusMediaCodec
+        val opusOutputAvailable = AudioCodecAvailability.opusDecoder
+        val opusInputAvailable = AudioCodecAvailability.opusEncoder
+        val pcmOutputMonoRates = AudioCodecAvailability.playableRates(1)
+        val pcmOutputStereoRates = AudioCodecAvailability.playableRates(2)
+        val pcmInputMonoRates = AudioCodecAvailability.recordableRates(1)
+        Log.i(TAG, "CarPlay 音频能力：opusMediaCodec=$opusMediaCodec " +
+            "opusSoftware=${opusOutputAvailable && !opusMediaCodec} " +
+            "opusSoftwareBackend=${AudioCodecAvailability.opusSoftwareBackend} " +
+            "opusEncode=$opusInputAvailable playMono=${pcmOutputMonoRates.sorted()} " +
+            "playStereo=${pcmOutputStereoRates.sorted()} recordMono=${pcmInputMonoRates.sorted()}")
+
         val airPlayConfig = AirPlayConfig(
             deviceName = "QPlay",
             deviceId = identity.pairingId.replace("-", "").take(12).uppercase(),
@@ -345,6 +358,11 @@ object CarPlayRuntime {
                 fps = 60,
             ),
             port = 7000,
+            opusOutputAvailable = opusOutputAvailable,
+            opusInputAvailable = opusInputAvailable,
+            pcmOutputMonoRates = pcmOutputMonoRates,
+            pcmOutputStereoRates = pcmOutputStereoRates,
+            pcmInputMonoRates = pcmInputMonoRates,
         )
 
         return try {

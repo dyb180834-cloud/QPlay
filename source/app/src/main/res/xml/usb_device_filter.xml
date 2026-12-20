@@ -1,17 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    插线拉起：华为（厂商号 0x12D1 = 4817）、荣耀（0x339B = 13211）手机。厂商号、产品号写十进制，老系统不一定认十六进制。
-    产品号只列有线投屏认得的几种状态：普通状态 0x107D/0x107E/0x107F（4221/4222/4223，切成 USB 网卡后不变），
-    开着 USB 调试时的 0x5000（20480，拉起后提示用户关掉）。不写产品号的话，车机里同厂商的其他 USB 设备
-    （例如上网模块）也会把应用拉起来。
+    插线自动拉起（0.7.17）：照抄 CarLink 2.0（com.syncore.carlink 13.0515，拆包核对）的
+    按设备类别匹配。旧版只列华为/荣耀厂商号，OPPO / 小米 / vivo 等手机插上数据口系统根本
+    不会拉起本应用 —— 群里「有线死活检测不到」的误判源头之一。设备类别含义：
+      0   每接口自定义（绝大多数手机的 MTP/ADB 复合设备，U 盘也在此列 → 用设置里的忽略列表拦）
+      2   CDC 通信（NCM/RNDIS 网卡，手机切 USB 网卡后）
+      6  成像（PTP/MTP 传输照片）
+      10  音视频
+      239 复合设备 Misc/IAD（现代手机常态）
+      255 厂商自定义（AOA 配件模式）
+    另留 AOA 配件模式的 Google VID 0x18D1（6353）两种 PID（11520/11521 = 0x2D00/0x2D01），
+    手机已被切进配件模式时按 VID/PID 精确认。厂商号、产品号写十进制，老系统不一定认十六进制。
 -->
 <resources>
-    <usb-device vendor-id="4817" product-id="4221" />
-    <usb-device vendor-id="4817" product-id="4222" />
-    <usb-device vendor-id="4817" product-id="4223" />
-    <usb-device vendor-id="4817" product-id="20480" />
-    <usb-device vendor-id="13211" product-id="4221" />
-    <usb-device vendor-id="13211" product-id="4222" />
-    <usb-device vendor-id="13211" product-id="4223" />
-    <usb-device vendor-id="13211" product-id="20480" />
+    <usb-device class="0" />
+    <usb-device class="2" />
+    <usb-device class="6" />
+    <usb-device class="10" />
+    <usb-device class="239" />
+    <usb-device class="255" />
+    <usb-device vendor-id="6353" product-id="11520" />
+    <usb-device vendor-id="6353" product-id="11521" />
 </resources>

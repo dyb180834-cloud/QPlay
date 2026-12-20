@@ -193,6 +193,17 @@ class ApReuseMaintenance(
 
     /** 通知里报真实信道：STA 频率 → 信道（镜像 SDK `getCurrentWifiFrequency` 口径）；取不到回退默认。 */
     private fun currentApChannel(): Int {
+        // 调试定位：允许用偏好键 ap_channel_override 显式覆盖信道（0/缺省 = 不覆盖）。
+        val override = try {
+            context.getSharedPreferences(ApReusePolicy.PREF_FILE, Context.MODE_PRIVATE)
+                .getInt("ap_channel_override", 0)
+        } catch (_: Throwable) {
+            0
+        }
+        if (override in 1..165) {
+            log.accept("[ApReuse] 信道使用调试覆盖：$override（不再回退默认）")
+            return override
+        }
         val freq = try {
             val wm = context.applicationContext
                 .getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager
@@ -291,13 +302,24 @@ class ApReuseMaintenance(
     }
 
     private fun compensateLocked(gen: Long) {
+        // 诊断只记代次与分支，不带 SSID/密码（日志脱敏会把含凭据字段的整行丢掉）。
+        log.accept("[ApReuse] 补偿窗口到点：gen=$gen 当前代次=$generation")
         if (gen != generation) return   // 已被断连/热点关闭/新一轮作废
         val flag = ApReusePrefs.flag(context)
         val transport = ApReusePrefs.transport(context)
-        if (!ApReuseGuard.isArmed(flag, transport)) return
+        if (!ApReuseGuard.isArmed(flag, transport)) {
+            log.accept("[ApReuse] 补偿中止：未武装 flag=$flag mode=$transport")
+            return
+        }
 
-        val inj = injector ?: return
-        val svc = resolveServiceLocked() ?: return
+        val inj = injector ?: run {
+            log.accept("[ApReuse] 补偿中止：注入器为空")
+            return
+        }
+        val svc = resolveServiceLocked() ?: run {
+            log.accept("[ApReuse] 补偿中止：WifiApService 不可达")
+            return
+        }
         val apState = CarHotspotStatus.probe(context)
         val ssid = ApReusePrefs.ssid(context)
         val password = ApReusePrefs.password(context)

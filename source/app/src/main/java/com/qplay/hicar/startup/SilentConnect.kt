@@ -7,6 +7,8 @@ import android.os.Looper
 import android.os.SystemClock
 import com.qplay.hicar.IdentityLoader
 import com.qplay.hicar.HiCarApp
+import com.qplay.hicar.WiredNetworkPreferences
+import com.qplay.hicar.WiredRoutePolicy
 import io.github.gcbond.openhc.platform.log.Log
 import io.github.gcbond.openhc.platform.net.VpnConsent
 import com.qplay.hicar.wireless.WirelessNetworkPlan
@@ -35,13 +37,15 @@ internal class SilentBootWatch(
 
     fun start() {
         val kind = if (BootStartPolicy.isFreshBoot(sinceBootMillis)) "系统刚启动" else "系统已运行 ${sinceBootMillis / 60_000} 分钟"
+        val vpnGranted = VpnConsent.isGranted(app)
         route = SilentConnectPolicy.route(
             silent = true,
             waitForCable = BootStart.waitForCable(app),
             identityLoaded = IdentityLoader.load(app) is IdentityLoader.Result.Loaded,
-            vpnGranted = VpnConsent.isGranted(app),
+            vpnGranted = vpnGranted,
             wirelessPermissionsGranted = BootStart.wirelessPermissionsGranted(app),
             hotspotSupported = WirelessNetworkPlan.hotspotSupported(Build.VERSION.SDK_INT),
+            userStackAvailable = userStackAvailable(vpnGranted),
         )
         Log.i(BootStart.TAG, "收到开机广播（$kind），开机静默连接开着：$route，安卓 API ${Build.VERSION.SDK_INT}")
         if (route.opensUi) return openUi("后台等待缺前提（$route）")
@@ -51,6 +55,13 @@ internal class SilentBootWatch(
         startedAt = SystemClock.elapsedRealtime()
         handler.postDelayed(::check, SilentConnectPolicy.POLL_MS)
     }
+
+    /**
+     * 有线能不能走用户态协议栈（免 VPN）。和 [com.qplay.hicar.ConnectionController.beginAttempt] 同一个判定：
+     * 设置选了用户态协议栈、或自动档且没有 VPN 授权（2026-12-13 移植 OpenHC 用户态协议栈）。
+     */
+    private fun userStackAvailable(vpnGranted: Boolean): Boolean =
+        WiredRoutePolicy.decide(WiredNetworkPreferences(app).mode, vpnGranted).userStack
 
     /** 和界面上点「开始」一样的顺序：无线在等回连的话先让出，再开始有线。 */
     private fun startWired() {
@@ -66,7 +77,8 @@ internal class SilentBootWatch(
             SilentCheck.PENDING -> handler.postDelayed(::check, SilentConnectPolicy.POLL_MS)
             SilentCheck.OPEN_UI -> openUi("后台等待没建立起来（${snapshotText()}）")
             SilentCheck.WIRED_INSTEAD -> {
-                route = SilentConnectPolicy.wiredRoute(VpnConsent.isGranted(app))
+                val granted = VpnConsent.isGranted(app)
+                route = SilentConnectPolicy.wiredRoute(granted, userStackAvailable(granted))
                 if (route.opensUi) return openUi("用不了无线，改等插线也缺前提（$route）")
                 Log.i(BootStart.TAG, "开机静默连接：这台车机用不了无线，改在后台等插线")
                 startWired()

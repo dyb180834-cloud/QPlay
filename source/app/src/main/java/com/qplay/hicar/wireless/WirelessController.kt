@@ -35,6 +35,7 @@ import io.github.gcbond.openhc.core.session.WirelessEndReason
 import io.github.gcbond.openhc.core.session.WirelessEvent
 import io.github.gcbond.openhc.core.session.WirelessReceiverConfig
 import io.github.gcbond.openhc.core.session.WirelessReceiverSession
+import io.github.gcbond.openhc.core.session.WirelessOutput
 import io.github.gcbond.openhc.core.session.WirelessRunnerBridge
 import com.qplay.hicar.MediaKeys
 import io.github.gcbond.openhc.platform.bluetooth.BleBeacon
@@ -56,6 +57,8 @@ import com.qplay.hicar.AppSettings
 import com.qplay.hicar.AudioPreferences
 import com.qplay.hicar.ClarityPreferences
 import com.qplay.hicar.MediaKeyPreferences
+import com.qplay.hicar.MicInput
+import com.qplay.hicar.MicPermission
 import com.qplay.hicar.WirelessNetworkPreferences
 import com.qplay.hicar.WirelessPreferences
 import com.qplay.hicar.startup.BootStart
@@ -530,6 +533,10 @@ class WirelessController(
         Log.i(TAG, "画布 ${display.width}x${display.height}（全屏${if (fullScreen) "开" else "关"}）")
         val clarity = ClarityPreferences(app).clarity
         val audio = AudioPreferences(app).toSettings()
+        // 无线也要声明麦克风（0.7.4 移植 OpenHC 0.3.5/0.3.7）：不声明手机就不会开车机麦克风会话，
+        // 通话时只能用手机自己的麦克风，车机扬声器的声音被手机收进去再送回来，成了回音。
+        val micGranted = MicPermission.granted(app)
+        val mic = AudioPreferences(app).micSettings(micGranted)
         val beacon = if (kind == Kind.RECONNECT) null else beaconPlan(kind, adapter)
         if (kind == Kind.AUTO && beacon == null) {
             return blocked(kind, WirelessNotice.StartFailed("发不了 BLE 广播"), AutoHold.ADVERTISING_UNSUPPORTED)
@@ -545,6 +552,7 @@ class WirelessController(
                 mediaKeyInput = MediaKeyPreferences(app).enabled,
                 timeouts = WirelessNetworkPlan.timeouts(),
                 audio = audio,
+                mic = mic,
             )
         } catch (e: IllegalArgumentException) {
             return blocked(kind, WirelessNotice.StartFailed("配置不合法：${e.message}"), AutoHold.START_FAILED)
@@ -579,6 +587,11 @@ class WirelessController(
                 (dial?.let { "，同时车机拨手机（${MacText.mask(it.address)}）" } ?: ""),
         )
         Log.i(TAG, "第 ${current.id} 次无线连接的清晰度：${clarity.key}，声明码率 ${VideoClarity.describe(config.display.bitrate)}")
+        Log.i(
+            TAG,
+            "第 ${current.id} 次无线连接的车机麦克风：" +
+                (mic?.toString() ?: if (micGranted) "关（设置里关了，不声明麦克风）" else "不声明（没有录音权限）"),
+        )
         setAutoHold(null)
         apply(WirelessSignal.AttemptStarted(current.id, addressMismatch, autoReconnect = kind == Kind.AUTO, direct = directGroup))
         current.runner.start()
@@ -986,7 +999,23 @@ class WirelessController(
             wireless = true,
             mediaFocusChanged = { held -> MediaKeys.mediaFocus(keys, held) },
         ) { change -> runner.submit { bridge.sendAudioFocus(change) } }
-        val session: WirelessReceiverSession = WirelessReceiverSession(config, sink, audio)
+
+        /**
+         * 车机麦克风入口（0.7.4 移植 OpenHC 0.3.5/0.3.7）：之前无线路径只把 [audio] 传下去、没传麦克风，
+         * 手机开了麦克风会话车机却没人采集，微信语音只能靠手机自己的麦克风，车机扬声器的声音被手机
+         * 麦克风收进去再送回来，就成了回音。有线一直有传，无线漏了。
+         */
+        val mic: MicInput = MicInput(app, AUDIO_ID_BASE + id)
+        val session: WirelessReceiverSession = WirelessReceiverSession(config, sink, audio, mic)
+
+        init {
+            // 快速回连（0.3.6 移植，2026-12-15）：认证通过才记住通道号——连上不等于通道对（撞上系统服务通道 1 秒就被关），
+            // 记住真正跑通握手的那一个，下次回连直接按它连，跳过 SDP（避开同 UUID 的鸿蒙 Nearby 记录，修「认证失败 Peer(1)」）。
+            session.onControlChannelWorked = { address, channel ->
+                wirelessPrefs.rememberChannel(address, channel)
+                Log.i(TAG, "[$id] 记住手机的通道 $channel（${MacText.mask(address)}），下次回连直连")
+            }
+        }
         private val results = RunnerResults()
         val executor = WirelessPlatformExecutor(
             openRfcomm = { name, uuid, events -> RfcommServer(adapter, name, uuid, events, "OpenHC-Rfcomm-$id") },
@@ -1019,12 +1048,28 @@ class WirelessController(
             onEvent = { event -> onWirelessEvent(this, event) },
             log = { Log.i(TAG, "[$id] $it") },
         )
-        val bridge: WirelessRunnerBridge = WirelessRunnerBridge(
-            session,
-            reconnect?.let { target -> { now: Long -> session.startReconnect(target.address, target.name, now) } }
-                ?: dial?.let { target -> { now: Long -> session.startWithDial(target.address, target.name, now) } }
-                ?: session::start,
-        ) { output -> executor.execute(output) }
+        // 快速回连（0.3.6 移植，2026-12-15）：有记住的通道号就直连，跳过 SDP——
+        // 同 UUID 上还有鸿蒙 Nearby 的记录，按 UUID 查会连错（连错服务就是「认证失败 Peer(1)」）。
+        val begin: (Long) -> List<WirelessOutput> = when {
+            reconnect != null -> {
+                val target = reconnect!!
+                val known = wirelessPrefs.channel(target.address).takeIf { ch -> ch > 0 }
+                val starter: (Long) -> List<WirelessOutput> = { now: Long ->
+                    if (known != null) Log.i(TAG, "[$id] 快速回连：按记住的通道 $known 直连（跳过 SDP）")
+                    session.startReconnect(target.address, target.name, now, known)
+                }
+                starter
+            }
+            dial != null -> {
+                val target = dial!!
+                val known = wirelessPrefs.channel(target.address).takeIf { ch -> ch > 0 }
+                val starter: (Long) -> List<WirelessOutput> =
+                    { now: Long -> session.startWithDial(target.address, target.name, now, known) }
+                starter
+            }
+            else -> session::start
+        }
+        val bridge: WirelessRunnerBridge = WirelessRunnerBridge(session, begin) { output -> executor.execute(output) }
         val runner: SocketRunner = SocketRunner(
             bridge,
             { event -> onProtocolEvent(this, event) },
@@ -1070,6 +1115,14 @@ class WirelessController(
             results.runner = runner
             results.bridge = bridge
             bridge.attach(runner)
+            // 车机麦克风采到的声音经协议线程送给手机。漏了这一步的话：手机开了麦克风会话、车机也采了音，
+            // 却一个字节都没送出去，手机等不到就退回用自己的麦克风（0.7.4 移植 OpenHC 0.3.5）。
+            mic.attach { bytes, done ->
+                runner.submit { now ->
+                    done()
+                    bridge.sendMicAudio(bytes, 0, bytes.size, now)
+                }
+            }
         }
     }
 
@@ -1105,6 +1158,12 @@ class WirelessController(
                     current.phoneSeen = true
                     current.phoneAddress = event.address
                     current.beacon?.stop("手机经蓝牙连上了")
+                }
+                // 快速回连（0.3.6 移植，2026-12-15）：手机端 App 重启过、通道号变了。忘掉它，
+                // 这次按 SDP 连上后会重新记一个新的。
+                is WirelessEvent.RememberedChannelStale -> {
+                    Log.i(TAG, "[${current.id}] 记住的通道 ${event.channel} 已失效（${MacText.mask(event.address)}），忘掉")
+                    wirelessPrefs.forgetChannel(event.address)
                 }
                 is WirelessEvent.Ended -> current.beacon?.stop("连接结束")
                 else -> Unit
@@ -1219,6 +1278,7 @@ class WirelessController(
         current.runner.close()
         // 2. 声音、解码器：执行器停了就不会再有回调；关闭超时、强行放弃时协议线程可能还在建解码器，见 [Attempt.decoderLock]。
         current.audio.close()
+        current.mic.close()
         val decoder = synchronized(current.decoderLock) {
             current.sink.target = null
             mutableDecoder.value = null

@@ -118,6 +118,27 @@ class WirelessPreferences(context: Context) {
     }
 
     /**
+     * 快速回连记住的 RFCOMM 通道号（0.3.6 移植，2026-12-15）：按手机蓝牙地址记。
+     * 认证通过才记（连上不等于通道对，撞上系统服务通道 1 秒就被关）；下次回连按它直连，
+     * 跳过 SDP——同 UUID 上还有鸿蒙 Nearby 的记录，按 UUID 查会连错。通道失效由调用方忘掉。
+     */
+    @Synchronized
+    fun rememberChannel(address: String, channel: Int) {
+        val key = address.trim().uppercase()
+        if (channel in 1..MAX_REMEMBERED_CHANNEL) prefs.edit { putInt("$KEY_CHANNEL_PREFIX$key", channel) }
+    }
+
+    /** 这台手机上次跑通认证的通道号；没记过为 0。 */
+    @Synchronized
+    fun channel(address: String): Int = prefs.getInt("$KEY_CHANNEL_PREFIX${address.trim().uppercase()}", 0)
+
+    /** 忘掉这台手机的通道号（手机端 App 重启过、通道变了）。 */
+    @Synchronized
+    fun forgetChannel(address: String) {
+        prefs.edit { remove("$KEY_CHANNEL_PREFIX${address.trim().uppercase()}") }
+    }
+
+    /**
      * 旧设置「无线自动回连」：车机空闲时发 BLE 广播、开蓝牙监听，等手机自己连上来。已不再自动进入，设置页去掉了这一项，
      * 相关代码待删。
      */
@@ -166,6 +187,10 @@ class WirelessPreferences(context: Context) {
         private const val KEY_CONNECT_ON_BLUETOOTH = "connect_on_bluetooth"
         private const val KEY_AUTO_RECONNECT = "auto_reconnect"
         private const val KEY_KNOWN_PHONES = "known_phones"
+        private const val KEY_CHANNEL_PREFIX = "rfcomm_channel_"
+
+        /** RFCOMM 通道号上限（1～30 是协议范围，取头是防写坏）。 */
+        private const val MAX_REMEMBERED_CHANNEL = 30
 
         /** 「连成功过的手机」最多记几台。 */
         const val MAX_KNOWN_PHONES = 5

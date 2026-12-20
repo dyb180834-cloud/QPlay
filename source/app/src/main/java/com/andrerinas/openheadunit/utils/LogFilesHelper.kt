@@ -11,9 +11,11 @@ import java.util.Locale
 object LogFilesHelper {
 
     const val LOG_FILE_PREFIX = "HUR_Log_"
-    private const val LOG_FILE_SUFFIX = ".txt"
-    const val DEFAULT_MAX_LOG_FILES = 10
-    const val DEFAULT_MAX_TOTAL_SIZE = 50L * 1024 * 1024 // 50 MB
+    const val LOG_FILE_SUFFIX = ".txt"
+    const val DEFAULT_MAX_LOG_FILES = 5
+    const val DEFAULT_MAX_TOTAL_SIZE = 20L * 1024 * 1024 // 20 MB
+    /** 单个日志文件上限：超过就切新文件，防止一个会话写太大。 */
+    const val MAX_SINGLE_FILE_SIZE = 10L * 1024 * 1024 // 10 MB
 
     fun resolveLogDirectory(
         context: Context,

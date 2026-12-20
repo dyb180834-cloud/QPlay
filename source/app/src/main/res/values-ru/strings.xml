@@ -16,7 +16,7 @@
     <string name="remove">Удалить</string>
     <string name="usb">USB</string>
     <string name="wifi">Wi‑Fi</string>
-    <string name="dpi">Плотность пикселей (DPI)</string>
+
     <string name="mic_sample_rate">Частота дискретизации микрофона</string>
     <string name="keymap">Раскладка клавиш</string>
     <string name="night_mode">Тёмный режим (CarWith)</string>
@@ -317,7 +317,7 @@
     <string name="connection_interrupted">Соединение потеряно</string>
     <string name="connection_interrupted_detail">Повторное подключение…</string>
     <string name="wifi_disconnect_toast">Android Auto отключён: При беспроводном AA отключите \"Переключение между сетями\" или \"Ускорение сети\" в настройках Wi‑Fi телефона</string>
-    <string name="notification_service_running">Open Headunit запущен</string>
+    <string name="notification_service_running">QPlay запущен</string>
     <string name="notification_projection_active">Трансляция Android Auto активна</string>
     <string name="shortcut_connect_title">Подключить</string>
     <string name="shortcut_connect_desc">Подключиться к последнему устройству</string>
@@ -587,7 +587,7 @@
 
     <string name="btn_show_qr">Показать QR-код</string>
     <string name="renderer_fallback_surface">Видео постоянно зависало, поэтому отображение переключено на SurfaceView на эту сессию. Если работает стабильно, установите Режим отображения на SurfaceView в настройках.</string>
-    <string name="dpi_resolution_over_panel_warning">Выбранное разрешение (%1$s) выше вашей панели. Оно ограничено до %2$s, и DPI рассчитывается для него. Если выглядит неправильно, используйте рекомендуемое разрешение (%2$s).</string>
+
     <string name="renderer_confirm_question">Вы видите экран Android Auto?</string>
     <string name="renderer_confirm_yes">Да</string>
     <string name="renderer_confirm_switch">Сменить рендерер</string>
@@ -701,15 +701,15 @@
     <string name="onb_gps_phone">Подключённый телефон</string>
     <string name="onb_do_it_later">Сделать позже</string>
     <string name="onb_display_dpi_label">Размер Android Auto</string>
-    <string name="onb_dpi_small">Маленький</string>
-    <string name="onb_dpi_medium">Средний</string>
-    <string name="onb_dpi_large">Большой</string>
+
+
+
     <string name="onb_appearance_more_hint">Больше настроек тёмного режима вы найдёте в настройках.</string>
     <string name="onb_automation_more_hint">Больше настроек в разделах автоподключения и автозапуска.</string>
-    <string name="onb_dpi_help">Более высокий DPI увеличивает значки и текст Android Auto, поэтому на экране помещается меньше. Более низкий DPI делает их мельче, помещается больше. Применяется при подключении Android Auto.</string>
+
     <string name="onb_change_later">Вы можете изменить это позже в настройках.</string>
-    <string name="dpi_automatic">Автоматически</string>
-    <string name="dpi_automatic_desc">Использовать плотность устройства</string>
+
+
     <string name="onb_conn_usb_label">USB (или адаптер)</string>
     <string name="onb_connection_self_detail">Автономный режим запускает Android Auto на этом устройстве без телефона.</string>
     <string name="connection_kind_all">Все</string>
@@ -723,9 +723,9 @@
     <string name="resolution_high_bandwidth_message">Это разрешение потребляет намного больше трафика и требует устойчивого соединения: хорошего WiFi 5 ГГц или стабильного USB. При задержках выберите разрешение ниже.</string>
     <string name="resolution_use_anyway">Всё равно использовать</string>
     <string name="resolution_use_recommended">Использовать рекомендуемое</string>
-    <string name="dpi_automatic_desc_format">Использует плотность устройства (%1$d DPI)</string>
-    <string name="dpi_input_hint">DPI</string>
-    <string name="onb_dpi_huge">Огромный</string>
+
+
+
     <string name="onb_vehicle_title">Ваш автомобиль</string>
     <string name="onb_vehicle_input_hint">Марка или название</string>
     <string name="onb_vehicle_help_aa">Это имя отправляется в Android Auto. Оно отображается в истории подключений телефона и на экране приветствия Android Auto.</string>
@@ -757,7 +757,7 @@
     <string name="perm_write_settings_help">Позволяет приложению автоматически включать точку доступа для беспроводных подключений.</string>
     <string name="perm_storage_title">Хранилище</string>
     <string name="perm_storage_help">Необходимо для резервного копирования и восстановления настроек, а также для выбора пользовательского экрана загрузки.</string>
-    <string name="onb_dpi_recommended">Рекомендуется для вашего экрана: %1$d dpi</string>
+
     <string name="onb_ready_loading_intro">Ещё кое-что: теперь вы можете задать пользовательский экран загрузки, который отображается во время подключения автомобиля.</string>
     <string name="onb_ready_loading_button">Настроить экран загрузки</string>
 
@@ -823,11 +823,11 @@
         <item>Volkswagen</item>
         <item>Volvo</item>
     </string-array>
-    <string name="dpi_size_s">S</string>
-    <string name="dpi_size_m">M</string>
-    <string name="dpi_size_l">L</string>
-    <string name="dpi_size_xl">XL</string>
-    <string name="dpi_value_format">%1$d DPI</string>
+
+
+
+
+
     <string name="pixel_aspect_ratio">Соотношение сторон пикселя</string>
     <string name="enter_pixel_aspect_ratio_value">Соотношение сторон пикселя ×10000 (10000 = квадратные пиксели)</string>
     <string name="cannot_open_settings">Не удалось открыть системные настройки</string>
