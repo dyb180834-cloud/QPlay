@@ -1,3 +1,59 @@
+# QPlay 0.9（iCAR03 fork）— 2026-12-20
+
+自 0.8.22 以来的全部改动汇总：
+
+- **Android 5.x 车机投屏**：ICCOA 原生库依赖的 `__register_atfork`（API 23 起）由 NDK 真编译器生成的 no-op shim（`libqatfork.so`）兜底；老车机（联发科 8665 / Midrive M04 等）init 得以跑通、配对码正常发出。
+- **首页 CarLink 面板新增「投屏 DPI」快捷控件**：手机按上报的逻辑 DPI 缩放界面，调低排布更密、组件更多（用户反馈原版更紧凑好看）；档位 自动/120/140/160/180/200/240，**改完断开重连即生效**（DPI 变化纳入重协商判定，拆 SDK 完整重 init）。
+- **车机广播名改为 QPlay-Car**：dex 常量 `MiAutoCar` 等长替换，手机端设备列表不再显示「米奥特」。
+- **删除驾驶设置里的空「显示与性能」入口**（点开是空页、返回失效，且完整设置已有正经入口）。
+- **WLAN 直连不再被热点检测拦广播**：热点闸只服务车载热点模式，直连模式检测纯提示。
+- **SD 卡读卡器不再弹「要打开来处理」**：USB 过滤器移除万能匹配 class 0。
+- **设备信息报告自带诊断**：顶部「拍照速览」速览块 + `sdkInitResult` 字段 + 页脚结论回显，群友拍照即可分诊。
+
+# QPlay 0.8.26（iCAR03 fork）— 2026-12-20
+
+- **改 DPI 后重连即生效（不用重启应用）**：DPI 在 SDK init 时灌进 UCarConfig，重连走的「SDK 已初始化 → 只重播」快路径不会重 init，所以之前改了没感觉。现在 dpiStale() 纳入重协商判定：DPI 变了 → 重连时拆 SDK 完整重 init，新 DPI 当场生效；选档后 Toast 提示「断开重连后生效」。自动档与 init 值按有效 DPI 对比，不会误触发。
+
+# QPlay 0.8.25（iCAR03 fork）— 2026-12-20
+
+- **车机广播名改为 QPlay-Car**：手机端 CarWith/Car+ 设备列表显示的「米奥特」来自注入 SDK dex 里的常量 `Device.getShortName() = "MiAutoCar"`（旧注释误以为已是 QPlayCar）。dex 补丁等长替换为 `QPlay-Car`（长度不变、偏移不动、零结构风险），兜底广播经反射读同一常量自动同步。
+
+# QPlay 0.8.24（iCAR03 fork）— 2026-12-20
+
+- **移除驾驶设置里的「显示与性能」入口**：用户实测点开是空页、返回也回不去（导航到 settingsFragment 的路径在该宿主下坏了）；完整设置从首页底部「设置」进入，该入口冗余，直接删除（入口卡片 + 导航映射）。
+
+# QPlay 0.8.23（iCAR03 fork）— 2026-12-20
+
+- **投屏 DPI 快捷入口上首页**：用户要求跟帧率一样放在启动页 CarLink 面板（无线/有线下面）。首页新增「投屏 DPI（点击调整）」按钮：自动 / 120 / 140 / 160 / 180 / 200 / 240 档位，保存后下次连接生效；设置页「视频」分类的 DPI 条目保留。
+
+# QPlay 0.8.22（iCAR03 fork）— 2026-12-20
+
+- **CarLink 投屏逻辑 DPI 可调**：用户反馈「原版」CarLink 排布更紧凑、组件更多、效果更好——密度由我们上报的逻辑 DPI 控制（手机按它缩放 UI，报得越低越密）。新增设置 → CarLink →「投屏逻辑 DPI」：0 = 自动（车机真实密度，现行为），110..640 手动值；SDK 初始化时读取，重启生效。
+
+# QPlay 0.8.21（iCAR03 fork）— 2026-12-20
+
+- **shim 改用 NDK 真编译器生成（终局修复）**：手工拼 ELF 的路走到头——6.0+ 车机强制加载逐关暴露 e_shentsize=0、缺节头表、W+E 合并段、CFI shadow 崩溃等一串缺陷；M04（5.1）报 CheckPhdr 失败，手工 ELF 无法同时满足两个 bionic。终局方案：装 NDK r26d，用 clang 编译 `tools/atfork_shim/qatfork.c`（5 行 no-op `__register_atfork`）生成标准 ELF（arm64 5040 B / arm32 3536 B），6.0+ 强制加载实测通过。gen_atfork_shim.py 手工生成器退役。
+
+# QPlay 0.8.20（iCAR03 fork）— 2026-12-20
+
+- **修 shim ELF 段对齐全违规（真 bug，不是日志问题）**：手工生成的 libqatfork.so 里 hash 表落在 0xCA（要求 4 字节对齐）、动态段落在 0xDC（要求 8 字节对齐）——bionic 加载器强制检查 p_offset ≡ p_vaddr (mod p_align)，违规直接拒载，所以 Android 5.1 上 `System.loadLibrary("qatfork")` 抛异常、initSdk 第一道门就 return（sdkInitResult 永远是 not started，之前的「加载失败」日志因过滤词没覆盖到一直没显示）。gen_atfork_shim.py 重写：所有段按对齐排布（dynsym 8/4、hash 4、text 4、dynamic 8）+ 对齐填充；加载失败原文（dlerror）落进 sdkInitResult=-3 字段随报告带出。
+
+# QPlay 0.8.19（iCAR03 fork）— 2026-12-20
+
+- **init 链路日志进 journal 区块**：M04 报告 `sdkInitResult=not started`——initSdk 从未执行到 adapter.init()，且 journal 里没有「已加载 libqatfork.so」行（含「SDK init」前缀会被抓到）——指向 `System.loadLibrary("qatfork")` 在 Android 5.1 上抛异常（手工 ELF 被 5.1 链接器拒绝）。journal 区块过滤加宽：qatfork/shim/加载失败/配置构造/getInstance/onInit/启动（ICCOA 全链路行），下轮报告直接显示 dlerror 原文。
+
+# QPlay 0.8.18（iCAR03 fork）— 2026-12-20
+
+- **设备报告页脚回显结论**：小屏翻页拍不全顶部速览块，页脚（--- end of device info --- 前）追加一行 `[结论速记] sdkInitResult=… | advertiseArmed=… | transport=…`，拍到哪都能看到结论。M04 深挖结论：SDK 协议层（纯 Java）初始化后安静死亡，init 链最后一段是 UCarConnectProxy.startConnect()（native 入口）—— libovmsink 在 Android 5.1 上静默卡死，Java 侧无回调无日志，jadx 反编译确认 Java 只可能报 10001/10002。native 卡死无法 Java 侧修复。
+
+# QPlay 0.8.17（iCAR03 fork）— 2026-12-20
+
+- **M04 init 诊断修正**：0.8.16 报告显示 `sdkInitResult: FAILED errCode=0`——但 0 是「未启动」哨兵值与错误码撞车，回调可能根本没触发（init 挂起或回调未送达），被误读成 errCode=0。修正：哨兵改 -100；SDK 日志区同时抓我们自己的 init 生命周期行（onInitFailed/onInitSuccess/尝试 SDK init）；新增 init 挂起看门狗（10 秒未回调即记日志）。反编译注入 dex 确认：SDK Java 侧只可能报 10001/10002，0 不可能来自 SDK Java——要么回调没送达，要么 init 挂起。
+
+# QPlay 0.8.16（iCAR03 fork）— 2026-12-20
+
+- **设备报告尾部新增「SDK journal lines」区块**：SDK 的 init 失败这类死因行（EasyLog 前缀 UCar_/easylog_）会被普通连接行顶出尾部预览，单独 grep 一节置底展示，init 现场直接可见。M04（Android 5.1）实测 `sdkInitResult: FAILED errCode=0`——atfork shim 让原生库加载过了（libs=OK），但 SDK init 仍失败；SDK Java 侧只可能报 10001/10002，errCode=0 只能来自 native 或 dex 差异，且 init 期间 SDK 无任何日志——指向 libovmsink 在 5.1 上的早期 native 失败。这版先让 journal 里的 SDK 行浮出来，再定下一步。
+
 # QPlay 0.8.15（iCAR03 fork）— 2026-12-20
 
 - **SD 卡读卡器不再弹「要打开来处理」**：插线自动拉起的 USB 过滤器里 `class="0"` 是万能匹配（SD 卡读卡器/U 盘大多报 class 0），系统会给它们弹「要打开来处理」对话框；设置里的忽略列表拦的是 App 内部逻辑，拦不住系统对话框——「已忽略还弹框」的根因在此。移除 class 0 后读卡器不再匹配、不弹框也不拉起；AOA 配件模式手机走 VID 匹配不受影响，App 在跑时插线另有动态监听兜底，仅 App 被杀时 class-0 复合手机失去冷拉起（上车场景 App 常驻，影响很小）。

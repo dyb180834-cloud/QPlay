@@ -859,6 +859,15 @@ class Settings(private val context: Context) {
         get() = lowendPrefs.getInt("cast_fps", 60)
         set(value) { lowendPrefs.edit().putInt("cast_fps", value.coerceIn(15, 60)).apply() }
 
+    /**
+     * 投屏逻辑 DPI（0..640）。0 = 自动（车机真实密度，钳 120..640）。
+     * 手机按这个值缩放 CarLink UI —— 调低则排布更密、组件更多（用户反馈「原版」更紧凑好看），
+     * 调高则更稀疏。SDK 初始化时读取，重启应用后生效。
+     */
+    var castDpi: Int
+        get() = lowendPrefs.getInt("cast_dpi", 0)
+        set(value) { lowendPrefs.edit().putInt("cast_dpi", value.coerceIn(0, 640)).apply() }
+
     /** 投屏视频编码：true=H.265/HEVC（更省带宽），false=H.264。默认开，车机解码吃力可关。 */
     var castHevc: Boolean
         get() = lowendPrefs.getBoolean("cast_hevc", true)

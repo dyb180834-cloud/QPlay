@@ -7,8 +7,8 @@
 QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 CarLink（ICCOA）、CarLife、HiCar、CarPlay 等手机原生车联能力接到车机大屏上。它不改造手机、不替换手机生态、不依赖浏览器，也不要求车机 root。CarLife 有 USB 有线与无线两档，见下文。
 
 - 许可证：AGPL-3.0
-- 车机要求：Android 4.1+（Android 5.x 经 `__register_atfork` shim 支持），双 ABI（arm64-v8a / armeabi-v7a）
-- 当前版本：**0.8.15**（versionCode 127）
+- 车机要求：Android 6.0+ 完整可用；Android 5.x 可安装、BLE 发现可用（经 `__register_atfork` shim），但 ICCOA 握手受 SDK native 层限制（实测 Midrive M04 init 静默失败）；双 ABI（arm64-v8a / armeabi-v7a）
+- 当前版本：**0.9**（versionCode 139）
 
 ---
 
@@ -117,13 +117,13 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 
 ## 车机适配
 
-QPlay 的目标是「一台 Android 4.1 以上的车机，装一个 APK 就能用」——不需要 root、刷机、外接盒子。对低端车机的系统性缺陷也做了针对性修复：
+QPlay 的目标是「一台 Android 6.0 以上的车机，装一个 APK 就能用」——不需要 root、刷机、外接盒子（4.1+ 可安装，5.x 仅 BLE 发现可用，详见车机要求）。对低端车机的系统性缺陷也做了针对性修复：
 
 - 蓝牙扩展广播不支持的芯片：并行发出兼容的传统广播帧，保证手机能发现车机。
 - 热点权限受限的车机：只声明 Wi-Fi P2P，绕开系统级热点 API。
 - 触控不跟手：接管手势并锁定整段手势，坐标按 Surface 真实像素校正。
 - 崩溃可定位：崩溃页直接显示版本号与完整堆栈，方便反馈。
-- 32 位 / 低版本 Android 兼容：Android 4.1+ 均可安装（5.x 原生库靠随包 atfork shim 加载），7.0–14 实测覆盖，arm64-v8a 与 armeabi-v7a 双 ABI。
+- 32 位 / 低版本 Android 兼容：4.1+ 均可安装（5.x 原生库靠随包 atfork shim 加载），6.0+ 完整可用，7.0–14 实测覆盖，arm64-v8a 与 armeabi-v7a 双 ABI。
 
 把安卓手机 / 平板当车机使用也可以，适配方式相同。**后续将提供手机端的最小适配应用**，让原生不带车联能力的 Android 手机也能接入。
 

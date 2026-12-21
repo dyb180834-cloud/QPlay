@@ -96,12 +96,13 @@ object DeviceInfoReport {
             com.andrerinas.openheadunit.App.provide(app).icocaBridge
         } catch (t: Throwable) { null }
         val initResult = try { bridge?.manager?.sdkInitResult } catch (_: Throwable) { null }
-        section("Quick verdict — 拍照看这里")
+        val initError = try { bridge?.manager?.sdkInitError } catch (_: Throwable) { null }
         line("sdkInitResult", when (initResult) {
-            null -> "not started (SDK 未初始化)"
+            null, -100 -> "not started (SDK 未初始化)"
             1 -> "SUCCESS ★"
             -1 -> "init threw (UnsatisfiedLinkError / SecurityException?)"
             -2 -> "init() returned false"
+            -3 -> "shim load failed: ${initError ?: "?"}"
             else -> "FAILED errCode=$initResult"
         })
         line("advertiseArmed", bridge?.isAdvertiseArmed() ?: false)
@@ -327,7 +328,42 @@ object DeviceInfoReport {
             }
         }
 
+        // SDK 自己的日志行（EasyLog 前缀 UCar_ / easylog_）：init 失败这类死因行会被
+        // 连接行顶出尾部预览 —— 单独 grep 一节放报告尾部，init 现场直接可见。
+        // SDK 自己的日志行（EasyLog 前缀 UCar_ / easylog_）+ 我们自己的 init 链路行
+        // （qatfork 加载 / 配置构造 / getInstance / onInit 回调 / init 挂起看门狗）：
+        // init 现场完整可见，不被连接行顶掉。
+        val sdkHits = try {
+            DiagnosticJournal.recentSnapshot().map(::formatJournalLine)
+                .filter { l -> l.contains("UCar_") || l.contains("easylog_") || l.contains("UCarProtocol")
+                        || l.contains("qatfork") || l.contains("shim") || l.contains("加载失败")
+                        || l.contains("配置构造") || l.contains("getInstance") || l.contains("onInit")
+                        || l.contains("SDK init") || l.contains("启动（ICCOA") }
+                .takeLast(16)
+        } catch (t: Throwable) { emptyList() }
+        if (sdkHits.isNotEmpty()) {
+            section("SDK journal lines (init 现场)")
+            sdkHits.forEach { l -> sb.append(l).append('\n') }
+        }
+
+        val bridgeV = try {
+            com.andrerinas.openheadunit.App.provide(app).icocaBridge
+        } catch (t: Throwable) { null }
+        val initResultV = try { bridgeV?.manager?.sdkInitResult } catch (_: Throwable) { null }
+        val initErrorV = try { bridgeV?.manager?.sdkInitError } catch (_: Throwable) { null }
+        val verdictLine = "sdkInitResult=" + when (initResultV) {
+            null, -100 -> "not started"
+            1 -> "SUCCESS ★"
+            -1 -> "init threw"
+            -2 -> "init() returned false"
+            -3 -> "shim load failed: ${initErrorV ?: "?"}"
+            else -> "FAILED errCode=$initResultV"
+        } + " | advertiseArmed=" + (bridgeV?.isAdvertiseArmed() ?: false) +
+            " | transport=" + (if (ApReusePrefs.transport(app) == "ap") "AP" else "P2P")
+
         sb.append('\n').append("--- end of device info ---\n")
+        // 页脚结论回显：小屏翻页拍不全时，拍到哪都能看到结论（顶部 Quick verdict 同源）。
+        sb.append("[结论速记] ").append(verdictLine).append('\n')
         return sb.toString()
     }
 

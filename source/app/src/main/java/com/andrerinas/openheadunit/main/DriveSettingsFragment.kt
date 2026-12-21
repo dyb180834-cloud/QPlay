@@ -55,7 +55,8 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
             // 不再藏在「显示与性能」→ 完整列表 → 滚到底部的「信息」分类里。
             R.id.da_device_info to R.id.deviceInfoFragment,
             R.id.da_automation to R.id.autoStartFragment,
-            R.id.da_display to R.id.settingsFragment,
+            // 「显示与性能」入口已移除（2026-12-20 用户实测：点开是空页、返回失效；
+            // 完整设置从首页底部「设置」进入，该入口冗余）。
             R.id.da_permissions to R.id.permissionsFragment,
             R.id.da_about to R.id.aboutFragment,
         ).forEach { (card, destination) ->

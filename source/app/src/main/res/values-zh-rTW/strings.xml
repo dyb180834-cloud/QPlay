@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">QPlay</string>
     <string name="menu">選單</string>
     <string name="settings">設定</string>
@@ -224,6 +224,9 @@
     <string name="steering_wheel_keys">方向盤按鍵轉發</string>
     <string name="steering_wheel_keys_description">投屏期間接管方向盤媒體鍵並轉發到手機（MediaSession 通道）。若車機上其他應用應優先回應可關閉。預設開啟。</string>
     <string name="cast_fps">投屏幀率</string>
+    <string name="cast_dpi">投屏邏輯 DPI</string>
+    <string name="cast_dpi_description">手機按此值縮放 CarLink 介面：調低排版更密、元件更多；0 = 自動（車機真實密度）。重新啟動應用後生效。</string>
+    <string name="cast_dpi_quick">投屏 DPI（點擊調整）</string>
     <string name="cast_fps_description">ICCOA 投屏幀率。重新啟動應用後生效。</string>
     <string name="cast_hevc">H.265（HEVC）視訊編碼</string>
     <string name="cast_hevc_description">請求手機使用 H.265：同畫質更省頻寬。車機解碼吃力時可關閉（回到 H.264）。重新啟動應用後生效。</string>

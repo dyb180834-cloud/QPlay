@@ -111,6 +111,7 @@ class SettingsFragment : Fragment() {
 
     // iCAR03 瀹氬埗椤圭殑寰呭瓨鍊硷紙淇濆瓨鍓嶅厛鎸傚湪 pending 涓婏紝涓庡叾浠栬缃悓涓€濂楁敼鍔ㄦ娴嬶級
     private var pendingCastFps: Int? = null
+    private var pendingCastDpi: Int? = null
     private var pendingCastHevc: Boolean? = null
     private var pendingAudioLatencyMultiplier: Int? = null
     private var pendingShowFpsCounter: Boolean? = null
@@ -203,6 +204,7 @@ class SettingsFragment : Fragment() {
         pendingShowNavigationNotifications = settings.showNavigationNotifications
         pendingSyncMediaSessionAaMetadata = settings.syncMediaSessionWithAaMetadata
         pendingCastFps = settings.castFps
+        pendingCastDpi = settings.castDpi
         pendingCastHevc = settings.castHevc
         pendingResolution = settings.resolutionId
 
@@ -289,6 +291,7 @@ class SettingsFragment : Fragment() {
         pendingShowNavigationNotifications = settings.showNavigationNotifications
         pendingSyncMediaSessionAaMetadata = settings.syncMediaSessionWithAaMetadata
         pendingCastFps = settings.castFps
+        pendingCastDpi = settings.castDpi
         pendingCastHevc = settings.castHevc
         pendingResolution = settings.resolutionId
         pendingPixelAspectRatioE4 = settings.pixelAspectRatioE4
@@ -374,6 +377,7 @@ class SettingsFragment : Fragment() {
 
         // iCAR03 瀹氬埗椤癸紙castFps/castHevc 鐢?IccoaManager 鍦?SDK 鍒濆鍖栨椂璇诲彇锛?
         pendingCastFps?.let { settings.castFps = it }
+        pendingCastDpi?.let { settings.castDpi = it }
         pendingCastHevc?.let { settings.castHevc = it }
         pendingAudioLatencyMultiplier?.let { settings.audioLatencyMultiplier = it }
         pendingShowFpsCounter?.let { settings.showFpsCounter = it }
@@ -491,6 +495,7 @@ class SettingsFragment : Fragment() {
                         pendingEnableRotary != settings.enableRotary ||
                         pendingMediaKeyRouting != settings.mediaKeyRouting ||
                         pendingCastFps != settings.castFps ||
+                        pendingCastDpi != settings.castDpi ||
                         pendingCastHevc != settings.castHevc ||
                         pendingAudioLatencyMultiplier != settings.audioLatencyMultiplier ||
                         pendingShowFpsCounter != settings.showFpsCounter ||
@@ -528,6 +533,7 @@ class SettingsFragment : Fragment() {
                           pendingMusicViaBluetooth != settings.musicViaBluetooth ||
                           // iCAR03锛氬抚鐜?HEVC 鍦?SDK 鍒濆鍖栨椂杩?buildConfig锛岃繘绋嬮噸鍚悗鎵嶇敓鏁?
                           pendingCastFps != settings.castFps ||
+                          pendingCastDpi != settings.castDpi ||
                           pendingCastHevc != settings.castHevc ||
                         pendingEnableAudioSink != settings.enableAudioSink ||
                           pendingStaticAudioFocus != settings.staticAudioFocus ||
@@ -1210,6 +1216,25 @@ class SettingsFragment : Fragment() {
         ))
 
         // ---- iCAR03锛欼CCOA 鎶曞睆鍙傛暟锛圫DK 鍒濆鍖栨椂璇诲彇锛岄噸鍚簲鐢ㄥ悗鐢熸晥锛?---
+        items.add(SettingItem.SettingEntry(
+            stableId = "castDpi",
+            nameResId = R.string.cast_dpi,
+            value = (pendingCastDpi ?: 0).let { if (it == 0) "自动（车机密度）" else "${it}" },
+            searchKeywords = kw(R.string.cast_dpi),
+            onClick = { _ ->
+                    showNumericInputDialog(
+                        title = getString(R.string.cast_dpi),
+                        message = getString(R.string.cast_dpi_description),
+                        initialValue = pendingCastDpi ?: 0,
+                        onConfirm = { newVal ->
+                            pendingCastDpi = if (newVal <= 0) 0 else newVal.coerceIn(110, 640)
+                            checkChanges()
+                            updateSettingsList()
+                        }
+                    )
+                }
+        ))
+
         items.add(SettingItem.SettingEntry(
             stableId = "castFps",
             nameResId = R.string.cast_fps,

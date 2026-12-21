@@ -437,6 +437,9 @@
     <string name="steering_wheel_keys_description">Take over the steering wheel media keys while casting and forward them to the phone (MediaSession). Turn off if another head-unit app should react instead. Default on.</string>
     <string name="cast_fps">Cast frame rate</string>
     <string name="cast_fps_description">ICCOA cast frame rate. Restart the app to take effect.</string>
+    <string name="cast_dpi">Cast logical DPI</string>
+    <string name="cast_dpi_description">The phone scales the CarLink UI by this value: lower = denser layout with more components (users find the original tighter and nicer); 0 = auto (head unit density). Restart the app to take effect.</string>
+    <string name="cast_dpi_quick">Cast DPI (tap to adjust)</string>
     <string name="cast_hevc">H.265 (HEVC) video</string>
     <string name="cast_hevc_description">Ask the phone for H.265: lower bitrate at the same quality. Turn off if the head unit struggles decoding HEVC. Restart the app to take effect.</string>
     <string name="save">Save</string>

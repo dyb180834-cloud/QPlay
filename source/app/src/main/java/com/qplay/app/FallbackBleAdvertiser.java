@@ -366,8 +366,8 @@ final class FallbackBleAdvertiser {
      *
      * <p>SDK 侧链路：{@code UCarConnectProxy.readCarName()} →
      * {@code new CarVerifier(context, "ccd.data").getDevice().getShortName()}，
-     * 而上游 QPlay 的 SDK 构建把 {@code Device.getShortName()} / {@code getPName()} 改成了常量
-     * {@code "QPlayCar"}（SDK 日志里 {@code carName: QPlayCar} 即此值）。
+     * dex 常量原为 {@code "MiAutoCar"}，构建时由 patchCarName 等长替换为 {@code "QPlay-Car"}
+     * （dex 补丁，见 build.gradle.kts；手机端设备列表显示的就是这个名字）。
      *
      * <p><b>为什么不能直接用证书的 {@code short_name}</b>：ccd.data 是 demo 证书，其
      * {@code short_name} 为 {@code 测0试1车2机3}，与 SDK 实际广播的名字不同。而兜底广播恰恰是

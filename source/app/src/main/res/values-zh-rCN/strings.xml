@@ -231,6 +231,9 @@
     <string name="steering_wheel_keys_description">投屏期间接管方向盘媒体键并转发到手机（MediaSession 通道）。若车机上其他应用应优先响应可关闭。默认开启。</string>
     <string name="cast_fps">投屏帧率</string>
     <string name="cast_fps_description">ICCOA 投屏帧率。重启应用后生效。</string>
+    <string name="cast_dpi">投屏逻辑 DPI</string>
+    <string name="cast_dpi_description">手机按此值缩放 CarLink 界面：调低排布更密、组件更多（用户反馈「原版」更紧凑好看）；0 = 自动（车机真实密度）。重启应用后生效。</string>
+    <string name="cast_dpi_quick">投屏 DPI（点击调整）</string>
     <string name="cast_hevc">H.265（HEVC）视频编码</string>
     <string name="cast_hevc_description">请求手机使用 H.265：同画质更省带宽。车机解码吃力时可关闭（回到 H.264）。重启应用后生效。</string>
     <string name="save">保存</string>

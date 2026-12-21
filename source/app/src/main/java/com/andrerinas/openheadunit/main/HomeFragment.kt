@@ -1417,6 +1417,7 @@ class HomeFragment : Fragment() {
                 ApReusePrefs.transport(requireContext()) == "ap") View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.block_cast_dpi)?.visibility = if (carlink) View.VISIBLE else View.GONE
         // 频段块（2026-12-13）：与建网 Tab 同条件 —— 只在 CarLink 无线档有意义，
         // USB 档没有射频可调；但不再跟着「车机热点」档走，WLAN 直连同样要能选频段。
         v.findViewById<View>(R.id.block_carlink_band)?.visibility =
@@ -1737,6 +1738,37 @@ class HomeFragment : Fragment() {
                 app.settings.castFps = fps
                 AppLog.i("Home: 投屏帧率 → ${fps}fps（下次连接生效）")
                 render(app.icocaBridge.state.value)
+            }
+        }
+        // 投屏逻辑 DPI 快捷入口：与帧率同款交互（点击弹档位，保存后下次连接生效）。
+        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.cast_dpi_btn)?.let { btn ->
+            fun refreshDpiLabel() {
+                val dpi = app.settings.castDpi
+                btn.text = if (dpi == 0) "自动（车机密度）" else "DPI $dpi"
+            }
+            refreshDpiLabel()
+            btn.setOnClickListener {
+                val options = arrayOf("自动", "120", "140", "160", "180", "200", "240")
+                val current = app.settings.castDpi
+                val idx = if (current == 0) 0 else options.indexOf(current.toString()).coerceAtLeast(1)
+                MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
+                    .setTitle(R.string.cast_dpi_quick)
+                    .setSingleChoiceItems(options, idx) { dialog, which ->
+                        val v = if (which == 0) 0 else options[which].toInt()
+                        if (app.settings.castDpi == v) return@setSingleChoiceItems
+                        app.settings.castDpi = v
+                        AppLog.i("Home: 投屏 DPI → ${if (v == 0) "自动" else v.toString()}（下次连接生效）")
+                        refreshDpiLabel()
+                        // DPI 在 SDK init 时灌进 UCarConfig：改动会触发重连时的完整重 init，
+                        // 提示用户重连即可生效（不用重启应用）。
+                        Toast.makeText(
+                            requireContext(),
+                            "已保存，断开重连后生效",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        dialog.dismiss()
+                    }
+                    .show()
             }
         }
         // 打开系统热点设置：车机 ROM 各异，给一个直连系统热点页的兜底入口
