@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Surface
+import com.baidu.carlifevehicle.CarLifeContext
 import java.util.LinkedHashMap
 
 /**
@@ -217,6 +218,14 @@ object CarLifePlusBridge {
             //   findPeer()（LanPeers.scan 扫 /24 的 7240）去找对端；默认 false 时 host
             //   固定 127.0.0.1，只连车机自己 —— 我们的场景手机才是服务端，必须扫出去。
             lk.setPeerMode(true)
+            // 把 setPeerHint 真正接上：车机连手机热点时，网关就是对端本身，
+            // 探到它就直接建链，省掉 254 个地址的盲扫（热点下整轮扫描要十几秒）。
+            val ctx = CarLifeContext.get()
+            val hint = if (ctx != null) LanPeers.gateway(ctx) else null
+            if (hint != null) {
+                lk.setPeerHint(hint)
+                Log.e(TAG, "peer hint = $hint (gateway of the joined Wi-Fi)")
+            }
         }
         // 车机屏幕尺寸：决定 0x18007 里报给手机的编码分辨率。
         if (surfaceW > 0 && surfaceH > 0) {

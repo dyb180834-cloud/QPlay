@@ -220,6 +220,13 @@ public class IccoaManager {
     private volatile boolean reinitPending = false;
     private volatile String lastPinCode = null;
 
+    /**
+     * profile 启用 pinLock 时锁定的配对码：只认第一枚码，之后 SDK 每次重播换了码都写回
+     * pinnedPinCode（applyPinnedPinCode），让屏上码与 SDK 校验值同时固定；用户点
+     * 「刷新配对码」才解锁换新码。
+     */
+    private volatile String pinnedPinCode = null;
+
     /** SDK 是否已经真正调用过 {@code startAdvertise()}（用于 {@link #EARLY_FALLBACK_MS} 自救判定）。 */
     private volatile boolean advertiseAttempted = false;
 
@@ -389,6 +396,9 @@ public class IccoaManager {
      * 的指数退避档位。连接成功、或走通一次重播即复位。
      */
     private int wirelessFailStreak = 0;
+
+    /** profile 启用 apFailover 时：P2P 连续失败后是否已切过一次车载热点(AP)（只切一次）。 */
+    private boolean apFailoverDone = false;
 
     /** 手机当前是否在放歌（ICCOA 的 MusicInfo）。只用于把 PLAY_PAUSE 翻成 PLAY 或 PAUSE。 */
     private volatile boolean musicPlaying = false;
@@ -2262,9 +2272,13 @@ public class IccoaManager {
         log("=== 启动（ICCOA CarWith · 低端车机加固版）===");
         log("环境：Android " + android.os.Build.VERSION.RELEASE
                 + " (API " + android.os.Build.VERSION.SDK_INT + ")"
-                + " ABI=" + java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS)
+                + " ABI=" + AbiCompat.abiString()
                 + " 机型=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
         logNativeLibCheck();
+        // profile 启用 p2pSelfHeal 时：先确保 Wi-Fi 射频开着（关着时 P2P/热点必失败、SDK 只报 10003）。
+        if (com.qplay.app.DeviceProfiles.resolve(appCtx).getP2pSelfHeal()) {
+            com.qplay.app.P2pSelfHeal.ensureWifiEnabled(appCtx, msg -> log(msg));
+        }
         // ★ SDK 日志打捞：SDK 的全部内部日志走 EasyLog（tag=easylog_*），而诊断报表只采
         //   OPENHU。车上没有 adb，这是唯一能把「no focus, drop data」「WfdSinkStopped」
         //   这类判死因的行带回实验室的通道。幂等，重复调用无害。
@@ -2622,6 +2636,7 @@ public class IccoaManager {
             log("刷新失败：SDK 尚未就绪");
             return;
         }
+        pinnedPinCode = null;   // 手动刷新是唯一允许换码的入口：先解锁
         if (!reAdvertise()) {
             log("刷新配对码：广播被热点闸拦下 → 不排自动刷新");
             return;
@@ -3345,6 +3360,16 @@ public class IccoaManager {
     private final ICarConnectListener connectListener = new ICarConnectListener() {
         @Override
         public void onPinCode(String pinCode, String carDeviceName) {
+            // profile 启用 pinLock 时：只认第一枚码，之后 SDK 每次重播换码都把锁定值写回，
+            // 界面上的码保持不动，用户可以从容输入。
+            if (com.qplay.app.DeviceProfiles.resolve(appCtx).getPinLock() && pinCode != null) {
+                if (pinnedPinCode == null) {
+                    pinnedPinCode = pinCode;
+                } else if (!pinnedPinCode.equals(pinCode)) {
+                    applyPinnedPinCode();
+                    return;
+                }
+            }
             lastPinCode = pinCode;
             // 降噪：SDK 每次重播都下发新配对码（空转期 30 秒一次），「码变了」不是可用的触发条件。
             // 空转期只 5 分钟例报一次；会话期内（重连换码）立即记 —— 那才影响用户输入。
@@ -3479,6 +3504,13 @@ public class IccoaManager {
                     wirelessFailStreak = ReconnectBackoff.streakAfterFailure(wirelessFailStreak, param);
                     boolean wireless = ReconnectBackoff.isWirelessBringupFailure(param);
                     long backoffMs = ReconnectBackoff.nextDelayMs(wireless, wirelessFailStreak);
+                    com.qplay.app.DeviceProfile _profile = com.qplay.app.DeviceProfiles.resolve(appCtx);
+                    if (wireless && _profile.getP2pSelfHeal()) {
+                        main.postDelayed(() -> com.qplay.app.P2pSelfHeal.clearStaleGroup(appCtx, msg -> log(msg)), 1200L);
+                    }
+                    if (wireless && _profile.getApFailover()) {
+                        maybeFailoverToAp();
+                    }
                     if (wireless && backoffMs > RE_ADVERTISE_DELAY_MS) {
                         log("  ↳ 连续无线建链失败 " + wirelessFailStreak
                                 + " 次 → 退避 " + backoffMs + "ms 后重播，等 P2P 组干净回收");
@@ -3830,9 +3862,15 @@ public class IccoaManager {
             log("! 屏幕密度未取到（logical=" + logicalDpi + " physical=" + physicalDpi
                     + "）→ 按下限 120 上报，画面缩放可能与实机不符");
         }
-        int dpi = castDpi() > 0 ? clamp(castDpi(), 110, 640) : clamp(logicalDpi, 120, 640);
+        int manualDpi = castDpi();
+        int dpi = manualDpi > 0 ? clamp(manualDpi, 110, 640) : clamp(logicalDpi, 120, 640);
         initDpi = dpi;   // 记录 init 时真正上报的 DPI，dpiStale() 据此判断用户改没改
-        int realDpi = clamp(physicalDpi, 120, 640);
+        // 手动档时 realDpi 也跟随用户值：SDK 的 ShareLink screenInfo（W_H_dpi，UCarAdapter.startConnect
+        // 取 getRealDpi）和 GetUCarConfigResponse.realDpi 都来自它，手机端按它定 UI 密度；只改 dpi
+        // 不改 realDpi 时密度仍是物理值（如 K20 Pro 404）→ 手改 DPI 看起来无效。
+        int realDpi = manualDpi > 0 ? clamp(manualDpi, 120, 640) : clamp(physicalDpi, 120, 640);
+        log("DPI：dpi=" + dpi + " realDpi=" + realDpi + "（" + (manualDpi > 0 ? "手动 " + manualDpi : "自动")
+                + "；logical=" + logicalDpi + " physical=" + physicalDpi + "）");
         int fps = castFps();
         int sw = Math.max(1, screenW), sh = Math.max(1, screenH);
         int vw = Math.max(1, videoW), vh = Math.max(1, videoH);
@@ -3903,7 +3941,7 @@ public class IccoaManager {
                 .setSupportStereoRecord(false)
                 .setSupportLowLatencyDecodingMode(true)   // iCAR03(SA8155P): 声明支持低延迟解码，手机端编码通路不再按"低能车机"限码率
                 .setSupportPOINav(false)
-                .setCcdFilePath("ccd.data")
+                .setCcdFilePath(ensureCcdFile(appCtx))
                 .setSupportedWorkModes(workMode);
         String apSsid = ApReusePrefs.ssid(appCtx);
         String apPwd = ApReusePrefs.password(appCtx);
@@ -3969,16 +4007,15 @@ public class IccoaManager {
      * </pre>
      */
     private int castFps() {
-        int fps = 60;
+        int defFps = com.qplay.app.DeviceProfiles.resolve(appCtx).getCastFpsDefault();
+        int fps = defFps;
         try {
-            fps = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_FPS, 60);
+            fps = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_FPS, defFps);
         } catch (Throwable t) {
-            log("! 读 cast_fps 失败，按 60 处理: " + t);
+            log("! 读 cast_fps 失败，按 " + defFps + " 处理: " + t);
         }
         fps = clamp(fps, 15, 60);
-        // iCAR03（2026-11-16）：默认改为 60（设置 -> 视频里的「投屏帧率」可回 30）。
-        // 低端车机如遇音频饥饿/带宽拥塞，降回 30 可释放解码与带宽余量。
-        log("投屏帧率 = " + fps + "fps（iCAR03 默认 60，设置可调；低端车机建议 30）");
+        log("投屏帧率 = " + fps + "fps（profile 默认 " + defFps + "，设置可调）");
         return fps;
     }
 
@@ -3991,6 +4028,30 @@ public class IccoaManager {
             log("! 读 cast_dpi 失败，按自动处理: " + t);
         }
         return dpi;
+    }
+
+    /**
+     * 把 assets/ccd.data 提取到 filesDir 并返回绝对路径。
+     * SDK 的 CarVerifier 对相对路径用 new File(相对进程CWD) 判断，老车机 CWD 不固定会判
+     * 「ccd file path is invalid」进而 init 失败；传绝对路径走 getReaderByFilePath，确定可读。
+     */
+    public static String ensureCcdFile(Context ctx) {
+        java.io.File out = new java.io.File(ctx.getFilesDir(), "ccd.data");
+        try {
+            if (!out.exists() || out.length() == 0) {
+                java.io.InputStream in = ctx.getAssets().open("ccd.data");
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                fos.close();
+                in.close();
+            }
+        } catch (Throwable t) {
+            // 提取失败退回相对路径（SDK 会回退 assets），不阻断 init。
+            return "ccd.data";
+        }
+        return out.getAbsolutePath();
     }
 
     /**
@@ -4032,6 +4093,10 @@ public class IccoaManager {
         if (screenW <= 0 || screenH <= 0) return;
         int longSide = Math.max(screenW, screenH);
         if (longSide == target) return;
+        if (longSide < target && com.qplay.app.DeviceProfiles.resolve(appCtx).getResolutionNoUpscale()) {
+            log("分辨率档 = " + target + "，面板长边 " + longSide + " 已小于档位 → profile 不升采样，保持原生");
+            return;
+        }
         int oldW = screenW, oldH = screenH;
         int newLong = target;
         int newShort = Math.round((float) Math.min(screenW, screenH) * newLong / longSide);
@@ -4081,11 +4146,12 @@ public class IccoaManager {
      * 默认 **开**——iCAR03 实测可用（用户验证）；车机解码吃力可关（仅重启后生效）。
      */
     private boolean castHevc() {
-        boolean hevc = true;
+        boolean defHevc = com.qplay.app.DeviceProfiles.resolve(appCtx).getCastHevcDefault();
+        boolean hevc = defHevc;
         try {
-            hevc = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getBoolean(PREF_CAST_HEVC, true);
+            hevc = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getBoolean(PREF_CAST_HEVC, defHevc);
         } catch (Throwable t) {
-            log("! 读 cast_hevc 失败，按 true 处理: " + t);
+            log("! 读 cast_hevc 失败，按 " + defHevc + " 处理: " + t);
         }
         log("投屏视频编码 = " + (hevc ? "H.265/HEVC" : "H.264"));
         return hevc;
@@ -4145,6 +4211,72 @@ public class IccoaManager {
      */
     public boolean isApTransport() {
         return "ap".equals(transportMode());
+    }
+
+    /** profile pinLock：把锁定值写回 SDK 的 mPinCode 并同步链路校验值（重播换码后立即覆盖）。 */
+    private void applyPinnedPinCode() {
+        if (adapter == null) return;
+        String pin = pinnedPinCode;
+        if (pin == null) return;
+        try {
+            java.lang.reflect.Field proxyField = UCarAdapter.class.getDeclaredField("mConnectProxy");
+            proxyField.setAccessible(true);
+            Object proxy = proxyField.get(adapter);
+            if (proxy == null) return;
+
+            java.lang.reflect.Field pinField = proxy.getClass().getDeclaredField("mPinCode");
+            pinField.setAccessible(true);
+            pinField.set(proxy, pin);
+
+            java.lang.reflect.Field mgrField = proxy.getClass().getDeclaredField("mShareLinkManager");
+            mgrField.setAccessible(true);
+            Object mgr = mgrField.get(proxy);
+            if (mgr != null) {
+                java.lang.reflect.Method update = mgr.getClass().getMethod("updatePinCode", String.class);
+                update.invoke(mgr, pin);
+            }
+            log("★ 配对码已锁定为 " + pin + "（重播不再换码，可以从容输入）");
+        } catch (Throwable t) {
+            log("! 锁定配对码失败（不影响配对）: " + t);
+        }
+    }
+
+    /**
+     * profile apFailover：P2P 连续建组失败 → 自动改走车机热点(AP)（仍是无线）。
+     * 只在前置条件全满足时切一次：当前 p2p、无线失败 ≥3 次、热点凭据已填、热点此刻开着。
+     */
+    private void maybeFailoverToAp() {
+        if (apFailoverDone) return;
+        if ("ap".equals(transportMode())) return;
+        if (wirelessFailStreak < 3) return;
+        final String ssid = ApReusePrefs.ssid(appCtx);
+        final String pwd = ApReusePrefs.password(appCtx);
+        if (!ApReusePrefs.isValidSsid(ssid) || !ApReusePrefs.isValidPassphrase(pwd)) {
+            log("profile AP 兜底：P2P 已连续失败 " + wirelessFailStreak + " 次，但车机热点名称/密码未填 → 去「连接设置 → 车载热点」填一次");
+            return;
+        }
+        HotspotState hs;
+        try {
+            hs = CarHotspotStatus.INSTANCE.probe(appCtx);
+        } catch (Throwable t) {
+            hs = HotspotState.UNKNOWN;
+        }
+        if (hs != HotspotState.ENABLED) {
+            log("profile AP 兜底：P2P 已连续失败 " + wirelessFailStreak + " 次；热点凭据已填但热点此刻没开（状态=" + hs + "）→ 打开热点后自动改走 AP");
+            return;
+        }
+        apFailoverDone = true;
+        ApReusePrefs.setTransport(appCtx, "ap");
+        log("★ profile AP 兜底：P2P 连续 " + wirelessFailStreak + " 次建组失败 → 改用「车载热点(AP)」重建链路（SSID " + ApReusePrefs.mask(ssid) + "，仍是无线）");
+        main.postDelayed(() -> {
+            try {
+                cancelAutoRefresh();
+                deinitAdapter("P2P→AP 无线兜底");
+                beginFreshLink();
+            } catch (Throwable t) {
+                log("! P2P→AP 兜底重建失败: " + t);
+            }
+        }, 1200L);
     }
 
     private byte[] generateCarId() {

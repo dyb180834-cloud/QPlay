@@ -164,13 +164,14 @@ object CodecPicker {
             sb.append("\n    ").append(c)
         }
         CpLog.i("DEC", sb.toString())
-        val abi = if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) {
+        val abi64 = com.qplay.app.AbiCompat.abis64()
+        val abi = if (abi64.isEmpty()) {
             "none (32-bit only)"
         } else {
-            Build.SUPPORTED_64_BIT_ABIS.joinToString(",")
+            abi64.joinToString(",")
         }
         CpLog.i(
-            "DEC", "Process ABI: " + Build.SUPPORTED_ABIS[0] +
+            "DEC", "Process ABI: " + com.qplay.app.AbiCompat.firstAbi() +
                 " | 64-bit ABIs supported by the system: " + abi
         )
         if (!all[0].hardware) {

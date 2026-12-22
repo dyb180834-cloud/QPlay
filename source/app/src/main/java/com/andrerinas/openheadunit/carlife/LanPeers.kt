@@ -47,8 +47,8 @@ object LanPeers {
     /** CMD 端口，判断对端是否就绪的唯一依据。 */
     const val CMD_PORT = 7240
 
-    /** 单台探测超时，兜住被防火墙丢包的情况。 */
-    private const val PROBE_TIMEOUT_MS = 260
+    /** 单台探测超时，兜住被防火墙丢包的情况。热点侧 SYN 队列满时会慢半拍，400 ms 更稳。 */
+    private const val PROBE_TIMEOUT_MS = 400
 
     /** 扫网段并发数；/24 共 254 个地址，48 路约 1.5 秒扫完。 */
     private const val SCAN_THREADS = 48
@@ -58,13 +58,34 @@ object LanPeers {
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return null
-            val net = cm.activeNetwork ?: return null
-            val props = cm.getLinkProperties(net) ?: return null
-            for (r in props.routes) {
-                val gw: InetAddress = r.gateway ?: continue
-                // 跳过 0.0.0.0：有些 ROM 用它代替 null。
-                if (gw is Inet4Address && !gw.isAnyLocalAddress && gw.hostAddress != null) {
-                    return gw.hostAddress
+            // 车机可能同时挂着 4G 模块/有线，activeNetwork 不一定是 Wi-Fi。
+            //   本函数只服务于「车机连手机热点」这一种拓扑，所以必须先取 Wi-Fi 网络，
+            //   蜂窝的网关（10.x.x.x 的运营商网关）永远不是手机，探它只会白等一轮。
+            val order = ArrayList<android.net.Network>()
+            try {
+                val all = cm.allNetworks
+                if (all != null) {
+                    for (n in all) {
+                        val cap = cm.getNetworkCapabilities(n) ?: continue
+                        if (cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) {
+                            order.add(n)
+                        }
+                    }
+                }
+            } catch (ignored: Throwable) {
+            }
+            val active = cm.activeNetwork
+            if (active != null && !order.contains(active)) {
+                order.add(active)
+            }
+            for (net in order) {
+                val props = cm.getLinkProperties(net) ?: continue
+                for (r in props.routes) {
+                    val gw: InetAddress = r.gateway ?: continue
+                    // 跳过 0.0.0.0：有些 ROM 用它代替 null。
+                    if (gw is Inet4Address && !gw.isAnyLocalAddress && gw.hostAddress != null) {
+                        return gw.hostAddress
+                    }
                 }
             }
         } catch (e: Throwable) {

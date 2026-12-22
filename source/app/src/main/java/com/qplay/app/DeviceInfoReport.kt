@@ -115,6 +115,12 @@ object DeviceInfoReport {
         line("version", "$versionName ($versionCode)")
         line("package", app.packageName)
         line("buildType", if (com.andrerinas.openheadunit.BuildConfig.DEBUG) "debug" else "release")
+        line("profile", DeviceProfiles.currentLabel(app))
+        line(
+            "adbPort",
+            AdbPort.resolve().toString() +
+                if (AdbPort.isWirelessDebugging()) "（无线调试动态端口，读不到，仅默认 5555）" else ""
+        )
 
         section("System")
         line("android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
@@ -163,6 +169,13 @@ object DeviceInfoReport {
         line("hotspotGateLastTry", BleAdvertiseStatus.gateNote ?: "pass")
         line("bleSelfTest", BleAdvertiseStatus.selfTestNote ?: "-")
         line("bleHint", "发现靠 BLE 广播(0xFCFB)，与 WiFi 无关；leAdvertiser=NULL 或错误码 5 = 芯片硬件限制")
+
+        // P2P 建链的物理前提（10003 无线失败只剩三种本因：射频没开 / ROM 无 Wi-Fi Direct / 残留组）。
+        section("Wi-Fi / P2P")
+        line("wifi", P2pSelfHeal.wifiStateText(app))
+        line("p2pFeature", P2pSelfHeal.p2pFeatureText(app))
+        line("p2pGroup", P2pSelfHeal.groupText())
+        line("wifiHint", "P2P 要求 Wi-Fi 已开 + 车机热点关闭 + 不同时连别的 Wi-Fi；开启对应车型 profile 后无线失败会自动清残留组")
 
         section("Compatibility verdict")
         line("sdkInit", if (Build.VERSION.SDK_INT >= 23) "ALLOWED (API>=23)"

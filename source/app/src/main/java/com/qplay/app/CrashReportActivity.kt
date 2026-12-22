@@ -95,7 +95,13 @@ class CrashReportActivity : Activity() {
             "读取报告失败: $t"
         }
         // 车机屏幕小，压掉冗余空行；堆栈保留完整。
-        return text.replace("\n\n\n", "\n\n")
+        val markers = try {
+            val dir = File("/sdcard/QPlayBoot")
+            val names = dir.listFiles()?.map { it.name }?.sorted() ?: emptyList()
+            if (names.isEmpty()) "\n[启动标记] 无（死在 Application 之前：dex/原生层）"
+            else "\n[启动标记] " + names.joinToString(", ")
+        } catch (t: Throwable) { "" }
+        return text.replace("\n\n\n", "\n\n") + markers
     }
 
     private fun latestReport(): File? =

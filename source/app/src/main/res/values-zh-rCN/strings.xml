@@ -1210,4 +1210,6 @@
     <string name="hicar_wired_net_stack">用户态协议栈</string>
     <string name="hicar_wired_net_saved">已保存，下次连接生效</string>
     <string name="hicar_wired_net_stack_hint">当前走用户态协议栈：不需要 VPN 授权，也不和车机上的代理应用抢，插上线即可连接。</string>
+    <string name="device_profile">车型选择</string>
+    <string name="home_profile_hint">可在 设置 → 车型选择 中适配你的车机</string>
 </resources>

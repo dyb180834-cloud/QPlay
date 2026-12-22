@@ -1280,4 +1280,6 @@
     <string name="hicar_wired_net_stack">User-space stack</string>
     <string name="hicar_wired_net_saved">Saved; takes effect on the next connection</string>
     <string name="hicar_wired_net_stack_hint">Using the user-space stack: no VPN consent needed, and it does not conflict with proxy apps on the head unit. Just plug in the USB cable.</string>
+    <string name="device_profile">Vehicle model</string>
+    <string name="home_profile_hint">Go to Settings → Vehicle model to adapt your head unit</string>
 </resources>

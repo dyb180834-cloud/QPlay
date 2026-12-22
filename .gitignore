@@ -93,3 +93,8 @@ source/app/stubs/*.jar.before-*
 
 # 本地编译产物目录（不入库；分发走 GitHub Releases）
 /release-output/
+
+# ---------- 10. 根目录交付 APK 与 Python 缓存（本地诊断产物，不入库）----------
+/*.apk
+__pycache__/
+*.pyc

@@ -176,7 +176,7 @@ final class FallbackBleAdvertiser {
         if (detail) {
             lastDetailLogAtMs = SystemClock.uptimeMillis();
             staticInfoLogged = true;
-            log("车机信息：ABI=" + Arrays.toString(Build.SUPPORTED_ABIS)
+            log("车机信息：ABI=" + AbiCompat.abiString()
                     + " / Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
             // isLeExtendedAdvertisingSupported() joined BluetoothAdapter in API 26 (Android 8.0).
             // Old head units (API 23/24, e.g. alps MT8665_65_P) have no such method -> calling it
@@ -405,7 +405,7 @@ final class FallbackBleAdvertiser {
         Class<?> verifierCls = Class.forName("com.share.connect.utils.CarVerifier");
         Object verifier = verifierCls
                 .getConstructor(Context.class, String.class)
-                .newInstance(ctx, CCD_FILE);
+                .newInstance(ctx, IccoaManager.ensureCcdFile(ctx));
         Object device = verifierCls.getMethod("getDevice").invoke(verifier);
         if (device != null) return device;
         Class<?> deviceCls = Class.forName("com.share.connect.Device");

@@ -67,9 +67,15 @@ public class PreferenceUtil {
         try {
             carlifeContext = context.createPackageContext(context.getPackageName(),
                     Context.CONTEXT_IGNORE_SECURITY);
+            // Android 14+（API 34）移除 MODE_WORLD_READABLE/WRITEABLE，直用会抛
+            // SecurityException；低版本仍需跨进程共享语义，保留原 flag。
+            int spMode = Context.MODE_PRIVATE;
+            if (android.os.Build.VERSION.SDK_INT < 34) {
+                spMode = Context.MODE_WORLD_WRITEABLE | Context.MODE_WORLD_READABLE
+                        | Context.MODE_MULTI_PROCESS;
+            }
             mJarPreferences = carlifeContext.getSharedPreferences(
-                    CommonParams.CONNECT_STATUS_SHARED_PREFERENCES, Context.MODE_WORLD_WRITEABLE
-                            | Context.MODE_WORLD_READABLE | Context.MODE_MULTI_PROCESS);
+                    CommonParams.CONNECT_STATUS_SHARED_PREFERENCES, spMode);
             mJarEditor = mJarPreferences.edit();
         } catch (Exception e) {
             LogUtil.e(TAG, "init jar sp fail");

@@ -183,8 +183,8 @@ android {
         applicationId = "com.qplay.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 139
-        versionName = "0.9"
+        versionCode = 141
+        versionName = "0.9.2"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "QPlay-${versionName}_floating"
@@ -328,6 +328,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
         // 2026-12-03: 源文件统一 UTF-8（CarLifeManager.kt 原为 GBK，混合编码会让中文注释/文案乱码）。
         encoding = "UTF-8"
+        // 0.9.2: 4.4(Dalvik/API19) 启动即崩根因之一：代码用 java.time/stream 但无 core-library
+        // desugaring，老系统类不存在 → NoClassDefFoundError。开启后 D8 把 java.time/stream 等
+        // 脱糖到兼容实现，4.1+ 全可用。
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -402,6 +406,9 @@ androidComponents {
 }
 
 dependencies {
+    // 0.9.2: core-library desugaring（java.time/stream/Optional 等到 API16+），修 4.4 启动崩溃。
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+
     // ★ ICCOA CarLink 车机端 SDK（小米 CarWith）分两步引入：
     //   编译期用 stubs/icar-sdk-stubs.jar（纯签名存根，compileOnly 不进 APK）；
     //   运行期把 SDK dex 作为 classesN.dex 追加进 APK —— 见文件末尾 injectIccoaDex 任务。
@@ -573,6 +580,10 @@ fun patchSdkDex(bytes: ByteArray): ByteArray {
     // 表现为 2~3 秒静音）。定点把窗口常量 2000ms 改成 500ms，配合 app 侧 600ms 的快速
     // 补闩，恢复压到 1 秒内。
     patchAudioLossIgnoreWindow(out)
+    // #2 Unisoc SC9863A（Android 10）「重新打开车机」：UCarAdapter init 等 ShareLink 绑定
+    // 写死 3000ms，慢芯片 bindService→连接回调 ~3.15s 刚好超时 → init 判失败、服务才连上，
+    // SDK 未就绪 + 兜底广播序列号不一致 → 手机当成两个会话。放宽到 10000ms。
+    patchShareLinkInitTimeout(out)
     // 0.8.9 实测发现快速补闩会点燃与微车流的焦点拉锯战（LOSS→GAIN→再 LOSS 每 0.4~3 秒
     // 一轮，音乐一卡一卡）。终极解法：音乐流彻底不依赖焦点——丢焦点时不再清 mHasFocus
     //（写入门禁保持放行）、不再暂停本地播放器。拉锯战即使发生也完全无感；SDK 误以为
@@ -1247,6 +1258,78 @@ fun patchAudioLossIgnoreWindow(out: ByteArray) {
         out[site + 3] = 0x01
     }
     logger.lifecycle(">>> SDK dex: AudioPlayerMgr 丢帧窗口 2000ms -> 500ms (${sites.size} 处 const/16)（OPPO 分支 10000ms 不变）")
+}
+
+/**
+ * ShareLink 绑定超时放宽（#2 Unisoc SC9863A / Android 10「重新打开车机」）。
+ *
+ * UCarAdapter 的 init lambda 在 initConnectProxy() 发起 ShareLinkService 绑定后，用
+ * mShareLinkLatch.await(3000ms) 等 onShareLinkServiceConnected。低端慢芯片 bindService→
+ * 连接回调实测 ~3.15s，刚好踩过写死的 3 秒窗口：init 判 ERROR_INIT_FAILED，服务却在
+ * ~140ms 后才连上 → SDK 未真正就绪、兜底广播序列号与 SDK 不一致，手机当成两个会话，
+ * 一直「重新打开车机」。定点把 const-wide/16 vAA, #3000（16 xx B8 0B）改成 #10000
+ * （16 xx 10 27）。10000 仍在 16 位有符号范围，指令长度/寄存器不变 → 零偏移变化。
+ * 定位按 class/name 查表 + 方法体内字面量全模式，SDK 换版本直接报错。
+ */
+fun patchShareLinkInitTimeout(out: ByteArray) {
+    val strOff = dexU32(out, 0x3C).toInt()
+    val strSize = dexU32(out, 0x38).toInt()
+    val typeOff = dexU32(out, 0x44).toInt()
+    val typeSize = dexU32(out, 0x40).toInt()
+    val methOff = dexU32(out, 0x5C).toInt()
+    val methSize = dexU32(out, 0x58).toInt()
+    fun strIdx(s: String): Int {
+        for (i in 0 until strSize) if (dexString(out, strOff, i) == s) return i
+        return -1
+    }
+    val latchDesc = strIdx("Ljava/util/concurrent/CountDownLatch;")
+    val awaitName = strIdx("await")
+    require(latchDesc >= 0 && awaitName >= 0) {
+        "SDK dex 缺少 CountDownLatch.await 补丁所需字符串（SDK 版本变了？）"
+    }
+    fun typeIdx(desc: Int): Int {
+        for (i in 0 until typeSize) if (dexU32(out, typeOff + 4 * i).toInt() == desc) return i
+        return -1
+    }
+    val latchType = typeIdx(latchDesc)
+    require(latchType >= 0) { "SDK dex 缺少 CountDownLatch type_id" }
+    // await 有两个重载（await()V / await(J,TimeUnit)Z），都收进来；目标调用点回溯到 3000 的那个唯一。
+    val awaitIds = mutableListOf<Int>()
+    for (i in 0 until methSize) {
+        val o = methOff + 8 * i
+        if (dexU16(out, o) == latchType && dexU32(out, o + 4).toInt() == awaitName) awaitIds += i
+    }
+    require(awaitIds.isNotEmpty()) { "SDK dex 未找到 CountDownLatch.await method_id" }
+    // 全 dex 扫 invoke-virtual {..}, await：6e xx <lo> <hi> xx xx；回溯前 12 字节找
+    // const-wide/16 vAA, #3000（16 xx B8 0B）。init lambda 的 await(3000ms) 是唯一命中。
+    val sites = mutableListOf<Int>()
+    for (aid in awaitIds) {
+        val lo = aid and 0xFF
+        val hi = (aid ushr 8) and 0xFF
+        var i = 0
+        while (i + 6 <= out.size) {
+            if ((out[i].toInt() and 0xFF) == 0x6E &&
+                (out[i + 2].toInt() and 0xFF) == lo && (out[i + 3].toInt() and 0xFF) == hi) {
+                val from = maxOf(0, i - 12)
+                var j = from
+                while (j + 4 <= i) {
+                    if ((out[j].toInt() and 0xFF) == 0x16 &&
+                        (out[j + 2].toInt() and 0xFF) == 0xB8 && (out[j + 3].toInt() and 0xFF) == 0x0B) {
+                        sites += j
+                    }
+                    j++
+                }
+            }
+            i++
+        }
+    }
+    require(sites.size == 1) {
+        "SDK dex await(3000ms) 调用点命中 ${sites.size} 个（应为 1，SDK 版本变了？）"
+    }
+    val site = sites[0]
+    out[site + 2] = 0x10.toByte()   // 10000 = 0x2710
+    out[site + 3] = 0x27
+    logger.lifecycle(">>> SDK dex: UCarAdapter ShareLink init 超时 3000ms -> 10000ms (const-wide/16 site=0x${site.toString(16)})")
 }
 
 /**

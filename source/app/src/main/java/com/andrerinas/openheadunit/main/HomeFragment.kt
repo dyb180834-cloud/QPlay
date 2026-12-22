@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -35,6 +36,7 @@ import com.andrerinas.openheadunit.carplay.CarPlayRuntime
 import com.andrerinas.openheadunit.connection.IcocaBridge
 import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.LogExporter
 import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.ScreenOrientationLock
@@ -151,6 +153,114 @@ class HomeFragment : Fragment() {
         } else {
             aoaResidueLogged = false
         }
+    }
+
+    /**
+     * debug 全量日志包专用（正式包 BuildConfig.DEBUG=false，整段不执行）：
+     * 1. 强制日志来源=LOGCAT、级别=VERBOSE，开局即启动全量 logcat 采集（所有 tag，含蓝牙栈/P2P/异常消息）；
+     * 2. LogExporter.unlimitedRestarts=true，扛住某些 ROM 反复杀 logcat（exit=1）；
+     * 3. 首页置顶一个「导出全量日志」按钮：停采集→落盘→恢复采集→分享，群友无 adb 也能一键发日志。
+     * 日志默认落在 Android/data/com.qplay.app/files（文件管理器可达）。
+     */
+    /**
+     * 自定义投屏 DPI：只允许纯数字输入，范围 120–640（SDK UCarConfig.setDpi 硬校验 120..640，
+     * 超界会抛 InvalidParameterException，所以这里先挡住）。保存后下次连接生效。
+     */
+    private fun showCustomDpiDialog(
+        btn: com.google.android.material.button.MaterialButton,
+        refreshDpiLabel: () -> Unit
+    ) {
+        val ctx = requireContext()
+        val current = app.settings.castDpi
+        val input = android.widget.EditText(ctx).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(
+                android.text.InputFilter.LengthFilter(3),
+                android.text.InputFilter { src, _, _, _, _, _ ->
+                    val sb = StringBuilder()
+                    for (c in src) if (c.isDigit()) sb.append(c)
+                    sb.toString()
+                }
+            )
+            hint = "120–640"
+            setText(if (current in 120..640) current.toString() else "")
+            setSelection(text.length)
+        }
+        MaterialAlertDialogBuilder(ctx, R.style.DarkAlertDialog)
+            .setTitle("自定义 DPI（120–640）")
+            .setView(input)
+            .setPositiveButton("确定") { _, _ ->
+                val raw = input.text?.toString()?.trim() ?: ""
+                val v = raw.toIntOrNull()
+                if (v == null || v < 120 || v > 640) {
+                    Toast.makeText(ctx, "请输入 120–640 之间的整数", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                if (app.settings.castDpi != v) {
+                    app.settings.castDpi = v
+                    AppLog.i("Home: 投屏 DPI → $v（自定义，下次连接生效）")
+                    refreshDpiLabel()
+                }
+                Toast.makeText(ctx, "已保存，断开重连后生效", Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** 首页底部提示：可在设置页选择车型（设备 profile）。仅追加一次（tag 去重）。 */
+    private fun addProfileHint(view: View) {
+        val root = view.findViewById<LinearLayout>(R.id.home_root) ?: return
+        if (root.findViewWithTag<View>("profile_hint") != null) return
+        val tv = TextView(requireContext()).apply {
+            tag = "profile_hint"
+            text = getString(R.string.home_profile_hint)
+            setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
+            textSize = 13f
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(8))
+        }
+        root.addView(
+            tv,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+    }
+
+    private fun setupDebugFullLog(view: View) {
+        val ctx = requireContext().applicationContext
+        app.settings.logSource = Settings.LogSource.LOGCAT
+        app.settings.exporterLogLevel = LogExporter.LogLevel.VERBOSE
+        app.settings.exporterCaptureEnabled = true
+        LogExporter.unlimitedRestarts = true
+        if (!LogExporter.isCapturing) {
+            LogExporter.startCapture(ctx, LogExporter.LogLevel.VERBOSE)
+        }
+        val root = view.findViewById<LinearLayout>(R.id.home_root) ?: return
+        val btn = Button(requireContext()).apply {
+            text = "导出全量日志（debug）"
+            isAllCaps = false
+            setOnClickListener {
+                val c = requireContext()
+                LogExporter.stopCapture()
+                val f = LogExporter.saveLogToPublicFile(c.applicationContext, LogExporter.LogLevel.VERBOSE)
+                LogExporter.startCapture(c.applicationContext, LogExporter.LogLevel.VERBOSE)
+                if (f != null) {
+                    Toast.makeText(c, "日志已导出：${f.absolutePath}", Toast.LENGTH_LONG).show()
+                    LogExporter.shareLogFile(c, f)
+                } else {
+                    Toast.makeText(c, "导出失败：暂无日志，请先复现问题", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        root.addView(
+            btn, 0,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
     }
 
     // ------------------------------------------------------------------
@@ -428,13 +538,13 @@ class HomeFragment : Fragment() {
         val selected = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_background))
         val normal = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_text))
         view?.findViewById<Button>(R.id.mode_hicar)?.let { button ->
-            button.backgroundTintList = if (on) accent else surface
+            ViewCompat.setBackgroundTintList(button, if (on) accent else surface)
             button.setTextColor(if (on) selected else normal)
         }
         if (on) {
             listOf(R.id.mode_carlink, R.id.mode_carlife, R.id.mode_carplay).forEach { id ->
                 view?.findViewById<Button>(id)?.let {
-                    it.backgroundTintList = surface
+                    ViewCompat.setBackgroundTintList(it, surface)
                     it.setTextColor(normal)
                 }
             }
@@ -1512,7 +1622,7 @@ class HomeFragment : Fragment() {
         ).forEach { (id, m) ->
             view?.findViewById<Button>(id)?.let { button ->
                 val on = m == mode
-                button.backgroundTintList = if (on) accent else surface
+                ViewCompat.setBackgroundTintList(button, if (on) accent else surface)
                 button.setTextColor(if (on) selected else normal)
             }
         }
@@ -1564,13 +1674,17 @@ class HomeFragment : Fragment() {
     private fun updateIpAddress() {
         val root = view ?: return
         val ip = com.andrerinas.openheadunit.utils.NetworkAddresses.stationIpv4(requireContext())
+        val port = com.qplay.app.AdbPort.resolve()
         root.findViewById<TextView>(R.id.home_ip_address)?.text =
             if (ip.isNullOrBlank()) getString(R.string.home_ip_unavailable)
-            else getString(R.string.home_ip_address, ip)
+            else getString(R.string.home_ip_address, ip, port)
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {
         applyResponsiveLayout(view)
+        addProfileHint(view)
+        // debug 全量日志包：开局即全量 logcat 采集 + 首页一键导出（正式包不执行）。
+        if (com.andrerinas.openheadunit.BuildConfig.DEBUG) setupDebugFullLog(view)
         updateIpAddress()
         // 首页左上角：品牌名后直接跟版本号（0.2.9.6 用户要求，便于一眼确认装的是哪版）。
         view.findViewById<TextView>(R.id.version_label)?.text =
@@ -1609,12 +1723,10 @@ class HomeFragment : Fragment() {
                 if (app.settings.usbLinkPreferred == wantUsb) return@addOnButtonCheckedListener
                 app.settings.usbLinkPreferred = wantUsb
                 AppLog.i("Home: 连接方式 Tab → ${if (wantUsb) "USB 有线" else "无线"}（严格互斥：断开当前连接并切换通道）")
-                // 建网 Tab 只在无线档有意义，切 USB 时收起。
-                view?.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility =
-                    if (wantUsb) View.GONE else View.VISIBLE
-                // 热点配置区跟随建网 Tab：有线档不显示。
-                view?.findViewById<View>(R.id.carlink_hotspot_config)?.visibility =
-                    if (wantUsb) View.GONE else View.VISIBLE
+                // 建网 Tab / 热点配置区的可见性统一交给 applyModeVisibility（与建网 Tab 同一口径）。
+                // 之前这里切回无线时无条件把热点配置区设为 VISIBLE，导致 WLAN 直连下也会弹出
+                // 热点名称/密码框；现在只有当前建网方式是「车机热点(ap)」才显示。
+                applyModeVisibility(currentMode)
                 app.icocaBridge.switchLinkChannel(wantUsb)
                 updateGuideCard()
                 // CarLife 之前完全没接这个 Tab：切了链路 CarLife 会话照旧跑在旧链路上，
@@ -1748,25 +1860,35 @@ class HomeFragment : Fragment() {
             }
             refreshDpiLabel()
             btn.setOnClickListener {
-                val options = arrayOf("自动", "120", "140", "160", "180", "200", "240")
+                val presets = arrayOf("自动", "120", "140", "160", "180", "200", "240")
+                val customLabel = "自定义…"
+                val options = presets + customLabel
                 val current = app.settings.castDpi
-                val idx = if (current == 0) 0 else options.indexOf(current.toString()).coerceAtLeast(1)
+                val idx = when {
+                    current == 0 -> 0
+                    else -> presets.indexOf(current.toString()).takeIf { it >= 0 } ?: (options.size - 1)
+                }
                 MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
                     .setTitle(R.string.cast_dpi_quick)
                     .setSingleChoiceItems(options, idx) { dialog, which ->
-                        val v = if (which == 0) 0 else options[which].toInt()
-                        if (app.settings.castDpi == v) return@setSingleChoiceItems
-                        app.settings.castDpi = v
-                        AppLog.i("Home: 投屏 DPI → ${if (v == 0) "自动" else v.toString()}（下次连接生效）")
-                        refreshDpiLabel()
-                        // DPI 在 SDK init 时灌进 UCarConfig：改动会触发重连时的完整重 init，
-                        // 提示用户重连即可生效（不用重启应用）。
-                        Toast.makeText(
-                            requireContext(),
-                            "已保存，断开重连后生效",
-                            Toast.LENGTH_LONG
-                        ).show()
                         dialog.dismiss()
+                        if (which == options.size - 1) {
+                            showCustomDpiDialog(btn) { refreshDpiLabel() }
+                        } else {
+                            val v = if (which == 0) 0 else options[which].toInt()
+                            if (app.settings.castDpi != v) {
+                                app.settings.castDpi = v
+                                AppLog.i("Home: 投屏 DPI → ${if (v == 0) "自动" else v.toString()}（下次连接生效）")
+                                refreshDpiLabel()
+                                // DPI 在 SDK init 时灌进 UCarConfig：改动会触发重连时的完整重 init，
+                                // 提示用户重连即可生效（不用重启应用）。
+                                Toast.makeText(
+                                    requireContext(),
+                                    "已保存，断开重连后生效",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     }
                     .show()
             }
@@ -1909,15 +2031,15 @@ class HomeFragment : Fragment() {
             val hotspotOn = hotspotState == com.qplay.app.HotspotState.ENABLED
             when {
                 carHotspotMode && hotspotOn -> {
-                    notice.setText(R.string.hotspot_ap_on_notice)
+                    notice.text = getString(R.string.hotspot_ap_on_notice) + "\n" + getString(R.string.hotspot_ap_guide)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_ok))
                 }
                 carHotspotMode && hotspotState == com.qplay.app.HotspotState.UNKNOWN -> {
-                    notice.setText(R.string.hotspot_ap_unknown_notice)
+                    notice.text = getString(R.string.hotspot_ap_unknown_notice) + "\n" + getString(R.string.hotspot_ap_guide)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
                 }
                 carHotspotMode -> {
-                    notice.setText(R.string.hotspot_ap_off_notice)
+                    notice.text = getString(R.string.hotspot_ap_off_notice) + "\n" + getString(R.string.hotspot_ap_guide)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
                 }
                 !app.settings.usbLinkPreferred && hotspotOn -> {

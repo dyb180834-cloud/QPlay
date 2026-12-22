@@ -135,6 +135,18 @@ class CarlifePlusLink {
     @Volatile
     private var peerHint: String? = null
 
+    /**
+     * r4：常见手机热点网关地址。车机连手机热点时网关就是对端，但个别 ROM 的
+     * LinkProperties 会给出 0.0.0.0 让 [LanPeers.gateway] 拿不到值，
+     * 这时按这张表直接敲一遍，比盲扫 254 个地址快得多也更稳。
+     */
+    private val COMMON_HOTSPOT_GATEWAYS = listOf(
+        "192.168.43.1",   // 多数安卓热点（含 ColorOS/ColorOS 系）
+        "172.20.10.1",    // iPhone 个人热点
+        "192.168.137.1",  // Windows 热点
+        "192.168.0.1",    // 通用路由器/部分定制 ROM
+    )
+
     /** 已经确定的对端地址；找到一次就一直用它，直到成功建成链。 */
     @Volatile
     private var peerHost: String? = null
@@ -849,17 +861,58 @@ class CarlifePlusLink {
                     + " (Car+ is running here), so " + PeerPick.SELF + " is a candidate too")
         }
         val hint = peerHint
+        // ★ r4：「车机连手机热点」这条拓扑下，手机就是网关，探到它就直接建链，
+        //   不用扫 254 个地址。但热点刚连上时网关常有一两秒没通（DHCP 收尾、
+        //   手机端 7240 还没监听），单次探测会把最好的线索误杀 → 这里连探 3 轮。
+        val localIps = LanPeers.localV4().mapNotNull { it.hostAddress }
+        if (scan == 1) {
+            CpLog.i("CarLife+", "Peer mode: local=" + localIps + " gateway=" + hint
+                    + " cmdPort=" + cmdPort)
+        }
+        val tries = ArrayList<String>()
         if (hint != null) {
-            notifyState("正在探测 " + hint + "…", 0, CHANNEL_COUNT)
-            if (LanPeers.open(hint, cmdPort)) {
-                CpLog.i("CarLife+", "Peer mode: the gateway " + hint + " has " + cmdPort
-                        + " open, using it as the peer")
-                peerHost = hint
-                return hint
+            tries.add(hint)
+        }
+        // 网关读不到（个别 ROM 只给 0.0.0.0）时，直接试常见热点网关地址：
+        // 安卓 192.168.43.1 / iPhone 172.20.10.1 / 老安卓 192.168.137.1 / 通用 192.168.0.1。
+        for (g in COMMON_HOTSPOT_GATEWAYS) {
+            if (g != hint) {
+                tries.add(g)
             }
-            CpLog.i("CarLife+", "Peer mode: the gateway " + hint + " does not answer on "
-                    + cmdPort + ", scanning the local /24 instead")
-        } else {
+        }
+        for (i in tries.indices) {
+            val host = tries[i]
+            val isGateway = host == hint
+            val attempts = if (isGateway) 3 else 1
+            if (isGateway) {
+                notifyState("正在探测 " + host + "…", 0, CHANNEL_COUNT)
+            }
+            for (attempt in 1..attempts) {
+                if (!running) {
+                    return null
+                }
+                if (LanPeers.open(host, cmdPort)) {
+                    CpLog.i("CarLife+", "Peer mode: " + (if (isGateway) "the gateway " else "")
+                            + host + " has " + cmdPort + " open, using it as the peer")
+                    peerHost = host
+                    return host
+                }
+                if (attempt < attempts) {
+                    CpLog.i("CarLife+", "Peer mode: gateway " + host + " silent on " + cmdPort
+                            + " (attempt " + attempt + "/" + attempts + "), retrying")
+                    try {
+                        Thread.sleep(400L)
+                    } catch (ignored: InterruptedException) {
+                        return null
+                    }
+                }
+            }
+            if (isGateway) {
+                CpLog.i("CarLife+", "Peer mode: the gateway " + host + " does not answer on "
+                        + cmdPort + ", scanning the local /24 instead")
+            }
+        }
+        if (hint == null) {
             CpLog.i("CarLife+", "Peer mode: no gateway on the current network, scanning "
                     + "the local /24 for an open " + cmdPort)
         }

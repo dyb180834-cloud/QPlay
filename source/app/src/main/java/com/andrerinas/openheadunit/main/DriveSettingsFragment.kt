@@ -78,6 +78,36 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
 
         bindFloatingBallSwitch(view)
         bindProjectionSwipeSwitch(view)
+        bindDeviceProfile(view)
+    }
+
+    /** 车型选择（设备 profile）：点击弹单选（自动 / 通用 / TS7），选中后立即写入并刷新副标题。 */
+    private fun bindDeviceProfile(view: View) {
+        val ctx = context ?: return
+        val valueView = view.findViewById<android.widget.TextView>(R.id.da_device_profile_value)
+        fun refresh() {
+            valueView?.text = com.qplay.app.DeviceProfiles.currentLabel(ctx)
+        }
+        refresh()
+        view.findViewById<View>(R.id.da_device_profile)?.setOnClickListener {
+            val c = context ?: return@setOnClickListener
+            val ids = mutableListOf(com.qplay.app.DeviceProfiles.AUTO)
+            val labels = mutableListOf("自动检测")
+            com.qplay.app.DeviceProfiles.ALL.forEach { p ->
+                ids.add(p.id)
+                labels.add(p.displayName)
+            }
+            val currentIndex = ids.indexOf(com.qplay.app.DeviceProfiles.selectedId(c)).coerceAtLeast(0)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(c, R.style.DarkAlertDialog)
+                .setTitle(R.string.device_profile)
+                .setSingleChoiceItems(labels.toTypedArray(), currentIndex) { dialog, which ->
+                    com.qplay.app.DeviceProfiles.setSelected(c, ids[which])
+                    Toast.makeText(c, "已选择车型：${labels[which]}（下次连接/重启生效）", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                    refresh()
+                }
+                .show()
+        }
     }
 
     private fun bindProjectionSwipeSwitch(view: View) {

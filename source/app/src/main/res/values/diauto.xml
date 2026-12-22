@@ -45,7 +45,7 @@
     <string name="hotspot_ap_on_notice">Car hotspot mode: the hotspot is ON. No manual join needed - just tap Connect. Keep it on, and pin it with the hotspot control tool if possible.</string>
     <!-- 首页车机 IP（iCAR03，2026-11-28）：WiFi 站点 IP + adb 端口 5555，免用其他工具查地址。 -->
     <string name="home_ip_label">HEAD UNIT IP · ADB PORT</string>
-    <string name="home_ip_address">%1$s:5555</string>
+    <string name="home_ip_address">%1$s:%2$d</string>
     <string name="home_ip_unavailable">No WiFi connection</string>
     <!-- QQ 群（0.7.12 用户要求）：显示在首页 ADB 端口下面，报障/交流用。 -->
     <string name="home_qq_group">QQ group: 1135896563</string>
@@ -53,8 +53,9 @@
     <string name="home_log_guide">Can not connect? Open Settings -> View device info and copy/share the report (it includes the last connection log), then post it in the group.</string>
     <!-- 手机连接指南（iCAR03，2026-11-28）：OPPO/通用 + 小米 CarWith。 -->
     <string name="home_carlink_guide">PHONE SETUP GUIDE</string>
-    <string name="home_carlink_oppo">OPPO wireless: Car+ supports Wi-Fi Direct only (no car hotspot). Turn on phone Bluetooth -> pair with the car -> turn the car hotspot OFF -> pick the car in Car+.</string>
+    <string name="home_carlink_oppo">OPPO wireless (WLAN Direct recommended): turn on phone Bluetooth → pair with the car → turn the car hotspot OFF → pick this car in Car+. If WLAN Direct is unstable on some units, try Vehicle hotspot instead.</string>
     <string name="home_carlink_xiaomi">Xiaomi CarWith: enable it in Settings -> Connection &amp; sharing -> pair with the car over Bluetooth -> turn the car hotspot OFF (Wi-Fi Direct) -> connect.</string>
+    <string name="hotspot_ap_guide">Car hotspot guide: turn off the head unit Wi-Fi first, then enable the hotspot in system settings; use a simple hotspot name (e.g. 123) and a password of 8+ characters (e.g. 123456789); then enter the same name and password under Vehicle hotspot in QPlay. Note: do NOT join this hotspot from your phone and do NOT enter its password there — the hotspot is for the head unit only; joining it from the phone prevents the head unit from connecting.</string>
     <string name="home_carlink_all_android">Every Android phone (OPPO included) can connect over USB; for wireless, follow the steps below.</string>
     <!-- 0.7.14: wired guide - use the car's USB data port; the phone's USB popup confirms a valid data connection. -->
     <string name="home_carlink_wired">Wired: with a data cable, plug the phone into a USB data port of the car. Charge-only ports carry no data and will not connect.</string>

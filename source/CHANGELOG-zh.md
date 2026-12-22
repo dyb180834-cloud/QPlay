@@ -1,3 +1,24 @@
+# QPlay 0.9.2（iCAR03 fork）— 2026-12-21
+
+汇总 0.9.1 之后的全部改动：
+
+- **修 4.4(Dalvik) 启动即崩**：代码用 java.time/stream 但没开 core-library desugaring，API19 类不存在 → NoClassDefFoundError。开启 `isCoreLibraryDesugaringEnabled` + `desugar_jdk_libs:2.0.4`，java.time/stream/Optional 脱糖到 4.1+ 可用。
+- **修 4.4 黑屏（API21+ 崩溃）**：`Build.SUPPORTED_ABIS`（API21+）直引 → `AbiCompat`（低版本回退 CPU_ABI/CPU_ABI2），覆盖 IccoaManager.start 日志、CrashCollector 报告拼装（此前报告页也因此弹不出）、FallbackBleAdvertiser、CodecPicker；普通 Button 的 `setBackgroundTintList`（API21+）→ `ViewCompat.setBackgroundTintList`。崩溃收集器提前到 attachBaseContext，报告页附启动标记。
+- **修低端车机 CarLink init 超时（#2 Unisoc SC9863A / Android 10「重新打开车机」）**：SDK 的 ShareLink 绑定等待写死 3000ms，慢芯片实测 ~3.15s 才连上 → init adapter failed，兜底广播序列号与 SDK 不一致、手机当成两个会话。dex 补丁把 3000ms 放宽到 10000ms。
+- **修 Android 14+ 上 CarLife 初始化异常**：CarLife SDK PreferenceUtil 用 MODE_WORLD_READABLE/WRITEABLE（API34 已移除）→ SecurityException；按 API 分支，34+ 用 MODE_PRIVATE，低版本保留跨进程 flag。
+- **CarLife 无线连接更稳**：接上 peer hint 并解析所连 Wi-Fi 网关（车机连手机热点时先探网关，省掉 /24 盲扫）；网关探测重试 3 次 + 常见热点网关（192.168.43.1 / 172.20.10.1 / 192.168.137.1 / 192.168.0.1）兜底。
+- **ICCOA 投屏页全屏/边距**：改走 `SystemUI.apply`，尊重「全屏模式」与「屏幕边距」设置（修 issue #5：顶部系统栏不隐藏、触摸整体下移一个栏高）。
+- **设备 Profile 层（通用 + TS7 SC7731E）**：设置根页新增「车型选择」（自动检测 / 通用 / TS7），首页底部提示可到设置选择车型。TS7 profile：帧率默认 30、编码默认 H.264、CarLife 默认无线、分辨率档只降不升、锁定配对码、P2P 自愈（启动确保 Wi-Fi + 失败清残留组）、P2P 连续失败自动改用车机热点(AP)。优先级：用户显式设置 > profile 默认 > 通用默认。
+- **修投屏 DPI 设置无效**：SDK 的 screenInfo(W_H_dpi) 与 realDpi 都取 UCarConfig.realDpi，原先手动 DPI 只改 dpi 不改 realDpi（手机仍按物理密度算）→ 手动档同步 realDpi。首页 DPI 档位新增「自定义…」：纯数字输入，范围 120–640（SDK 硬校验）。
+- **设置页清理**：删除已被取代的孤立旧 SettingsFragment + 导航图 action + 根页无意义的「通用设置」标题。
+- **修有线→无线切回时误弹热点配置框**：切回无线统一走 `applyModeVisibility`，只有建网方式是「车机热点」才显示热点名称/密码框。
+- **指南文案**：OPPO 无线改为推荐 WLAN 直连（个别车机 WLAN 直连不稳可改用车机热点）；新增车载热点使用指南（先关车机 Wi-Fi → 开热点 → 简单名称/8 位以上密码 → 填进 QPlay；手机不要连该热点也不要填其密码）。
+- **首页车机 IP 的 ADB 端口不再写死 5555**：优先读 `service.adb.tcp.port` / `persist.adb.tcp.port`（传统 adb 网络模式），读不到回退 5555；Android 11+ 无线调试的动态端口普通应用读不到，仅能回退（设备信息报告显示 adbPort）。
+
+# QPlay 0.9.1（iCAR03 fork）— 2026-12-21
+
+- **修复部分车机 CarLink init 失败（ccd 证书路径）**：`setCcdFilePath("ccd.data")` 是相对路径，SDK 用 `new File(相对进程CWD)` 判断，老车机（如 Freescale i.MX）CWD 不固定判「ccd file path is invalid」→ init adapter failed。改为启动时把 assets/ccd.data 提取到 filesDir 并传绝对路径，确定可读；兜底广播反射读证书同用绝对路径。
+
 # QPlay 0.9（iCAR03 fork）— 2026-12-20
 
 自 0.8.22 以来的全部改动汇总：

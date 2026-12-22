@@ -28,6 +28,14 @@ object LogExporter {
     private const val MAX_RESTARTS = 5
 
     /**
+     * debug 全量日志包专用：某些车机 ROM（如 Unisoc SC9863A/An10）的 logd 会反复杀掉 logcat
+     * 子进程（exit=1），5 次上限几十秒就耗尽，后半程断连全程无日志。置 true 后无限重启，
+     * 保证整段复现过程都有全量日志。正式包保持 false。
+     */
+    @Volatile
+    var unlimitedRestarts: Boolean = false
+
+    /**
      * Ceiling for one capture file. Sits under [LogFilesHelper]'s 50 MB budget for the whole
      * directory, so a single runaway capture cannot consume it.
      */
@@ -125,7 +133,7 @@ object LogExporter {
                 }
 
                 // the read loop ended — logcat process died or was intentionally stopped
-                if (captureProcess === process && captureRestarts < MAX_RESTARTS) {
+                if (captureProcess === process && (unlimitedRestarts || captureRestarts < MAX_RESTARTS)) {
                     captureRestarts++
                     AppLog.w("Log capture process exited, restarting (attempt $captureRestarts/$MAX_RESTARTS)")
                     try { Thread.sleep(2000) } catch (_: InterruptedException) { return@Thread }

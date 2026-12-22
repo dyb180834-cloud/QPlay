@@ -13,7 +13,7 @@
     <string name="hotspot_ap_on_notice">车载热点模式：热点已开启。手机无需手动连接，点「连接」即可；请保持热点开启，建议用热点控制工具固定热点。</string>
     <!-- 首页车机 IP（iCAR03，2026-11-28）：WiFi 站点 IP + adb 端口 5555，免用其他工具查地址。 -->
     <string name="home_ip_label">车机 IP · ADB 端口</string>
-    <string name="home_ip_address">%1$s:5555</string>
+    <string name="home_ip_address">%1$s:%2$d</string>
     <string name="home_ip_unavailable">未连接 WiFi</string>
     <!-- QQ 群（0.7.12 用户要求）：显示在首页 ADB 端口下面，报障/交流用。 -->
     <string name="home_qq_group">QQ 群：1135896563</string>
@@ -21,8 +21,9 @@
     <string name="home_log_guide">连不上？到「设置 → 查看设备信息」复制或分享报告（含最近连接日志），发到群里报障。</string>
     <!-- 手机连接指南（iCAR03，2026-11-28）：OPPO/通用 + 小米 CarWith。 -->
     <string name="home_carlink_guide">手机连接指南</string>
-    <string name="home_carlink_oppo">OPPO 无线：Car+ 只支持「Wi-Fi 直连」（不支持车机热点）。打开手机蓝牙 → 与车机配对 → 关闭车机热点 → 在 Car+ 中选择连接车机。</string>
+    <string name="home_carlink_oppo">OPPO 无线（推荐 WLAN 直连）：打开手机蓝牙 → 与车机配对 → 关闭车机热点 → 在 Car+ 里选择连接本车机。个别车机 WLAN 直连不稳时，也可改用「车机热点」。</string>
     <string name="home_carlink_xiaomi">小米 CarWith：到手机「设置 → 连接与提示」打开 → 与车机蓝牙配对 → 关闭车机热点（使用 Wi-Fi 直连）→ 即可使用。</string>
+    <string name="hotspot_ap_guide">车机热点使用指南：先把车机 Wi-Fi 关掉，再到系统设置里打开热点；把热点名称改简单些（如 123）、密码设 8 位以上（如 123456789）；然后回到 QPlay 的「车机热点」里填入同样的名称和密码。注意：手机不要连接这个热点，更不要填它的密码——热点由车机专用，手机连上反而会让车机连不上。</string>
     <string name="home_carlink_all_android">所有安卓手机（含 OPPO）都能用 USB 有线连接本车机；无线则按下方步骤。</string>
     <!-- 0.7.14 用户要求：有线指南——必须插车机 USB 数据口；手机弹出 USB 调试/文件共享才算有效连接，充电口不算。 -->
     <string name="home_carlink_wired">有线：用数据线把手机插到车机的 USB 数据口（只充电的口不通数据，连不上）。</string>

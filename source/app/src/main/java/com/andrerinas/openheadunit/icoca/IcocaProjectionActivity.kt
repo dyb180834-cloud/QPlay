@@ -178,7 +178,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
         // A projection session can run for a long time; never let the panel sleep mid-drive.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_icoca_projection)
-        hideSystemUi()
+        applySystemBars()
 
         val bridge = App.provide(this).icocaBridge
         this.bridge = bridge
@@ -619,23 +619,35 @@ class IcocaProjectionActivity : AppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemUi()
+        if (hasFocus) applySystemBars()
     }
 
-    @Suppress("DEPRECATION")
-    private fun hideSystemUi() {
-        window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            )
-        // iCAR03 的状态栏窗口是 DISPLAY_OVERLAY 类型，沉浸式 flag 压不住它的底色。
-        // 不显式设透明的话，SystemUI 在切页重绘时会按 AppTheme 的 colorPrimary
-        // (brand_teal #009688) 画一条 72px 绿条盖在投屏顶部，久了还会整屏铺开。
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+    /**
+     * 投屏页的系统栏与内容边距统一交给 [com.andrerinas.openheadunit.utils.SystemUI.apply]。
+     *
+     * 原来这里自己写死了一套 legacy 全屏 flag，带来两个后果（issue #5，sp7731e / Android 8.1）：
+     *
+     * 1. **设置里的「全屏模式」对本页无效**：用户选了「只藏状态栏」（有些 ROM 藏状态栏会连
+     *    触摸区一起算错）或「全面屏（含刘海）」，进投屏页依旧是这一组固定 flag。
+     * 2. **设置里的「屏幕边距」（insetTop 等）根本没人读**：而把内容整体让开一条，正是
+     *    「状态栏窗口压不住」这类车机 ROM 的唯一出路 —— 让开后 Surface 变小、SDK 的
+     *    display 基准跟着变小，画面与触摸坐标系才对得上（触摸偏移就是这两者不一致）。
+     *
+     * 统一入口还会把边距写进 HeadUnitScreenConfig、挂动态 inset 监听、按皮肤设系统栏图标
+     * 明暗，这些本页以前都没有。
+     *
+     * iCAR03 的状态栏窗口是 DISPLAY_OVERLAY 类型，沉浸式 flag 压不住它的底色；不显式设透明的话，
+     * SystemUI 在切页重绘时会按 AppTheme 的 colorPrimary (brand_teal #009688) 画一条 72px
+     * 绿条盖在投屏顶部，久了还会整屏铺开。所以全屏两档仍额外把两条系统栏刷成透明
+     * （[com.andrerinas.openheadunit.utils.SystemUI.apply] 只在非全屏档位设皮肤色）。
+     */
+    private fun applySystemBars() {
+        val root: View = findViewById(android.R.id.content)
+        val mode = App.provide(this).settings.fullscreenMode
+        com.andrerinas.openheadunit.utils.SystemUI.apply(window, root, mode)
+        val immersive = mode == com.andrerinas.openheadunit.utils.Settings.FullscreenMode.IMMERSIVE ||
+            mode == com.andrerinas.openheadunit.utils.Settings.FullscreenMode.IMMERSIVE_WITH_NOTCH
+        if (immersive && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             window.navigationBarColor = android.graphics.Color.TRANSPARENT

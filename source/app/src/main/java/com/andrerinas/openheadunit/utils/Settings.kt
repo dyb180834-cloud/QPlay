@@ -856,7 +856,7 @@ class Settings(private val context: Context) {
 
     /** 投屏帧率（15..60）。默认 60（iCAR03 实测可跑；低端车机可回 30 换音频余量）。 */
     var castFps: Int
-        get() = lowendPrefs.getInt("cast_fps", 60)
+        get() = lowendPrefs.getInt("cast_fps", com.qplay.app.DeviceProfiles.resolve(context).castFpsDefault)
         set(value) { lowendPrefs.edit().putInt("cast_fps", value.coerceIn(15, 60)).apply() }
 
     /**
@@ -870,7 +870,7 @@ class Settings(private val context: Context) {
 
     /** 投屏视频编码：true=H.265/HEVC（更省带宽），false=H.264。默认开，车机解码吃力可关。 */
     var castHevc: Boolean
-        get() = lowendPrefs.getBoolean("cast_hevc", true)
+        get() = lowendPrefs.getBoolean("cast_hevc", com.qplay.app.DeviceProfiles.resolve(context).castHevcDefault)
         set(value) { lowendPrefs.edit().putBoolean("cast_hevc", value).apply() }
 
     /**
@@ -1808,7 +1808,7 @@ class Settings(private val context: Context) {
      * 默认 true 保留 0.8.5 的 USB 有线行为，老用户升级后不会被静默切到无线。
      */
     var carlifeWired: Boolean
-        get() = prefs.getBoolean("carlife-wired", true)
+        get() = prefs.getBoolean("carlife-wired", com.qplay.app.DeviceProfiles.resolve(context).carlifeWiredDefault)
         set(value) = prefs.edit().putBoolean("carlife-wired", value).apply()
 
     // Whether the Native AA handshake opens with a WifiVersionRequest (Type 4), as real head units

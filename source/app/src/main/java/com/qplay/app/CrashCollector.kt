@@ -113,7 +113,7 @@ object CrashCollector {
         sb.append("time      : ").append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(now)).append('\n')
         sb.append("device    : ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
         sb.append("android   : ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
-        sb.append("abi       : ").append(Build.SUPPORTED_ABIS.joinToString(",")).append('\n')
+        sb.append("abi       : ").append(AbiCompat.abis().joinToString(",")).append('\n')
         sb.append("process64 : ").append(if (Build.VERSION.SDK_INT >= 23) android.os.Process.is64Bit() else false).append('\n')
         sb.append("thread    : ").append(thread.name).append('\n')
         val version = try {
