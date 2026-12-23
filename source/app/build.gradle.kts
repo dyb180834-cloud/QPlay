@@ -183,8 +183,8 @@ android {
         applicationId = "com.qplay.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 141
-        versionName = "0.9.2"
+        versionCode = 143
+        versionName = "0.9.4"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "QPlay-${versionName}_floating"

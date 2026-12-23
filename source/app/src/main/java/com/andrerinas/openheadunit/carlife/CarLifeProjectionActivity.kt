@@ -135,6 +135,7 @@ class CarLifeProjectionActivity : AppCompatActivity() {
         com.andrerinas.openheadunit.utils.ScreenOrientationLock.apply(this, projectionScope = true)
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_carlife_projection)
+        applySystemBars()
 
         surfaceView = findViewById(R.id.carlife_surface)
         surfaceView.holder.addCallback(surfaceCallback)
@@ -182,6 +183,29 @@ class CarLifeProjectionActivity : AppCompatActivity() {
                     AppLog.i("CarLifeProjection: state connected=${s.connected} progress=${s.progress} msg=${s.message}")
                 }
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applySystemBars()
+    }
+
+    /**
+     * 投屏页的系统栏与内容边距统一交给 [com.andrerinas.openheadunit.utils.SystemUI.apply]，
+     * 让「全屏模式」与「屏幕边距」设置对 CarLife 投屏页也真正生效（issue #5）。
+     * 之前本页没有任何全屏处理，导致顶部系统栏占位、画面被压到 1024×540、触摸坐标基准与实际画面不一致。
+     */
+    private fun applySystemBars() {
+        val root: View = findViewById(android.R.id.content)
+        val mode = App.provide(this).settings.fullscreenMode
+        com.andrerinas.openheadunit.utils.SystemUI.apply(window, root, mode)
+        val immersive = mode == com.andrerinas.openheadunit.utils.Settings.FullscreenMode.IMMERSIVE ||
+            mode == com.andrerinas.openheadunit.utils.Settings.FullscreenMode.IMMERSIVE_WITH_NOTCH
+        if (immersive && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
         }
     }
 

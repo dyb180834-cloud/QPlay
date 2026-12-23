@@ -1793,10 +1793,11 @@ class Settings(private val context: Context) {
      * <p>0.2.9 起这个键是**通道门禁的事实源**：`IccoaManager` 在每一条广播出口
      * （init 首次广播 / reAdvertise / 看门狗 / 兜底广播）都读它，true 时车机全程静默、
      * 只保留 USB 检测 —— 否则重启后广播恢复，小米 CarWith 又会把无线会话连回来。
-     * 默认 false = 无线。
+     * 默认 false = 无线；profile 可给机型默认（4.x 老车机默认有线，见
+     * [com.qplay.app.DeviceProfile.carlinkWiredDefault]），用户显式改过后以用户为准。
      */
     var usbLinkPreferred: Boolean
-        get() = prefs.getBoolean("usb-link-preferred", false)
+        get() = prefs.getBoolean("usb-link-preferred", com.qplay.app.DeviceProfiles.resolve(context).carlinkWiredDefault)
         set(value) = prefs.edit().putBoolean("usb-link-preferred", value).apply()
 
     /**

@@ -22,6 +22,8 @@ data class DeviceProfile(
     val castHevcDefault: Boolean = true,
     /** CarLife 默认通道：true=USB 有线，false=无线。 */
     val carlifeWiredDefault: Boolean = true,
+    /** CarLink 默认通道：true=USB 有线（无线承载不可用的老平台），false=无线。 */
+    val carlinkWiredDefault: Boolean = false,
     /** 分辨率档只降不升（面板长边已 ≤ 档位时保持原生，不上采样）。 */
     val resolutionNoUpscale: Boolean = false,
     /** 锁定配对码：重播不换码（用户手动刷新才换）。 */
@@ -64,7 +66,31 @@ object DeviceProfiles {
         apFailover = true,
     )
 
-    val ALL: List<DeviceProfile> = listOf(GENERIC, TS7)
+    /**
+     * Android 4.x 老车机（Dalvik，API < 20）。
+     *
+     * <p>2026-12-22 群友 4.4 台架（debug 全量日志）实测：无线三条承载全部不可用 ——
+     * ① BLE 广播：{@code BluetoothAdapter.getBluetoothLeAdvertiser} 是 API 21+ 方法，4.4
+     * 没有，SDK 与兜底广播都发不出任何帧；② Wi-Fi P2P：{@code WifiP2pService} 拿不到
+     * 通道（"Channel is null"），ShareLink Open 10 秒超时 → 10003 连败循环；
+     * ③ SoftAP：SDK 的 API&lt;30 老路径反射调用的是 API 26+ 才有的
+     * {@code IConnectivityManager.startTethering(int, ResultReceiver, boolean, String)}，
+     * 4.4 上必抛 NoSuchMethod。手机端「直连」弹不出配对码也是同一根因 —— 手机发现不了车。
+     *
+     * <p>故默认走 USB 有线（AOA）档：有线档自带「停广播 + 开 USB 检测」语义，正好掐掉
+     * 无意义的 10003 重试循环，插线即连。帧率 30、编码 H.264（老 SoC 无 HEVC 解码）、
+     * 分辨率不上采样（低性能面板）。无线键未被用户改过时生效；用户显式选过无线则尊重用户。
+     */
+    val LEGACY44 = DeviceProfile(
+        id = "legacy_android4x",
+        displayName = "老车机（Android 4.x Dalvik）",
+        castFpsDefault = 30,
+        castHevcDefault = false,
+        carlinkWiredDefault = true,
+        resolutionNoUpscale = true,
+    )
+
+    val ALL: List<DeviceProfile> = listOf(GENERIC, TS7, LEGACY44)
 
     fun selectedId(ctx: Context): String =
         ctx.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
@@ -84,6 +110,9 @@ object DeviceProfiles {
     }
 
     private fun autoDetect(): DeviceProfile? {
+        // Android 4.x（Dalvik）按系统版本一刀切，不认机型：这类车机型号千奇百怪，
+        // 而「API < 20」本身就意味着无线承载大概率不完整（见 LEGACY44 注释）。
+        if (Build.VERSION.SDK_INT < 20) return LEGACY44
         val hay = ((Build.MODEL ?: "") + " " + (Build.MANUFACTURER ?: "") + " " +
                 (Build.FINGERPRINT ?: "") + " " + (Build.BOARD ?: "")).lowercase()
         if (hay.contains("sc7731e") || hay.contains("sp7731e") || hay.contains("ts7")) return TS7

@@ -151,6 +151,16 @@ final class FallbackBleAdvertiser {
             return false;
         }
 
+        // getBluetoothLeAdvertiser 是 API 21+ 方法：4.x（Dalvik）上连这个入口都不存在，
+        // 不在这里先判版本就会抛 NoSuchMethodError（IccoaManager 的 catch 只是不让进程死，
+        // 日志上表现为一条反复出现的「兜底广播启动异常」）。2026-12-22 4.4 台架实测。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+            log("✗ 兜底广播跳过：Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT
+                    + ") 无 LE 广播 API（getBluetoothLeAdvertiser 需 API 21+）");
+            BleAdvertiseStatus.fallback("✗ 跳过：API<21 无 LE 广播能力", false);
+            return false;
+        }
+
         // 必须每次显式获取：stop() 会把字段置 null，而本类里没有任何其他赋值点 ——
         // 漏掉这一步时 startAdvertising() 永远落在 null 上（NPE，日志里表现为
         // 「兜底广播异常（可能缺 BLUETOOTH_ADVERTISE 权限）」）。注意 advertiser 为 null

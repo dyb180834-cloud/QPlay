@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
@@ -3244,11 +3245,38 @@ public class IccoaManager {
             log("USB 有线本机不可用（libusbio 加载失败）→ 跳过 enableUsbDeviceDetection");
             return;
         }
+        requestUsbPermissions();
         try {
             adapter.enableUsbDeviceDetection(true);
             log("✓ 已启用 USB 有线通道（enableUsbDeviceDetection(true)）：插上数据线即可尝试连接");
         } catch (Throwable t) {
             log("✗ enableUsbDeviceDetection 失败: " + t);
+        }
+    }
+
+    /**
+     * 4.4 上 SDK 的 AOA 扫描在 USB 权限未授予时调 getSerialNumber() 会抛 SecurityException，
+     * 导致 AOA 连接直接失败。这里在启用 SDK USB 检测前，先对所有已连接设备 requestPermission，
+     * 弹系统授权对话框；用户点允许后 UsbPlugMonitor 的 USB_PERMISSION 回调会触发 reconnectWired 重试。
+     */
+    private void requestUsbPermissions() {
+        try {
+            android.hardware.usb.UsbManager usbManager = (android.hardware.usb.UsbManager)
+                    appCtx.getSystemService(Context.USB_SERVICE);
+            if (usbManager == null) return;
+            for (android.hardware.usb.UsbDevice device : usbManager.getDeviceList().values()) {
+                if (usbManager.hasPermission(device)) continue;
+                android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(
+                        appCtx, 0,
+                        new Intent("android.hardware.usb.action.USB_PERMISSION"),
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+                usbManager.requestPermission(device, pi);
+                log("USB 权限请求: " + device.getDeviceName() + " (" +
+                        String.format(java.util.Locale.US, "%04x:%04x",
+                                device.getVendorId(), device.getProductId()) + ")");
+            }
+        } catch (Throwable t) {
+            log("USB 权限请求异常: " + t);
         }
     }
 
@@ -3261,7 +3289,8 @@ public class IccoaManager {
     private boolean usbLinkPreferred() {
         try {
             return appCtx.getSharedPreferences("settings", Context.MODE_PRIVATE)
-                    .getBoolean("usb-link-preferred", false);
+                    .getBoolean("usb-link-preferred",
+                            com.qplay.app.DeviceProfiles.resolve(appCtx).getCarlinkWiredDefault());
         } catch (Throwable t) {
             return false;
         }
