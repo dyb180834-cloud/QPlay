@@ -64,6 +64,10 @@
     <string name="cast_fps_quick">投訊幀率</string>
     <string name="cast_fps_30">30 幀</string>
     <string name="cast_fps_60">60 幀</string>
+    <string name="cast_codec_quick">視訊編碼</string>
+    <string name="cast_codec_h264">H.264</string>
+    <string name="cast_codec_h265">H.265</string>
+    <string name="cast_codec_changed">編碼已切換，重新連線後生效</string>
     <string name="da_legal">QPlay 是獨立的第三方開源專案，以 DiAuto Pro 與 Open Headunit 為基座，與比亞迪（BYD）、ICCOA、Google、小米、OPPO、vivo 及其商標持有者均無任何隸屬、授權或合作關係。ICCOA CarLink 是由小米、OPPO、vivo 聯合發起的車內互聯標準；小米 CarWith、OPPO Car+ 車聯與 vivo Jovi InCar 是它在手機側的三個前端，QPlay 則是它在車機側的獨立接收端。文中提及的名稱與商標歸各自所有者所有。本專案僅供學習與技術交流使用，請勿用於商業用途；使用所產生的一切後果由使用者自行承擔。</string>
     <string name="hotspot_ap_on_notice">車機熱點模式：熱點已開啟。手機無需手動連線，點「連接」即可；請保持熱點開啟，建議用熱點控制工具固定熱點。</string>
     <string name="hotspot_ap_off_notice">車機熱點模式：熱點尚未開啟。請先開啟並固定車機熱點（系統設定或熱點控制工具），再回來連線。</string>

@@ -519,6 +519,7 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility = View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = View.GONE
+        v.findViewById<View>(R.id.block_codec)?.visibility = View.GONE
         v.findViewById<View>(R.id.block_carlink_band)?.visibility = View.GONE
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = View.GONE
         v.findViewById<View>(R.id.hotspot_row)?.visibility = View.GONE
@@ -1527,6 +1528,8 @@ class HomeFragment : Fragment() {
                 ApReusePrefs.transport(requireContext()) == "ap") View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        // 编码档（2026-12-23）：与分辨率/帧率同为 CarLink 专属，CarLife/CarPlay 下收起。
+        v.findViewById<View>(R.id.block_codec)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_cast_dpi)?.visibility = if (carlink) View.VISIBLE else View.GONE
         // 频段块（2026-12-13）：与建网 Tab 同条件 —— 只在 CarLink 无线档有意义，
         // USB 档没有射频可调；但不再跟着「车机热点」档走，WLAN 直连同样要能选频段。
@@ -1849,6 +1852,22 @@ class HomeFragment : Fragment() {
                 if (app.settings.castFps == fps) return@addOnButtonCheckedListener
                 app.settings.castFps = fps
                 AppLog.i("Home: 投屏帧率 → ${fps}fps（下次连接生效）")
+                render(app.icocaBridge.state.value)
+            }
+        }
+        // 投屏视频编码快捷档（H.264/H.265，2026-12-23 Q104 车机 HEVC 解码失败黑屏）：
+        // castHevc 与分辨率同在 buildConfig/initSdk 阶段一次性读入，普通重连不会重建 config，
+        // 所以切档后同分辨率一样拆 SDK 强置重量（reinitForResolution），下次连接按新编码重建。
+        view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_codec_tabs)?.let { tabs ->
+            tabs.check(if (app.settings.castHevc) R.id.cast_codec_h265 else R.id.cast_codec_h264)
+            tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val hevc = checkedId == R.id.cast_codec_h265
+                if (app.settings.castHevc == hevc) return@addOnButtonCheckedListener
+                app.settings.castHevc = hevc
+                AppLog.i("Home: 投屏视频编码 → ${if (hevc) "H.265/HEVC" else "H.264"}（下次连接生效）")
+                app.icocaBridge.reinitForResolution()
+                Toast.makeText(requireContext(), R.string.cast_codec_changed, Toast.LENGTH_SHORT).show()
                 render(app.icocaBridge.state.value)
             }
         }

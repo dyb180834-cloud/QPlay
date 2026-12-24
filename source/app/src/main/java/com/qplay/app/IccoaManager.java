@@ -2516,10 +2516,10 @@ public class IccoaManager {
      */
     private void startAoaGuardThread() {
         Thread t = new Thread(() -> {
-            if (aoaGuard.restoreAoa()) {
+            if (aoaGuard.restoreAoaWithVerify()) {
                 enableUsbTransport();
             } else {
-                log("! AOA 恢复失败 → 不开 USB 检测（无线 CarLink 不受影响）");
+                log("! AOA 恢复失败或 poller 未存活 → 不开 USB 检测（无线 CarLink 不受影响）");
             }
         }, "aoa-guard");
         t.setDaemon(true);

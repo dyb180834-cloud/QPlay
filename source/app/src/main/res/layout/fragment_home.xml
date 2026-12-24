@@ -510,6 +510,56 @@
                 </com.google.android.material.button.MaterialButtonToggleGroup>
             </LinearLayout>
 
+            <!-- ── 视频编码档（H.264 / H.265），CarLink 专属 ──
+                 2026-12-23 Q104 车机 HEVC 解码失败黑屏：默认 H.265 在部分车机解不出来，
+                 只能改 cast_hevc 偏好。原来藏在设置里，跟分辨率/帧率一样提到启动页直接切。 -->
+            <LinearLayout
+                android:id="@+id/block_codec"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.1"
+                    android:text="@string/cast_codec_quick"
+                    android:textColor="@color/da_accent"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/cast_codec_tabs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:checkedButton="@id/cast_codec_h265"
+                    app:cornerRadius="16dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/cast_codec_h264"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/cast_codec_h264"
+                        android:textAllCaps="false"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/cast_codec_h265"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="@string/cast_codec_h265"
+                        android:textAllCaps="false"
+                        android:textSize="14sp" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+            </LinearLayout>
+
             <!-- ── 投屏逻辑 DPI（自动 / 手动档），CarLink 专属 ──
                  2026-12-20 用户要求：跟帧率一样放在启动页，常显可点。
                  手机按此值缩放 CarLink UI，调低排布更密、组件更多。 -->

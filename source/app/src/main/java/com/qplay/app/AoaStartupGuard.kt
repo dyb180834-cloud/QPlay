@@ -89,6 +89,40 @@ class AoaStartupGuard(
         }
     }
 
+    /**
+     * 补调后验证 AOAConnectThread 是否真正活着（反射读 mAOAConnectThread.isAlive）。
+     * 有车机（Android 7.1.2 NXP）上 startAOAConnectManager 返回后线程启动即退——
+     * receiver 注册成功但 poller 死了，插线事件无人处理，CarLink 有线永远认不到线。
+     */
+    fun aoaPollerAlive(): Boolean = try {
+        val mgrCls = Class.forName("com.ucar.connect.aoa.AOAConnectManager")
+        val mgr = mgrCls.getDeclaredMethod("getInstance").invoke(null)
+        val f = mgrCls.getDeclaredField("mAOAConnectThread")
+        f.isAccessible = true
+        (f.get(mgr) as? Thread)?.isAlive == true
+    } catch (t: Throwable) {
+        log.accept("poller 探测异常: ${t.javaClass.simpleName}")
+        false
+    }
+
+    /**
+     * 带验证的重试恢复：补调后确认 mAOAConnectThread 活着，否则间隔重试（线程启动即退的机型）。
+     * 最多 attempts 次，间隔 delayMs。返回 true = 最终确认 poller 存活。
+     */
+    @JvmOverloads
+    fun restoreAoaWithVerify(attempts: Int = 3, delayMs: Long = 800L): Boolean {
+        for (i in 1..attempts) {
+            if (!restoreAoa()) return false
+            if (aoaPollerAlive()) {
+                if (i > 1) log.accept("✓ AOA poller 第 ${i} 次补调后存活")
+                return true
+            }
+            log.accept("! AOA poller 未存活（第 $i/$attempts 次补调）→ 线程启动即退，间隔 ${delayMs}ms 重试")
+            try { Thread.sleep(delayMs) } catch (_: InterruptedException) { return false }
+        }
+        return aoaPollerAlive()
+    }
+
     companion object {
         /**
          * 生产入口（Java 侧唯一构造方式）：backend 用 action="" bind ShareLinkService，

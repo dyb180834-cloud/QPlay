@@ -103,6 +103,10 @@
     <string name="cast_fps_quick">帧率</string>
     <string name="cast_fps_30">30帧</string>
     <string name="cast_fps_60">60帧</string>
+    <string name="cast_codec_quick">视频编码</string>
+    <string name="cast_codec_h264">H.264</string>
+    <string name="cast_codec_h265">H.265</string>
+    <string name="cast_codec_changed">编码已切换，重新连接后生效</string>
     <string name="auto_resume_label">打断自动恢复</string>
     <string name="auto_resume_on">开（仅有线生效）</string>
     <string name="auto_resume_off">关</string>

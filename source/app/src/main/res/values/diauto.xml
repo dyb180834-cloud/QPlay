@@ -135,6 +135,10 @@
     <string name="cast_fps_quick">FPS</string>
     <string name="cast_fps_30">30fps</string>
     <string name="cast_fps_60">60fps</string>
+    <string name="cast_codec_quick">Video codec</string>
+    <string name="cast_codec_h264">H.264</string>
+    <string name="cast_codec_h265">H.265</string>
+    <string name="cast_codec_changed">Codec changed — reconnect to apply.</string>
     <string name="auto_resume_label">Auto resume</string>
     <string name="auto_resume_on">On (wired only)</string>
     <string name="auto_resume_off">Off</string>
