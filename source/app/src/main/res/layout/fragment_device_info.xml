@@ -15,6 +15,18 @@
         app:navigationIcon="@drawable/ic_arrow_back_white"
         app:navigationIconTint="@color/da_text" />
 
+    <!-- 协议分页（2026-12-24）：CarLink / CarPlay / HiCar 各一页，报障时切到对应协议截图即可。 -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/device_info_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/da_background"
+        app:tabGravity="fill"
+        app:tabIndicatorColor="@color/da_accent"
+        app:tabMode="fixed"
+        app:tabSelectedTextColor="@color/da_accent"
+        app:tabTextColor="@color/da_muted" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -66,9 +78,19 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
             android:minHeight="56dp"
             android:text="@string/device_info_refresh"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            app:cornerRadius="16dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/scan_device_info"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="56dp"
+            android:text="@string/device_info_qr"
             android:textAllCaps="false"
             android:textSize="15sp"
             app:cornerRadius="16dp" />
@@ -78,7 +100,6 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
             android:minHeight="56dp"
             android:text="@string/device_info_ble_self_test"
             android:textAllCaps="false"

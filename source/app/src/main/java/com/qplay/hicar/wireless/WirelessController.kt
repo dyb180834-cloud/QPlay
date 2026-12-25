@@ -104,7 +104,7 @@ import kotlinx.coroutines.flow.update
  * 用户点「开始无线连接」是扫码连接（新手机配对，配对过的手机扫码免输码）。被动等手机回连（「等已配对的手机回连」、BLE 广播）
  * 已不再自动进入，相关代码待删。
  *
- * WiFi（规则在 [WirelessNetworkPlan]）：车机开本地热点（[LocalHotspotOwner]，安卓 8.0 起才有，更早的车机用不了无线）。
+ * WiFi（规则在 [WirelessNetworkPlan]）：车机开热点（[LocalHotspotOwner]；安卓 8.0 起是本地热点，5.0~7.1 走旧的 setWifiApEnabled——2026-12-25 下探）。
  * 有连接在进行时就先把热点开好留着（车机主动回连要等车机连上手机的蓝牙控制通道之后才开，手机不在时不碰车机 WiFi），
  * 手机认证通过后直接用；连接结束就关（[syncHotspotStandby]），这期间车机自己的 WiFi 会被热点顶掉。
  * 「退出后恢复车机 WiFi」开着时，热点关掉后由 [wifiRestore] 把车机 WiFi 开回来（安卓 10 起改为提示车主）。
@@ -607,8 +607,9 @@ class WirelessController(
         }
     }
 
-    private fun granted(permission: String) =
-        ContextCompat.checkSelfPermission(app, permission) == PackageManager.PERMISSION_GRANTED
+    // WRITE_SETTINGS 是 appop 权限，checkSelfPermission 对它一律返回拒绝（见 WirelessPermissionCheck）；
+    // 2026-12-25 随无线闸门下探（安卓 5.0~7.1）改为统一走这里，否则 6~7.1 上已授权也会被判「缺权限」。
+    private fun granted(permission: String) = WirelessPermissionCheck.granted(app, permission)
 
     /** 开始不了：回到空闲，显示原因。 */
     private fun block(notice: WirelessNotice) {

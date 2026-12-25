@@ -91,9 +91,17 @@ sealed class WirelessNotice {
         override fun toString() = "BluetoothOff"
     }
 
-    /** 车机系统是安卓 8.0 以下，没有本地热点：用不了无线连接。 */
+    /** 车机系统是安卓 5.0 以下，没有可用的开热点接口：用不了无线连接。 */
     object HotspotUnsupported : WirelessNotice() {
         override fun toString() = "HotspotUnsupported"
+    }
+
+    /**
+     * 安卓 6～7.1 走旧接口开热点要「修改系统设置」（appop 权限）：运行时弹窗申请不到，
+     * 界面要拉起系统设置页让用户打开（2026-12-25 随无线闸门下探从上游同步）。
+     */
+    object WriteSettingsRequired : WirelessNotice() {
+        override fun toString() = "WriteSettingsRequired"
     }
 
     /**

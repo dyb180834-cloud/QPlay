@@ -28,7 +28,22 @@ import java.util.TimeZone
  */
 object DeviceInfoReport {
 
+    /**
+     * 报表分页：一条互联协议一页（2026-12-24 用户要求）。
+     *
+     * <p>CarLink 页是原来的全量报告（整机画像 + ICCOA 日志）；CarPlay / HiCar 页各自
+     * 只放该协议的实时状态摘要 —— 报障时先切到对应页，截图一张就够。
+     */
+    enum class Page(val label: String) {
+        CARLINK("CarLink"),
+        CARPLAY("CarPlay"),
+        HICAR("HiCar"),
+    }
+
     private const val CRASH_PREVIEW_LINES = 18
+
+    /** CarPlay / HiCar 页尾部带多少行最近日志。 */
+    private const val LOG_TAIL_LINES = 40
 
     /** 「最近连接会话」段落只读日志文件尾部多少字节。 */
     private const val TAIL_BYTES = 256 * 1024
@@ -36,7 +51,13 @@ object DeviceInfoReport {
     /** 连接诊断最多带多少行（设备信息整体保持可截图/可复制）。 */
     private const val CONNECTION_PREVIEW_LINES = 30
 
-    fun build(context: Context): String {
+    fun build(context: Context, page: Page = Page.CARLINK): String = when (page) {
+        Page.CARLINK -> buildCarLink(context)
+        Page.CARPLAY -> buildCarPlay(context)
+        Page.HICAR -> buildHiCar(context)
+    }
+
+    private fun buildCarLink(context: Context): String {
         val app = context.applicationContext
         val sb = StringBuilder()
         fun line(key: String, value: Any?) {
@@ -83,7 +104,7 @@ object DeviceInfoReport {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else @Suppress("DEPRECATION") pkg.versionCode.toLong()
         } else -1L
 
-        sb.append("QPlay device info  |  generated ")
+        sb.append("QPlay device info [CarLink]  |  generated ")
             .append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())).append('\n')
         sb.append("================================================\n")
         // 首屏一行速览：截图时哪怕只截到顶部也够用。
@@ -378,6 +399,163 @@ object DeviceInfoReport {
         // 页脚结论回显：小屏翻页拍不全时，拍到哪都能看到结论（顶部 Quick verdict 同源）。
         sb.append("[结论速记] ").append(verdictLine).append('\n')
         return sb.toString()
+    }
+
+    // ------------------------------------------------------------------
+    // CarPlay / HiCar 分页（2026-12-24 用户要求：诊断页按协议分页）
+    // ------------------------------------------------------------------
+
+    /**
+     * CarPlay 页：[com.andrerinas.openheadunit.carplay.CarPlayRuntime] 的实时状态。
+     *
+     * <p>CarPlay 的完整日志在 logcat（`CarPlayRuntime` / `CarPlay*` 标签），本页只给状态摘要，
+     * 让报障用户切到这一页拍一张就够开发者分诊。
+     */
+    private fun buildCarPlay(context: Context): String {
+        val app = context.applicationContext
+        val sb = StringBuilder()
+        fun line(key: String, value: Any?) {
+            sb.append(key.padEnd(16)).append(": ").append(value?.toString() ?: "-").append('\n')
+        }
+        fun section(title: String) {
+            sb.append('\n').append("[").append(title).append("]\n")
+        }
+
+        compactHead(app, Page.CARPLAY, sb)
+
+        section("CarPlay 会话")
+        val st = try {
+            com.andrerinas.openheadunit.carplay.CarPlayRuntime.state.value
+        } catch (t: Throwable) {
+            null
+        }
+        line("running", st?.running ?: "unknown")
+        line("connected", st?.connected ?: "unknown")
+        line("failed", st?.failed ?: "unknown")
+        line("status", st?.status?.ifEmpty { "-" } ?: "-")
+        line("hotspot", st?.hotspot?.ifEmpty { "-" } ?: "-")
+
+        // 最近日志：异常时就看这一段，不用再让车主抓 logcat。
+        section("CarPlay 最近日志")
+        val entries = ProtocolLog.snapshot(ProtocolLog.Proto.CARPLAY, LOG_TAIL_LINES)
+        if (entries.isEmpty()) {
+            line("note", "本进程还没有 CarPlay 日志（没连接过，或这一路日志读不到）")
+        } else {
+            entries.forEach { sb.append(it).append('\n') }
+        }
+        line("source", if (ProtocolLog.logcatReading) "logcat(本进程) + 进程内日志环" else "进程内日志环（logcat 不可用）")
+        line("logDir", try { LogFilesHelper.resolveLogDirectory(app)?.absolutePath ?: "unknown" } catch (t: Throwable) { "unknown" })
+        line("hint", "完整日志（含后台线程栈）看 logcat 标签 CarPlayRuntime / CarPlay*")
+
+        sb.append('\n').append("--- end of device info ---\n")
+        return sb.toString()
+    }
+
+    /**
+     * HiCar 页：[com.qplay.hicar.ConnectionController] 的会话状态摘要。
+     *
+     * <p>卡死类问题（画面和声音同时不动）要看 logcat 的 `OpenHC-*` 日志：视频统计（OpenHC-Video）、
+     * 音频包数与欠载（OpenHC-Audio）、USB 读超时（OpenHC-UsbStack）—— 本页给不出来的正是这些计数，
+     * 所以把标签写进 hint，报障时两边一起发。
+     */
+    private fun buildHiCar(context: Context): String {
+        val app = context.applicationContext
+        val sb = StringBuilder()
+        fun line(key: String, value: Any?) {
+            sb.append(key.padEnd(16)).append(": ").append(value?.toString() ?: "-").append('\n')
+        }
+        fun section(title: String) {
+            sb.append('\n').append("[").append(title).append("]\n")
+        }
+
+        compactHead(app, Page.HICAR, sb)
+
+        section("HiCar 会话")
+        val hc = try {
+            (app as? com.qplay.hicar.HiCarApp)?.connection
+        } catch (t: Throwable) {
+            null
+        }
+        val st = try { hc?.state?.value } catch (t: Throwable) { null }
+        line("phase", st?.phase ?: "unknown (未初始化)")
+        line("step", st?.step ?: "-")
+        line("attempt", if ((st?.attempt ?: 0) > 0) "第 ${st?.attempt} 次" else "-")
+        line("active", st?.active ?: "-")
+        line("phoneConnected", st?.phoneConnected ?: "-")
+        line("firstFrame", st?.firstFrame ?: "-")
+        line("video", st?.video ?: "-")
+        line("videoSize", st?.let {
+            if (it.videoWidth > 0 && it.videoHeight > 0) "${it.videoWidth}x${it.videoHeight}" else "unknown"
+        } ?: "-")
+        line("decoderRunning", try { hc?.decoder?.value != null } catch (t: Throwable) { "-" })
+        line("decoderProblem", st?.decoderProblem ?: "-")
+        line("inputReady", st?.inputReady ?: "-")
+        line("notice", st?.notice ?: "-")
+        // 传输方式：无线时再区分 WiFi 直连 / 车机热点，有线时说明是否开了「仅数据线」
+        val transfer = try {
+            val wp = com.qplay.hicar.WirelessPreferences(app)
+            if (wp.hicarWired) {
+                "有线" + if (wp.wiredOnly) "（仅数据线已开）" else ""
+            } else {
+                "无线 / " + (if (wp.usesWifiDirect) "WiFi 直连" else "车机热点") +
+                    if (wp.wiredOnly) "（仅数据线已开 → 无线不会发起）" else ""
+            }
+        } catch (t: Throwable) {
+            "? ($t)"
+        }
+        line("transfer", transfer)
+
+        // 最近日志：卡死/没声音这类问题就看这一段（视频统计、音频包数、USB 读超时都在里面）。
+        section("HiCar 最近日志")
+        val entries = ProtocolLog.snapshot(ProtocolLog.Proto.HICAR, LOG_TAIL_LINES)
+        if (entries.isEmpty()) {
+            line("note", "本进程还没有 HiCar 日志（没连接过，或这一路日志读不到）")
+        } else {
+            entries.forEach { sb.append(it).append('\n') }
+        }
+        line("source", if (ProtocolLog.logcatReading) "logcat(本进程) + 进程内日志环" else "进程内日志环（logcat 不可用）")
+        line("logDir", try { LogFilesHelper.resolveLogDirectory(app)?.absolutePath ?: "unknown" } catch (t: Throwable) { "unknown" })
+        line("hint", "视频/音频/链路的逐秒统计看 logcat 标签 OpenHC-Video / OpenHC-Audio / OpenHC-UsbStack")
+
+        sb.append('\n').append("--- end of device info ---\n")
+        return sb.toString()
+    }
+
+    /** CarPlay/HiCar 页共用的精简页头：整机画像的完整版在 CarLink 页。 */
+    private fun compactHead(app: Context, page: Page, sb: StringBuilder) {
+        sb.append("QPlay device info [").append(page.label).append("]  |  generated ")
+            .append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())).append('\n')
+        sb.append("================================================\n")
+        val pkg = try {
+            app.packageManager.getPackageInfo(app.packageName, 0)
+        } catch (t: Throwable) {
+            null
+        }
+        val versionName = pkg?.versionName ?: "?"
+        val versionCode = if (pkg != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else @Suppress("DEPRECATION") pkg.versionCode.toLong()
+        } else -1L
+        val process64 = try {
+            Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit()
+        } catch (t: Throwable) {
+            false
+        }
+        val abis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            Build.SUPPORTED_ABIS.joinToString(",")
+        } else {
+            @Suppress("DEPRECATION")
+            "${Build.CPU_ABI},${Build.CPU_ABI2}"
+        }
+        sb.append("QUICK".padEnd(16)).append(": ").append("$versionName ($versionCode)")
+            .append(" | Android ").append(Build.VERSION.RELEASE).append(" API ").append(Build.VERSION.SDK_INT)
+            .append(" | ").append(if (process64) "64-bit" else "32-bit")
+            .append(" | abi=").append(abis)
+            .append('\n')
+        sb.append("System".padEnd(16)).append(": ").append(Build.VERSION.RELEASE)
+            .append(" (API ").append(Build.VERSION.SDK_INT).append(") | ").append(Build.DISPLAY).append('\n')
+        sb.append("Hardware".padEnd(16)).append(": ").append(Build.MODEL)
+            .append(" / ").append(Build.PRODUCT).append('\n')
+        sb.append("next".padEnd(16)).append(": 整机画像 / BLE / Wi-Fi / USB 全量数据在 CarLink 页\n")
     }
 
     /**

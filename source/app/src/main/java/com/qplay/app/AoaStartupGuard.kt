@@ -79,7 +79,7 @@ class AoaStartupGuard(
             val m = service.javaClass.getDeclaredMethod(ApReuseRefs.M_SLS_START_AOA)
             m.isAccessible = true
             m.invoke(service)
-            log.accept("✓ AOA 守护：startAOAConnectManager 已补调，USB 有线通道恢复")
+            log.accept("✓ AOA 守护：startAOAConnectManager 已补调（有线轮询已就绪，等插线）")
             return true
         } catch (t: Throwable) {
             log.accept("✗ AOA 守护：恢复 USB 有线失败: $t")

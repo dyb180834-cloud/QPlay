@@ -155,7 +155,12 @@ object AppLog {
     @Volatile private var currentLogSource: Settings.LogSource = Settings.LogSource.LOGCAT
 
     fun init(settings: Settings?, context: Context? = null) {
-        context?.let { DiagnosticJournal.init(it.applicationContext) }
+        context?.let {
+            DiagnosticJournal.init(it.applicationContext)
+            // 2026-12-24：诊断页按协议分页后，CarPlay / HiCar 的日志要能在这里看到——
+            // 起 logcat 读本进程 + 接 openhc 的 Log 源头。重复调用无害。
+            com.qplay.app.ProtocolLog.start()
+        }
         // Cache the level rather than resolving it per call: every call site below, and every
         // LOG_VERBOSE/LOG_DEBUG guard, used to reach SharedPreferences.getInt() through
         // Settings.exporterLogLevel — a lock plus a map lookup for lines that are mostly discarded.
