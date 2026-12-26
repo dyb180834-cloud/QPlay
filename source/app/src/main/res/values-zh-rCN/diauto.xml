@@ -18,7 +18,7 @@
     <!-- QQ 群（0.7.12 用户要求）：显示在首页 ADB 端口下面，报障/交流用。 -->
     <string name="home_qq_group">QQ 群：1135896563</string>
     <!-- 报障日志指引（0.7.14 用户要求）：告诉用户去设置→设备信息导出连接日志。 -->
-    <string name="home_log_guide">连不上？到「设置 → 查看设备信息」复制或分享报告（含最近连接日志），发到群里报障。</string>
+    <string name="home_log_guide">连不上？到「设置 → 设备信息和日志」复制、分享或扫码获取完整日志，发到群里报障。</string>
     <!-- 手机连接指南（iCAR03，2026-11-28）：OPPO/通用 + 小米 CarWith。 -->
     <string name="home_carlink_guide">手机连接指南</string>
     <string name="home_carlink_oppo">OPPO 无线（推荐 WLAN 直连）：打开手机蓝牙 → 与车机配对 → 关闭车机热点 → 在 Car+ 里选择连接本车机。个别车机 WLAN 直连不稳时，也可改用「车机热点」。</string>

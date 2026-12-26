@@ -111,6 +111,22 @@
         <item name="buttonBarNegativeButtonStyle">@style/DialogButton.Negative</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.App.Dialog.Rounded</item>
     </style>
+    <!-- 诊断页一排操作按钮：固定等高、单行、去 Material3 默认垂直 inset，避免高低不齐 -->
+    <style name="DiagActionButton" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="cornerRadius">16dp</item>
+    </style>
+
     <style name="DialogButton.Positive" parent="Widget.Material3.Button.TextButton">
         <item name="android:textColor">@color/da_accent</item>
         <item name="android:minHeight">56dp</item>

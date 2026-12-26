@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QPlay 日志解码</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;font:15px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;background:#121417;color:#e8eaed}
+h1{font-size:19px;margin:0 0 6px}
+.muted{color:#9aa0a6;font-size:13px;margin:0 0 14px}
+#status{padding:10px 12px;border-radius:10px;background:#1e2228;border:1px solid #30343b;margin-bottom:12px;font-size:14px}
+#status.ok{color:#7ee0c6;border-color:#2e6b5e}
+#status.err{color:#ff8a80;border-color:#7a3b36}
+textarea{width:100%;border:1px solid #30343b;border-radius:10px;background:#1a1d22;color:#e8eaed;padding:12px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
+#out{min-height:260px;display:none}
+#paste{min-height:60px;margin-top:6px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+button{appearance:none;border:1px solid #3a4048;background:#252a31;color:#e8eaed;border-radius:10px;padding:10px 16px;font-size:14px;cursor:pointer}
+button.primary{background:#4db6ac;border-color:#4db6ac;color:#10201e;font-weight:600}
+details{margin-top:18px;border-top:1px solid #2a2e35;padding-top:12px;color:#9aa0a6;font-size:13px}
+summary{cursor:pointer;color:#cfd4da}
+</style>
+</head>
+<body>
+<h1>QPlay 日志解码</h1>
+<p class="muted">扫描车机「设备信息和日志」页的离线二维码，日志在本机浏览器解出，不上传服务器。</p>
+<div id="status">等待扫码…</div>
+<textarea id="out" readonly spellcheck="false"></textarea>
+<div class="bar" id="actions" style="display:none">
+  <button class="primary" id="copy">复制全文</button>
+  <button id="download">下载 .txt</button>
+  <button id="reset">清空并重新扫码</button>
+</div>
+<details>
+  <summary>手动粘贴扫到的码（多张码每行一条）</summary>
+  <textarea id="paste" spellcheck="false" placeholder="粘贴 QP1:... 链接或旧版 QRPLAY:... 文本"></textarea>
+  <div class="bar"><button class="primary" id="decodePaste">解码粘贴内容</button></div>
+</details>
+
+<script>
+'use strict';
+// ---------- 纯 JS raw DEFLATE 解压（不依赖 DecompressionStream，老安卓/微信浏览器也能用） ----------
+var LBASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+var LEXTRA=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+var DBASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+var DEXTRA=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+var CLORDER=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+
+function buildHuffman(lengths){
+  var count=new Int32Array(16), i;
+  for(i=0;i<lengths.length;i++){var l=lengths[i];if(l>15)throw Error('bad code length');if(l)count[l]++;}
+  var next=new Int32Array(16), c=0;
+  for(var b=1;b<=15;b++){next[b]=c;c=(c+count[b])<<1;}
+  var map=new Map();
+  for(i=0;i<lengths.length;i++){if(lengths[i])map.set((lengths[i]<<16)|(next[lengths[i]]++),i);}
+  return function(readBit){
+    var code=0;
+    for(var len=1;len<=15;len++){code=(code<<1)|readBit();var s=map.get((len<<16)|code);if(s!==undefined)return s;}
+    throw Error('bad huffman code');
+  };
+}
+
+function inflateRaw(data){
+  var pos=0, bitBuf=0, bitCnt=0, out=[];
+  function bits(n){
+    while(bitCnt<n){
+      if(pos>=data.length)throw Error('数据不完整');
+      bitBuf|=data[pos++]<<bitCnt;bitCnt+=8;
+    }
+    var v=bitBuf&((1<<n)-1);bitBuf>>>=n;bitCnt-=n;return v;
+  }
+  function bit(){return bits(1);}
+  var fixedLit=null, fixedDist=null;
+  function fixedTrees(){
+    if(fixedLit)return;
+    var ll=new Array(288),dl=new Array(32),i;
+    for(i=0;i<288;i++)ll[i]=i<144?8:i<256?9:i<280?7:8;
+    for(i=0;i<32;i++)dl[i]=5;
+    fixedLit=buildHuffman(ll);fixedDist=buildHuffman(dl);
+  }
+  while(true){
+    var final=bits(1), type=bits(2);
+    if(type===0){
+      pos-=bitCnt>>3;bitBuf=0;bitCnt=0;
+      if(pos+4>data.length)throw Error('数据不完整');
+      var len=data[pos]|(data[pos+1]<<8), nlen=data[pos+2]|(data[pos+3]<<8);
+      if(((len^0xffff)&0xffff)!==nlen)throw Error('stored block 校验失败');
+      pos+=4;
+      for(var k=0;k<len;k++){if(pos>=data.length)throw Error('数据不完整');out.push(data[pos++]);}
+    }else if(type===1||type===2){
+      var llDecode, dDecode;
+      if(type===1){fixedTrees();llDecode=fixedLit;dDecode=fixedDist;}
+      else{
+        var hlit=257+bits(5), hdist=1+bits(5), hclen=4+bits(4);
+        var cl=new Array(19).fill(0);
+        for(var j=0;j<hclen;j++)cl[CLORDER[j]]=bits(3);
+        var clDecode=buildHuffman(cl), all=[];
+        while(all.length<hlit+hdist){
+          var s=clDecode(bit);
+          if(s<16)all.push(s);
+          else if(s===16){var r=3+bits(2),p=all[all.length-1];while(r--)all.push(p);}
+          else if(s===17){var r2=3+bits(3);while(r2--)all.push(0);}
+          else{var r3=11+bits(7);while(r3--)all.push(0);}
+        }
+        llDecode=buildHuffman(all.slice(0,hlit));
+        dDecode=buildHuffman(all.slice(hlit,hlit+hdist));
+      }
+      while(true){
+        var sym=llDecode(bit);
+        if(sym<256)out.push(sym);
+        else if(sym===256)break;
+        else{
+          var li=sym-257;
+          if(li<0||li>=LBASE.length)throw Error('bad length symbol');
+          var length=LBASE[li]+bits(LEXTRA[li]);
+          var ds=dDecode(bit);
+          var dist=DBASE[ds]+bits(DEXTRA[ds]);
+          var start=out.length-dist;
+          if(start<0)throw Error('bad distance');
+          for(var m=0;m<length;m++)out.push(out[start+m]);
+        }
+      }
+    }else throw Error('无效的 deflate 块类型');
+    if(final)break;
+  }
+  return new Uint8Array(out);
+}
+
+function base32Decode(s){
+  var A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', map={}, i;
+  for(i=0;i<A.length;i++)map[A[i]]=i;
+  s=s.replace(/=+$/,'').toUpperCase();
+  var buf=0,bits=0,out=[];
+  for(i=0;i<s.length;i++){
+    var v=map[s[i]];
+    if(v===undefined)throw Error('Base32 字符非法：'+s[i]);
+    buf=(buf<<5)|v;bits+=5;
+    if(bits>=8){bits-=8;out.push((buf>>bits)&0xff);}
+  }
+  return new Uint8Array(out);
+}
+
+function base64Decode(s){
+  var bin=atob(s.replace(/\s+/g,'')), out=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out;
+}
+
+var SESSION_KEY='qplay_qr_session_v1';
+var state={total:0,chunks:{}};
+function loadSession(){try{state=JSON.parse(localStorage.getItem(SESSION_KEY)||'{"total":0,"chunks":{}}');}catch(e){state={total:0,chunks:{}};}}
+function saveSession(){try{localStorage.setItem(SESSION_KEY,JSON.stringify(state));}catch(e){}}
+function clearSession(){state={total:0,chunks:{}};try{localStorage.removeItem(SESSION_KEY);}catch(e){}}
+
+function setStatus(msg, cls){
+  var el=document.getElementById('status');
+  el.textContent=msg;el.className=cls||'';
+}
+function showText(text, meta){
+  var out=document.getElementById('out'), actions=document.getElementById('actions');
+  out.value=text;out.style.display='block';actions.style.display='flex';
+  out.dataset.name='QPlay-device-info-'+new Date().toISOString().slice(0,10).replace(/-/g,'');
+  setStatus('已还原日志全文（'+meta+'）','ok');
+}
+
+function decodeChunks(payloads){
+  var chunks={}, total=null;
+  payloads.forEach(function(item){
+    var m=QP1_RE.exec(item||'');
+    if(!m)return;
+    var n=parseInt(m[1],10), idx=parseInt(m[2],10);
+    if(!(n>0&&n<=8&&idx>=0&&idx<n))return;
+    if(total!==null&&total!==n)return;
+    total=n;chunks[idx]=m[3];
+  });
+  if(total===null)return false;
+  if(state.total!==total){state={total:total,chunks:{}};}
+  Object.keys(chunks).forEach(function(k){state.chunks[k]=chunks[k];});
+  saveSession();
+  var missing=[];
+  for(var i=0;i<total;i++)if(!state.chunks[i])missing.push(i+1);
+  if(missing.length){
+    setStatus('已收到 '+(total-missing.length)+' / '+total+' 张码，请继续扫描第 '+missing.join('、')+' 张（或手动粘贴所有码文本）');
+    return true;
+  }
+  var joined='';
+  for(var j=0;j<total;j++)joined+=state.chunks[j];
+  clearSession();
+  try{
+    var raw=base32Decode(joined);
+    var text=new TextDecoder('utf-8').decode(inflateRaw(raw));
+    showText(text, total+' 张码 · 原文 '+Math.round(new TextEncoder().encode(text).length/1024)+'KB → 压缩 '+Math.round(raw.length/1024)+'KB');
+  }catch(e){setStatus('解码失败：'+e.message+'（请确认同一页的所有码都已扫全）','err');}
+  return true;
+}
+
+var QP1_RE=/QP1:(\d+):(\d+):([A-Z2-7]+)/;
+function processInput(text){
+  var payloads=text.split(/[\r\n]+/).map(function(s){return s.trim();}).filter(Boolean);
+  if(decodeChunks(payloads))return;
+  for(var i=0;i<payloads.length;i++){
+    if(payloads[i].indexOf('QRPLAY:')===0){
+      try{
+        var raw=base64Decode(payloads[i].slice(7));
+        if(typeof DecompressionStream!=='function'){
+          setStatus('旧版二维码需要较新浏览器解压，请用 tools/decode_qrplay.py 解码','err');
+          return;
+        }
+        var ds=new DecompressionStream('gzip'), writer=ds.writable.getWriter();
+        writer.write(raw).then(function(){return writer.close();});
+        new Response(ds.readable).text().then(function(text){showText(text,'旧版 QRPLAY 码');})
+          .catch(function(){setStatus('旧版码解压失败，请用 tools/decode_qrplay.py 解码','err');});
+        return;
+      }catch(e){setStatus('旧版码解析失败','err');return;}
+    }
+  }
+  if(payloads.length)setStatus('未识别到 QP1 或 QRPLAY 离线码','err');
+}
+
+function fromHash(){
+  var h=decodeURIComponent(location.hash.replace(/^#/,''));
+  if(!h)return;
+  loadSession();
+  processInput(h);
+}
+window.addEventListener('hashchange',fromHash);
+
+document.getElementById('decodePaste').onclick=function(){
+  loadSession();
+  processInput(document.getElementById('paste').value);
+};
+document.getElementById('copy').onclick=async function(){
+  var t=document.getElementById('out');
+  try{await navigator.clipboard.writeText(t.value);}catch(e){t.focus();t.select();document.execCommand('copy');}
+  var b=document.getElementById('copy');b.textContent='已复制';setTimeout(function(){b.textContent='复制全文';},1500);
+};
+document.getElementById('download').onclick=function(){
+  var t=document.getElementById('out');
+  var blob=new Blob([t.value],{type:'text/plain;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=t.dataset.name+'.txt';a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+};
+document.getElementById('reset').onclick=function(){
+  clearSession();
+  document.getElementById('out').style.display='none';
+  document.getElementById('actions').style.display='none';
+  setStatus('已清空，请重新扫码');
+};
+fromHash();
+</script>
+</body>
+</html>

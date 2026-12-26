@@ -50,7 +50,7 @@
     <!-- QQ 群（0.7.12 用户要求）：显示在首页 ADB 端口下面，报障/交流用。 -->
     <string name="home_qq_group">QQ group: 1135896563</string>
     <!-- Trouble-reporting guide (0.7.14): where to export the connection log. -->
-    <string name="home_log_guide">Can not connect? Open Settings -> View device info and copy/share the report (it includes the last connection log), then post it in the group.</string>
+    <string name="home_log_guide">Can not connect? Open Settings -> Device info &amp; logs and copy, share or scan the QR to get the full log, then post it in the group.</string>
     <!-- 手机连接指南（iCAR03，2026-11-28）：OPPO/通用 + 小米 CarWith。 -->
     <string name="home_carlink_guide">PHONE SETUP GUIDE</string>
     <string name="home_carlink_oppo">OPPO wireless (WLAN Direct recommended): turn on phone Bluetooth → pair with the car → turn the car hotspot OFF → pick this car in Car+. If WLAN Direct is unstable on some units, try Vehicle hotspot instead.</string>

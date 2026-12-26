@@ -40,6 +40,7 @@
         android:paddingTop="8dp"
         android:paddingBottom="12dp" />
 
+    <!-- 五个操作按钮固定等高 56dp + 单行：避免窄屏上长文案换行导致按钮一高一低 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -52,59 +53,44 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copy_device_info"
+            style="@style/DiagActionButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:layout_weight="1"
-            android:minHeight="56dp"
-            android:text="@string/device_info_copy"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            android:text="@string/device_info_copy" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/share_device_info"
+            style="@style/DiagActionButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:layout_weight="1"
             android:layout_marginStart="8dp"
-            android:minHeight="56dp"
-            android:text="@string/device_info_share"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            android:text="@string/device_info_share" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/refresh_device_info"
+            style="@style/DiagActionButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:layout_weight="1"
-            android:minHeight="56dp"
-            android:text="@string/device_info_refresh"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            android:text="@string/device_info_refresh" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/scan_device_info"
+            style="@style/DiagActionButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:layout_weight="1"
-            android:minHeight="56dp"
-            android:text="@string/device_info_qr"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            android:text="@string/device_info_qr" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/ble_self_test"
+            style="@style/DiagActionButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:layout_weight="1"
-            android:minHeight="56dp"
-            android:text="@string/device_info_ble_self_test"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            android:text="@string/device_info_ble_self_test" />
     </LinearLayout>
 
     <ScrollView

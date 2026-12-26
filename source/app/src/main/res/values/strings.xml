@@ -1167,9 +1167,9 @@
     <string name="about_donors_body">Every donor\'s name will be engraved here.<br/><br/>- 姜健 (2026-12-09)<br/>- 2024 (2026-12-11)<br/>- 深蓝 (2026-12-18, 30 元)<br/>- 稀饭.exe (2026-12-19, 10 元)##DONORS##</string>
 
     <!-- 0.3.10: view device info from Settings -> Info -->
-    <string name="device_info">Device info</string>
-    <string name="device_info_description">Show head unit model, Android version, ABI, native libs and last crash report</string>
-    <string name="device_info_instructions">Screenshot, copy or share everything below and send it to the developer. For connection issues, also send the log files stored at the logDir path shown below.</string>
+    <string name="device_info">Device info &amp; logs</string>
+    <string name="device_info_description">Show head unit model, Android version, ABI, native libs, connection logs and last crash report</string>
+    <string name="device_info_instructions">Screenshot, copy, share or scan the QR below to send the log to the developer. Scanning shows the full log text right on your phone. For connection issues, also send the log files stored at the logDir path shown below.</string>
     <string name="device_info_copy">Copy all</string>
     <string name="device_info_share">Share</string>
     <string name="device_info_refresh">Refresh</string>
@@ -1262,8 +1262,10 @@
     <string name="device_info_qr_prev">Previous</string>
     <string name="device_info_qr_next">Next</string>
     <string name="device_info_qr_multi_ip">Other car addresses (scan any):</string>
-    <string name="device_info_qr_offline_hint">Offline code: the whole compressed report in one code. Scan it with the phone\'s camera, long-press to copy the whole text, and send it to the developer — no network needed.</string>
-    <string name="device_info_qr_offline_too_big">Report is too large for one offline code — use Copy / Share instead</string>
+    <string name="device_info_qr_offline_hint">Offline code (report %1$d bytes raw, %2$d codes): scan with the phone camera to view the full log text and tap Copy — no car network needed. Scan all codes to merge automatically.</string>
+    <string name="device_info_qr_offline_too_big">Report is too large for offline codes — use Copy / Share instead</string>
+    <string name="device_info_qr_page">Code %1$d / %2$d (scan all to merge)</string>
+    <string name="device_info_qr_copy_codes">Copy all codes</string>
     <string name="hotspot_config_label">Hotspot name &amp; password (must match system hotspot)</string>
     <string name="hotspot_name_hint">SSID</string>
     <string name="hotspot_password_hint">Password</string>

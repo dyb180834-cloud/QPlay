@@ -1073,10 +1073,10 @@
     <string name="update_preparing">正在驗證已下載的安裝包…</string>
     <string name="about_intro">把小米 CarWith、OPPO Car+、vivo Jovi InCar 等 ICCOA CarLink 手機無線投屏到車機，手機端無需安裝任何應用程式。</string>
     <string name="about_repo_link">QPlay 儲存庫與下載</string>
-    <!-- 0.3.10：設定 → 資訊 → 查看裝置資訊 -->
-    <string name="device_info">查看裝置資訊</string>
-    <string name="device_info_description">顯示車機型號、Android 版本、ABI、原生庫與最近崩潰記錄</string>
-    <string name="device_info_instructions">把下面的內容截圖、複製或分享發給開發者。排查連線問題時，可把日誌檔案（存放在下方 logDir 路徑）一併發送。</string>
+    <!-- 0.3.10：設定 → 裝置資訊和日誌 -->
+    <string name="device_info">裝置資訊和日誌</string>
+    <string name="device_info_description">顯示車機型號、Android 版本、ABI、原生庫、連線日誌與最近崩潰記錄</string>
+    <string name="device_info_instructions">把下面的內容截圖、複製、分享或點「掃碼」發給開發者；掃碼可在手機上直接得到日誌全文。排查連線問題時，可把日誌檔案（存放在下方 logDir 路徑）一併發送。</string>
     <string name="device_info_copy">複製全部</string>
     <string name="device_info_share">分享</string>
     <string name="device_info_refresh">重新整理</string>
@@ -1138,8 +1138,10 @@
     <string name="device_info_qr_prev">上一張</string>
     <string name="device_info_qr_next">下一張</string>
     <string name="device_info_qr_multi_ip">車機的其它位址（掃哪個都行）：</string>
-    <string name="device_info_qr_offline_hint">離線碼：整份壓縮後的報告就在一個碼裡。手機相機掃開後長按複製整段發給開發者即可，不需要網路。</string>
-    <string name="device_info_qr_offline_too_big">報告太大，一個離線碼裝不下 —— 請用「複製 / 分享」</string>
+    <string name="device_info_qr_offline_hint">離線碼（報告原文 %1$d 位元組，共 %2$d 張）：手機掃碼打開頁面即可看到日誌全文，點「複製全文」發群；無需連車機網路，多張碼全部掃完會自動合併。</string>
+    <string name="device_info_qr_offline_too_big">報告太大，離線碼裝不下 —— 請用「複製 / 分享」</string>
+    <string name="device_info_qr_page">第 %1$d / %2$d 張（全部掃完自動合併）</string>
+    <string name="device_info_qr_copy_codes">複製全部碼</string>
     <string name="hotspot_config_label">熱點名稱和密碼（需與系統熱點一致）</string>
     <string name="hotspot_name_hint">熱點名稱</string>
     <string name="hotspot_password_hint">密碼</string>

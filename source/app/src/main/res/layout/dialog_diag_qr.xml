@@ -53,13 +53,15 @@
 
     <ImageView
         android:id="@+id/diag_qr_image"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="16dp"
+        android:adjustViewBounds="true"
         android:background="@android:color/white"
         android:contentDescription="@string/device_info_qr_title"
-        android:padding="8dp" />
+        android:padding="8dp"
+        android:scaleType="fitCenter" />
 
     <TextView
         android:id="@+id/diag_qr_url"
@@ -72,6 +74,43 @@
         android:textIsSelectable="true"
         android:textSize="13sp" />
 
+    <TextView
+        android:id="@+id/diag_qr_page"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_horizontal"
+        android:textColor="@color/da_accent"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <!-- 多张离线码时翻页；单张时整行隐藏 -->
+    <LinearLayout
+        android:id="@+id/diag_qr_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/diag_qr_prev"
+            style="@style/DiagActionButton"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:text="@string/device_info_qr_prev" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/diag_qr_next"
+            style="@style/DiagActionButton"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="@string/device_info_qr_next" />
+    </LinearLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -80,25 +119,19 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/diag_qr_copy"
+            style="@style/DiagActionButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="52dp"
             android:layout_weight="1"
-            android:minHeight="52dp"
-            android:text="@string/device_info_qr_copy_url"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            android:text="@string/device_info_qr_copy_url" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/diag_qr_close"
+            style="@style/DiagActionButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="52dp"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:minHeight="52dp"
-            android:text="@string/device_info_qr_close"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            android:text="@string/device_info_qr_close" />
     </LinearLayout>
 </LinearLayout>

@@ -13,12 +13,15 @@ import java.net.Socket
 import kotlin.concurrent.thread
 
 /**
- * 「查看设备信息」的扫码取日志（2026-12-24 用户要求）。
+ * 「设备信息和日志」的扫码取日志（2026-12-24 用户要求）。
  *
  * <p><b>为什么不是把日志编码进二维码</b>：二维码单个最多约 2~3KB，而一份设备信息加最近连接日志
  * 是几十 KB、完整日志文件到 4MB —— 塞不进去。车机上复制出来的文本又没有地方粘（车主只能拍照），
  * 所以改成：车机自己起一个**只读**的 HTTP 小服务，二维码里放它的地址；手机和车机在同一网络时
  * （CarLink 无线本来就把手机接进车机的热点/P2P 组）扫码就能打开页面，直接复制全文、下载完整日志。
+ *
+ * <p>离线模式走 [QrLogCodec]：把压缩后的报告直接编码进二维码 URL，扫开后手机浏览器本地解压成
+ * 纯文本日志，一键复制发群 —— 手机不在车机网络也能用，且日志不经过任何服务器。
  *
  * <p><b>安全边界</b>：只在诊断页的扫码弹窗打开期间存活，局域网里知道地址的人在此期间可以读；
  * 只提供只读的 GET（设备信息文本 + 日志文件尾部），不接收任何上传或写操作；报告里只有诊断文本
@@ -233,29 +236,14 @@ document.getElementById('copy').onclick=async()=>{
     // ---------------- 地址 ----------------
 
     /**
-     * 离线二维码（2026-12-25 用户要求）：整份报告 gzip + base64 装进**一个**二维码。
+     * 离线二维码（2026-12-25 优化）：见 [QrLogCodec.encode]。
      *
-     * <p>报告全文约 6~8KB，压缩后 1KB 左右、base64 约 1.4KB —— 单码容量（约 2.9KB）装得下。
-     * 手机相机扫开后长按复制整段文字发给开发者即可，不需要网络、不需要逐张扫。
-     * 装不下（报告异常大）时返回 null，界面退回「复制 / 分享」。
+     * <p>raw deflate(level 9) + Base32 + 自动分片，扫码后在 [QrLogCodec.DECODER_URL]
+     * 本地解出日志全文，一键复制发群；不需要手机连车机网络，也不需要解码脚本。
+     * 装不下（极端异常大）时返回空列表，界面退回「复制 / 分享」。
      */
     @JvmStatic
-    fun offlineCode(report: String): String? {
-        val gz = gzip(report)
-        val b64 = android.util.Base64.encodeToString(gz, android.util.Base64.NO_WRAP)
-        return if (b64.length <= OFFLINE_MAX_CHARS) "QRPLAY:$b64" else null
-    }
-
-    /** 单码容量留余量：QR 二进制上限约 2953 字节，文本模式更紧。 */
-    private const val OFFLINE_MAX_CHARS = 2400
-
-    private fun gzip(text: String): ByteArray = try {
-        val bos = java.io.ByteArrayOutputStream()
-        java.util.zip.GZIPOutputStream(bos).use { it.write(text.toByteArray(Charsets.UTF_8)) }
-        bos.toByteArray()
-    } catch (t: Throwable) {
-        text.toByteArray(Charsets.UTF_8)
-    }
+    fun offlineCodes(report: String): List<String> = QrLogCodec.encode(report)
 
     /** 一次性 token（2026-12-25 用户要求固定为 qplay，不再随机）。
      *
