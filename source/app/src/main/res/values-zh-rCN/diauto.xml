@@ -11,8 +11,9 @@
     <string name="hotspot_off_notice">车机热点已关闭，无线射频可用于投屏。</string>
     <string name="hotspot_on_warning">检测到系统热点开着：会与 WLAN 直连抢射频。请先在系统设置里关闭热点，再点「连接」——App 无法替你关闭热点。</string>
     <string name="hotspot_ap_on_notice">车载热点模式：热点已开启。手机无需手动连接，点「连接」即可；请保持热点开启，建议用热点控制工具固定热点。</string>
-    <!-- 首页车机 IP（iCAR03，2026-11-28）：WiFi 站点 IP + adb 端口 5555，免用其他工具查地址。 -->
+    <!-- 首页车机 IP（0.9.11）：只读系统属性里真实可确认的 adb 端口；读不到仅显示 IP，不显示假的 5555。 -->
     <string name="home_ip_label">车机 IP · ADB 端口</string>
+    <string name="home_ip_label_plain">车机 IP</string>
     <string name="home_ip_address">%1$s:%2$d</string>
     <string name="home_ip_unavailable">未连接 WiFi</string>
     <!-- QQ 群（0.7.12 用户要求）：显示在首页 ADB 端口下面，报障/交流用。 -->

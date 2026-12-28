@@ -1,16 +1,15 @@
 package com.qplay.app
 
 /**
- * 车机 adb 端口解析：优先读系统属性，读不到退回默认 5555。
+ * 车机 adb 端口解析：只读系统属性里真实可确认的端口，读不到就返回 null（不编 5555）。
  *
  * <p>传统 adb-over-network（车机上最常见）会把监听端口写在系统属性
  * `service.adb.tcp.port`（`adb tcpip <port>` 设置）或 `persist.adb.tcp.port`
- * （部分 ROM 开机脚本）；普通应用经 `getprop` 子进程 / 反射 SystemProperties 尝试读取，
- * 读不到（无该属性、或 SELinux 拦截）则回退 5555。
+ * （部分 ROM 开机脚本）；普通应用经 `getprop` 子进程 / 反射 SystemProperties 尝试读取。
  *
  * <p>注：Android 11+ 的「无线调试」(adbwifi) 端口是系统动态分配的随机端口
- * （`persist.adb.tls_server.enable=1`），普通应用拿不到 —— 那种情况只能回退 5555，
- * 实际端口请到 开发者选项 → 无线调试 里看。
+ * （`persist.adb.tls_server.enable=1`、`adb_wifi_enabled=1`），普通应用拿不到 ——
+ * 首页与诊断报告都不得显示未经证实的 5555，实际端口请到 开发者选项 → 无线调试 里看。
  */
 object AdbPort {
 
@@ -18,16 +17,23 @@ object AdbPort {
 
     @Volatile
     private var cached: Int = -1
+    @Volatile
+    private var probed: Boolean = false
 
-    /** 本机 adb 端口（无属性时 5555）。结果缓存，getprop 只跑一次。 */
+    /** 本机真实 adb 端口；读不到返回 null（不回退 5555，避免误导）。结果缓存。 */
     @JvmStatic
-    fun resolve(): Int {
-        val c = cached
-        if (c > 0) return c
-        val p = probe()
-        cached = p
-        return p
+    fun resolveOrNull(): Int? {
+        if (!probed) {
+            cached = probe()
+            probed = true
+        }
+        return cached.takeIf { it > 0 }
     }
+
+    /** 兼容旧调用：读不到时仍回退默认 5555（新代码请用 [resolveOrNull]）。 */
+    @JvmStatic
+    fun resolve(): Int = resolveOrNull() ?: DEFAULT
+
 
     /** 是否 Android 11+ 的动态无线调试（端口读不到）。 */
     @JvmStatic
@@ -41,7 +47,7 @@ object AdbPort {
                 if (p in 1..65535) return p
             }
         }
-        return DEFAULT
+        return -1
     }
 
     private fun readProp(name: String): String? {

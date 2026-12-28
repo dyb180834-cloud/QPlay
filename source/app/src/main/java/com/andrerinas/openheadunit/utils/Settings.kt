@@ -868,14 +868,14 @@ class Settings(private val context: Context) {
         get() = lowendPrefs.getInt("cast_dpi", 0)
         set(value) { lowendPrefs.edit().putInt("cast_dpi", value.coerceIn(0, 640)).apply() }
 
-    /** 投屏视频编码：true=H.265/HEVC（更省带宽），false=H.264。默认开，车机解码吃力可关。 */
+    /** 投屏视频编码：true=H.265/HEVC（更省带宽），false=H.264。默认 H.264（兼容性优先），可切 H.265。 */
     var castHevc: Boolean
         get() = lowendPrefs.getBoolean("cast_hevc", com.qplay.app.DeviceProfiles.resolve(context).castHevcDefault)
         set(value) { lowendPrefs.edit().putBoolean("cast_hevc", value).apply() }
 
     /**
-     * 投屏分辨率档：0 = 2K（默认，协商画布等比放大到长边 2560，手机端按更高分辨率编码、
-     * 车机缩放显示）；1 = 1080p（长边 1920，面板原生直报）；2 = 720p（长边 1280，低带宽 /
+     * 投屏分辨率档：0 = 2K（协商画布等比放大到长边 2560，手机端按更高分辨率编码、
+     * 车机缩放显示）；1 = 1080p（默认，长边 1920，面板原生直报）；2 = 720p（长边 1280，低带宽 /
      * 低端车机降档用）。改档重连生效（会话内切换 = 断开当前会话）。与 castFps 同家（SDK init 时经
      * buildConfig 读取）。
      *
@@ -883,7 +883,7 @@ class Settings(private val context: Context) {
      * 存的 1（=720p）被新语义误读成 1080p。与 IccoaManager.PREF_CAST_RESOLUTION 同字面量。
      */
     var castResolution: Int
-        get() = lowendPrefs.getInt("cast_resolution2", 0)
+        get() = lowendPrefs.getInt("cast_resolution2", 1)
         set(value) { lowendPrefs.edit().putInt("cast_resolution2", value.coerceIn(0, 2)).apply() }
 
     /**

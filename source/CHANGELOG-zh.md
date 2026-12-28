@@ -1,3 +1,37 @@
+# QPlay 0.9.11（iCAR03 fork）— 2026-12-27
+
+- **视觉体系统一（借鉴 DPcar Bento 设计语言，保持 QPlay 品牌与功能不变）**：
+  - P0 派生色令牌：`values/diauto.xml` 与 `values-night/diauto.xml` 成对补齐 `da_card_soft` / `da_accent_soft` / `da_seg_bg` / `da_seg_btn_on` / `da_pin_bg` / `da_pin_border` / `da_chip_bg` / `da_val_bg` / `da_divider` / `da_hero_end` / `da_input_bg` / `da_radio_border` 与 `da_light_status_bar`；`AppTheme` / `SplashTheme` 的窗口背景、主色、状态栏全部改绑 `da_*`，消除深浅色切换死角。
+  - P1 组件样式：新增 `QpSegButton` / `QpToolbarTitle` / `QpPrimaryBtn` / `QpGhostBtn` 与对应 color 状态选择器、drawable 组件；首页 4 种模式改为 2×2 `item_mode_card`，整行通过 `duplicateParentState` + `isSelected` 联动图标底、标题、副标题与单选圈，保留原有 `mode_*` ID 与交互逻辑。
+  - 首页分段开关统一为「浅灰槽 + 选中白底蓝字」样式，主操作按钮区分主/次层级，配对码增加胶囊底色。
+  - **ADB 端口不再编造 5555**：`AdbPort.resolveOrNull()` 只认 `service.adb.tcp.port` / `persist.adb.tcp.port` 里真实读到的端口；Android 11+ 无线调试动态端口普通应用读不到时，首页仅显示车机 IP（标题也收成「车机 IP」），设备信息报告与精简报告同步不再出现假的 `adb=5555`。
+  - **恢复「按键映射 / 方控」设置入口**：0.9.2 清理孤立旧 `SettingsFragment` 时连带丢了该入口（`KeymapFragment` 与 `CheryCanKeyBridge` 代码一直在），现于设置根页恢复卡片并补导航 action。
+
+# QPlay 0.9.10（iCAR03 fork）— 2026-12-27
+
+- **离线日志二维码：扫第一张即进解码页，页内直接扫码 / 传图续扫**：
+  - 解码页 `qr.html` 新增「扫码」按钮（页面内摄像头扫码：Chrome 走 `BarcodeDetector`，不支持的浏览器自动加载 `third_party/jsqr/jsQR.js` 兜底）、「上传二维码图片」（可一次多选）与「手动粘贴」；每收到一张就更新进度条和「还差第 X 张」，全部齐了自动合并、CRC 校验、解码。
+  - 解码页按固定格式渲染日志：`key: value` 字段行 + 缩进续行（崩溃堆栈 / 日志）分块展示，`OK/SUCCESS` 绿色、`FAIL/MISSING/MISMATCH` 红色；旧版 `QRPLAY:` 码仍按原文展示。
+- **离线码改用精简报告（`CompactReport`）**：只保留有效字段（state / app / sys / hw / abi / ble / wifi / compat / usb / crash / log / sdk），丢掉 bleHint / wifiHint / hint / next / logDir / note / 结论速记等教程文案；崩溃只留异常行 + 3 帧堆栈，日志按「同一句」去重标 `xN` 只留最近 5 条。K20 Pro 真实报告 7785 字节 → 2053 字节 → deflate 后 **2 张二维码**（每张约 1000 字符，ECC M V26）；CarPlay / HiCar 分页退化为 `session:` / `log:` 两段。
+- **日志降噪（去掉真正不该有的重复）**：
+  - `CheryCanKeyBridge`（iCAR03 私人车型方控适配）的所有日志改走专属 logcat tag `CheryCan`，**不再进 AppLog / 诊断日志 / 设备信息报告 / 离线二维码**；同时删掉重复的 `CarLifeManager.state` 订阅（每次状态变更调两遍 `refresh`、同一毫秒写两行日志），`bindService` 失败后 30s 内不再重试。实测旧版「CheryCan: 绑定 CAN 服务 => false」一条刷了 6463 行，占 1.75MB 诊断日志的 34.6%。自己车上仍可用 `adb logcat -s CheryCan` 看方控嗅探记录。
+  - debug 包不再开局常驻 `*:V` 全量 logcat 采集（每次重启生成一份互相重叠的 HUR_Log，约 70% 是 InsetsController / ImeTracker / WindowManager / libc 等安卓框架噪声），保留首页「导出全量日志（debug）」按需抓取。
+  - 「Last crash」只统计**当前版本**的崩溃并附堆栈，历史版本文件（如 0.7.18 的旧堆栈）单列一行，不再让人误以为当前版本还在崩；精简报告里未开 HUR_Log 文件捕获时明确标 `log: journal ...`，不再出现「log: none」下面却跟着日志行的自相矛盾。
+
+# QPlay 0.9.9（iCAR03 fork）— 2026-12-27
+
+- **修离线日志二维码扫不出来 / 扫第二张才回到 HTML 页**：
+  - 根因：旧版每张码塞 2800 字符（QR Version 40，177 模块，ECC L），在车机横屏弹窗里只渲染到约 2~3px/模块，手机相机扫不动；最后一张因短一截反而能扫开，但页面缺前面的码，看起来就是「扫第一张没反应、扫第二张回到 HTML」。另外原弹窗在横屏车机上高度溢出，底部「上一张/下一张/关闭」按钮被挤出屏幕。
+  - 单张码数据段降到 ≤1000 字符并**均衡分片**（URL ≤ ~1060 字符，ECC M 下 Version ≤ 26 / 121 模块）；扫码弹窗改为全屏自适应（横屏：二维码占满左侧高度、说明与按钮收进右侧栏；竖屏：二维码在上、按钮在下），二维码按屏幕短边取最大方形，每模块 6~8px。
+  - 每张码附带整包 CRC32 校验（Base36，7 位，可选后缀，旧版解码页与旧版码均兼容）；`qr.html` 拼完后校验，混轮/缺张/截断会明确提示并清空重扫。
+  - `qr.html` 去掉了 TextDecoder / TextEncoder / Map / Array.fill / async 等新语法依赖，改用纯 JS UTF-8 解码与 CRC32，老安卓 WebView 也能用；无 hash 打开时也会显示已有扫码进度。
+
+# QPlay 0.9.8（iCAR03 fork）— 2026-12-27
+
+- **修 4.4 / 5.1 车机打开即崩（运行库回归）**：
+  - `armeabi-v7a/libusbio.so` 的 SysV `DT_HASH` 重新生成：0.9.4 手工补的 hash 表把空 bucket / 链尾写成了 `0xFFFFFFFF` 而不是 `0`，且 hash 表尾部没被 PT_LOAD 覆盖；Android 6.0 之前 bionic 只认 SysV hash，dlopen/查符号时按 `chain[0xFFFFFFFF]` 越界读直接 SIGSEGV。现已按 GNU ld 语义重建（空 bucket / 链尾都写 0，不再用 `0xFFFFFFFF`），并补齐 `.bss` 零填充避免映射错位，自带校验脚本 `tools/patch_libusbio_hash.py`。
+  - `arm64-v8a/libqatfork.so` 改用 NDK clang `-Wl,-z,max-page-size=16384` 正规链接（保留 SysV+GNU 双 hash）；0.9.7 手工 16KB 重排把首个 LOAD 内容追加错位、动态表/节头全坏，5.x arm64 车机 shim 加载失败、SDK init 直接跳过。`tools/atfork_shim/build.ps1` 已同步，废弃手工重排脚本。
+
 # QPlay 0.9.7（iCAR03 fork）— 2026-12-25
 
 - **诊断页改名**：「查看设备信息」→「设备信息和日志」，入口、标题与首页报障引导同步更新。

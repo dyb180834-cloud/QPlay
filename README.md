@@ -1,29 +1,39 @@
+<!--
+  维护约定：README / README.en.md 仅作对外展示，只在需要替换实机截图时更新。
+  发版、改默认值、改功能不要动这里；版本号以 Releases 与应用内「关于」为准。
+-->
+
 # QPlay
 
-[English](README.en.md) · [下载](https://github.com/deku772/QPlay/releases) · [问题反馈](https://github.com/deku772/QPlay/issues)
+[English](README.en.md) · [下载](https://github.com/deku772/QPlay/releases) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [问题反馈](https://github.com/deku772/QPlay/issues)
 
 **把手机投到车机大屏，车机上只装一个应用。**
 
 QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 CarLink（ICCOA）、CarLife、HiCar、CarPlay 等手机原生车联能力接到车机大屏上。它不改造手机、不替换手机生态、不依赖浏览器，也不要求车机 root。CarLife 有 USB 有线与无线两档，见下文。
 
+![QPlay 启动页](marketing/images/qplay-home.png)
+
+![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84?style=flat-square) ![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square) ![CarLink](https://img.shields.io/badge/CarLink-ICCOA-orange?style=flat-square) ![CarLife](https://img.shields.io/badge/CarLife-Baidu-red?style=flat-square) ![HiCar](https://img.shields.io/badge/HiCar-HarmonyOS-blue?style=flat-square) ![CarPlay](https://img.shields.io/badge/CarPlay-Apple-lightgrey?style=flat-square)
+
 - 许可证：AGPL-3.0
 - 车机要求：Android 6.0+ 完整可用；Android 5.x 可安装、BLE 发现可用（经 `__register_atfork` shim），但 ICCOA 握手受 SDK native 层限制（实测 Midrive M04 init 静默失败）；双 ABI（arm64-v8a / armeabi-v7a）
-- 当前版本：**0.9.7**（versionCode 146）
+
+[下载](#下载与安装) · [快速开始](#快速开始) · [常见问题](#常见问题) · [文档与更新](#文档与更新) · [反馈](#获取更新与反馈)
 
 ---
 
-## 理念：优雅、克制、精简
+## 快速开始
 
-QPlay 的出发点，是让车机回到它最该扮演的角色——**一块好屏幕**。不另造一套车机系统，也不让用户在车上重建一遍手机生态。
+先按「我想做什么」找到对应档位，再去看详细步骤：
 
-- **原生优先。** 直接用手机系统自带的车联：小米 CarWith、OPPO Car+、vivo Jovi InCar、Apple CarPlay、华为 HiCar。手机端零额外安装，QPlay 只在车机侧把原生会话接住。
-- **一套手机就够了。** 应用、账号、导航、音乐、语音都留在手机里。上车接上，车机直接呈现熟悉的大屏手机体验；下车带走，不在两套系统之间搬运生活。
-- **不给车机增加负担。** 能靠一根 USB 线解决，就不要求车机额外开热点、连网络或消耗流量。不 root、不刷机、不装浏览器，把依赖减到最少。
-- **克制，所以从容。** 界面低密度、少层级、大点击区，不堆伪车机桌面和花哨动效。该由机器完成的交给机器：开车即用，自动启动、自动连接、异常后尽力自动恢复。
-- **开源、可审计。** AGPL-3.0，协议栈、兼容修复与诊断记录公开，可查、可改、可共建。
-- **一种一种做好。** 启动页就是协议入口：当前按 CarLink、CarLife、HiCar、CarPlay 排列。每接入一种原生车联，就在启动页增加一个同样清晰的 Tab，在真车上验证后再增加下一种——逐个增加，不堆成一锅互相干扰的功能。
-
-我们追求的不是“功能很多”，而是把手机原生的大屏体验，安静、可靠地接到车上。
+| 我想…… | 车机上选 | 成功标志 | 详细步骤 |
+|---------|----------|----------|----------|
+| 小米 CarWith / OPPO Car+ / vivo Jovi InCar 无线投屏 | **CarLink → 无线（Wi-Fi Direct）→ 打开投屏** | 手机车联列表出现 `QPlay-Car`，确认配对码后出画 | [CarLink](#carlink) |
+| 同上，但手边有 USB 数据线 | **CarLink → USB 有线**，插线 | 插上即连、拔线回待机，延迟最低 | [CarLink](#carlink) |
+| 百度 CarLife+ / OPPO Car+ 有线 | **CarLife → USB 有线**，插线 | 投屏页出画，触控与方向盘按键可用 | [连接指南](#连接指南) |
+| 华为 / 荣耀手机无线投屏 | **HiCar → 车机自带热点**（先停用原厂 HiCar） | 扫码或 6 位连接码通过，进入全屏 | [HiCar](#hicar) |
+| iPhone 无线投屏 | **CarPlay → 无线**（先与车机蓝牙配对） | 手机启动 CarPlay 后车机出画 | [CarPlay](#carplay) |
+| 车机建不起 Wi-Fi Direct 组 | **CarLink 车载热点模式**（先填热点名/密码）或 **CarPlay 复用车机热点** | 手机加入热点后出画 | [CarLink](#carlink) |
 
 ---
 
@@ -68,6 +78,8 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 - **微信公众号**：关注「轻消息」，版本更新与适配进展会在那里推送。
 - **QQ群**：1135896563 —— 获取版本更新、适配进展与交流反馈。
 
+---
+
 ## 连接指南
 
 ### CarLink
@@ -76,7 +88,7 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 2. 手机打开系统自带的车联：小米「CarWith」/ OPPO「Car+ 车连」/ vivo「Jovi InCar」。
 3. 在手机列表里选择这台车机即可。
 
-- 无线推荐 **Wi-Fi Direct**：连接前请关闭车机热点（热点与直连共用射频）。
+- 无线推荐 **Wi-Fi Direct**：连接前请关闭车机热点（热点与直连共用射频）。默认 2.4G 优先，如需 5 GHz 可在设置里打开「优先 5 GHz」。
 - OPPO 的 Car+ 只支持 Wi-Fi Direct。
 - 车载热点模式适合支持「配对后自动加入热点」的手机（如 CarWith）。热点由你在车机系统设置里手动打开，QPlay 只负责把热点名称/密码转告手机；这两项请在「连接设置」里手填（填写即保存）。名称或密码与车机不一致时手机端会提示密码不正确；不填则手机无法自动连上。
 - USB 有线最稳、延迟最低，插线即连、拔线回待机。
@@ -115,6 +127,59 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 
 ---
 
+## 常见问题
+
+按现象排查，先从最可能的几条开始：
+
+### 手机搜不到车机 / 一直停在配对码
+
+- 发现靠 BLE 广播（UUID `0xFCFB`），与 Wi-Fi 无关；先确认车机蓝牙已开启，且没有原厂互联占用广播通道。
+- 打开「设备信息和日志」页看 `[Bluetooth / BLE]`：`leAdvertiser=NULL` 或兜底广播错误码 5 表示芯片不支持 BLE 广播，这类车机改走 USB 有线。
+- 无线通道轨时，车机热点与 Wi-Fi Direct 互斥；热点模式下需先在「连接设置」里填对热点名和密码。
+
+### 无线连上后卡在建 Wi-Fi，或报 10003 / 10008
+
+- 先关掉车机系统热点，确认默认 **2.4G 优先**（老车机 5G 射频弱，建组易失败）；关掉「优先 5 GHz」重试。
+- 若此前失败留下残留 P2P 组，可在对应车型 profile 开启无线失败自愈，或重启 Wi-Fi 后再试。
+- 仍失败就插 USB 数据线切到有线档：有线不依赖 Wi-Fi 组网。详细阶段对照见 [docs/低端车机适配说明.md](docs/低端车机适配说明.md)。
+
+### 配对通过但黑屏、花屏或卡顿
+
+- 首页把分辨率降到 **1080p / 720p**、帧率降到 **30 帧**、编码切到 **H.264**（老车机 HEVC 解码器容易失败），改档后重连生效。
+- 检查是否开了全屏模式 / 屏幕边距导致触摸坐标偏移。
+
+### 有画面没声音
+
+- 音乐流需要系统音频焦点；若焦点被其他应用占用，可先暂停其他音源再重连。
+- CarLife 三路音频（音乐 / 导航播报 / 语音助手）与蓝牙输出的关系见 [docs/CarLife连接说明.md](docs/CarLife连接说明.md)。
+
+### CarLife 连上后很快断开 / 方向盘按键没反应
+
+- 有线先换原装数据线，确认 USB 权限弹窗已允许；部分车机 SD 读卡器重启会触发误拔线，已做 AOA 过滤。
+- 方控先看「设置 → 按键映射 / 方控」；微车流 ROM 的 CAN 通道与桥接说明见 [HANDOFF.md](HANDOFF.md)。
+
+### HiCar 提示认证失败或连不上
+
+- 先停用原厂 HiCar 释放蓝牙与连接码通道；手机必须先在**系统蓝牙**里与车机配对，否则认证握手会直接被拒。
+- 「车机自带热点」模式要确认热点名/密码与「连接设置 → 车载热点」一致。
+
+### 提问题前请附这些信息
+
+1. 车机「设备信息和日志」页 →「复制全部」（纯文本，已脱敏，不含热点密码与凭据）；
+2. 若可扫码，用离线日志二维码导出，手机扫码即可还原日志全文，不需要手机连车机网络；
+3. 说明机型、Android 版本、ABI、使用哪条链路、无线还是 USB、问题发生时间，以及 **USB 有线是否正常**（用于把射频问题与 SDK/解码问题分开）。
+
+---
+
+## 文档与更新
+
+- [更新日志](CHANGELOG.md) · [逐版完整变更](source/CHANGELOG-zh.md) · [早期版本说明](docs/releases/)
+- [参与贡献与 README 维护约定](CONTRIBUTING.md)
+- [低端车机适配说明](docs/低端车机适配说明.md) · [CarLife 连接说明](docs/CarLife连接说明.md) · [HiCar 集成方案](docs/HiCar集成方案.md)
+- [编译约定](docs/编译约定.md) · [发版流程](docs/发版流程.md) · [项目交接](HANDOFF.md)
+
+---
+
 ## 车机适配
 
 QPlay 的目标是「一台 Android 6.0 以上的车机，装一个 APK 就能用」——不需要 root、刷机、外接盒子（4.1+ 可安装，5.x 仅 BLE 发现可用，详见车机要求）。对低端车机的系统性缺陷也做了针对性修复：
@@ -135,7 +200,7 @@ QPlay 的目标是「一台 Android 6.0 以上的车机，装一个 APK 就能�
 - 无线（Wi-Fi Direct / 车载热点 / 本机热点）与 USB 有线多条通道。
 - HiCar 二维码与连接码内嵌首页，车机热点 / 频段 / 蓝牙地址在「设置 → HiCar」里配置并持久化。
 - CarPlay 可复用车机热点，没有 Wi-Fi Direct 的老车机也能连 iPhone。
-- 分辨率 2K / 1080p、帧率 30 / 60 快捷切换。
+- 分辨率 2K / 1080p / 720p、帧率 30 / 60、编码 H.264 / H.265 快捷切换；无线默认 2.4G 优先（可按需开 5 GHz）。
 - 反向触控（UIBC）、方向盘按键转发、音频回传（含抖动缓冲）；针对 CAN 方控车型（如奇瑞微车流 ROM）内置 CAN 桥，系统层吞掉方控键时也能转发到投屏协议。
 - 车载热点与 Wi-Fi 直连严格互斥：AP 档只按热点广播，不再发起任何 Wi-Fi Direct 动作。
 - 旋转跟随协商画布：竖屏内容竖屏显示、横屏内容横屏显示，不再挤压变形；转屏自动重建会话让手机按新方向编码。
@@ -165,6 +230,8 @@ cd source
 | `index.html` | 项目首页（GitHub Pages 托管） |
 | `source/` | 车机端 Android 工程（Kotlin + 少量 Java） |
 | `docs/` | 适配说明、协议梳理与方案评估 |
+| `CHANGELOG.md` | 更新日志入口；完整逐版变更见 `source/CHANGELOG-zh.md` |
+| `CONTRIBUTING.md` | 参与贡献与 README 维护约定 |
 | `releases/` | 各版本 APK 的 SHA-256 |
 | `marketing/` | 发布用图文素材 |
 | `decompiled-sdk/` | 车机 SDK 的反编译参考（仅研究用） |
@@ -205,5 +272,20 @@ CarPlay 由开源实现提供，**未使用 Apple MFi 认证硬件**，使用风
 - 2024（2026-12-11，5 元）
 - 深蓝（2026-12-18，30 元）
 - 稀饭.exe（2026-12-19，10 元）
+
+## 致谢与社区
+
+<details>
+<summary>展开查看贡献与实车测试鸣谢</summary>
+
+感谢在 GitHub Issues、QQ 群与微信公众号中提供实车日志、机型适配与复测反馈的车友，以及上游 Headunit Revived 和各开源协议栈的作者——你们的实测记录是 QPlay 能覆盖如此多车机与手机组合的原因。也欢迎按 [CONTRIBUTING.md](CONTRIBUTING.md) 补充适配记录与问题报告。
+
+</details>
+
+## Star 趋势
+
+感谢每一位点亮 ⭐ Star 的车友与开发者！
+
+[![Star History Chart](https://api.star-history.com/svg?repos=deku772/QPlay&type=Date)](https://www.star-history.com/?repos=deku772%2FQPlay&type=Date)
 
 > AI生成

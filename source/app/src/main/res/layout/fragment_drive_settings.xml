@@ -41,6 +41,16 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- 方控 / 按键映射（0.9.11）：旧 SettingsFragment 在 0.9.2 清理后该入口一度丢失，
+             这里恢复，KeymapFragment 与 CheryCanKeyBridge 代码一直保留。 -->
+        <LinearLayout android:id="@+id/da_keymap" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="92dp" android:layout_marginTop="10dp" android:orientation="horizontal" android:gravity="center_vertical" android:padding="20dp" android:background="@drawable/da_card" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+            <ImageView android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/ic_keyboard" app:tint="@color/da_accent" android:importantForAccessibility="no"/>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:orientation="vertical">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/keymap" android:textSize="20sp" android:textColor="@color/da_text"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/steering_wheel_page_desc" android:textSize="15sp" android:textColor="@color/da_muted"/>
+            </LinearLayout>
+        </LinearLayout>
+
         <LinearLayout android:id="@+id/da_about" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="92dp" android:layout_marginTop="10dp" android:orientation="horizontal" android:gravity="center_vertical" android:padding="20dp" android:background="@drawable/da_card" android:foreground="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
             <ImageView android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/ic_da_about" app:tint="@color/da_accent" android:importantForAccessibility="no"/>
             <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:orientation="vertical">

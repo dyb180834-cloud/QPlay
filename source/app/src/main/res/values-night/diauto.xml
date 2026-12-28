@@ -20,4 +20,19 @@
     <color name="da_ok">#4ADE80</color>
     <!-- 热点冲突警告（与 values/diauto.xml 的 da_warn 成对，iCAR03 2026-11-17）。 -->
     <color name="da_warn">#FF6A5E</color>
+
+    <!-- 派生表面令牌：键名与 values/diauto.xml 严格一一对应。 -->
+    <color name="da_card_soft">#1B2638</color>
+    <color name="da_accent_soft">#1E2D4A</color>
+    <color name="da_seg_bg">#1B2638</color>
+    <color name="da_seg_btn_on">#2A3A52</color>
+    <color name="da_pin_bg">#18233A</color>
+    <color name="da_pin_border">#2A3B58</color>
+    <color name="da_chip_bg">#1E2A3B</color>
+    <color name="da_val_bg">#1B2638</color>
+    <color name="da_divider">#223047</color>
+    <color name="da_hero_end">#121A2A</color>
+    <color name="da_input_bg">#18212F</color>
+    <color name="da_radio_border">#3C4C63</color>
+    <bool name="da_light_status_bar">false</bool>
 </resources>

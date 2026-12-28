@@ -1,137 +1,184 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  扫码取日志弹窗（2026-12-27 改为全屏自适应）：
+  车机横屏高度只有 360~600dp，原来的 AlertDialog 竖排会把二维码压到 2~3px/模块，
+  底部翻页/关闭按钮还会被挤出屏幕。现在根布局铺满窗口，二维码按屏幕短边取最大方形，
+  横屏时标题/按钮收进右侧栏，竖屏时排在二维码下方。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="24dp">
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/device_info_qr_title"
-        android:textColor="@color/da_text"
-        android:textSize="20sp" />
-
-    <com.google.android.material.button.MaterialButtonToggleGroup
-        android:id="@+id/diag_qr_mode"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        app:checkedButton="@id/diag_qr_mode_online"
-        app:singleSelection="true">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/diag_qr_mode_online"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/device_info_qr_mode_online"
-            android:textAllCaps="false"
-            android:textSize="14sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/diag_qr_mode_offline"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/device_info_qr_mode_offline"
-            android:textAllCaps="false"
-            android:textSize="14sp" />
-    </com.google.android.material.button.MaterialButtonToggleGroup>
-
-    <TextView
-        android:id="@+id/diag_qr_hint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/device_info_qr_hint"
-        android:textColor="@color/da_muted"
-        android:textSize="14sp" />
-
-    <ImageView
-        android:id="@+id/diag_qr_image"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="16dp"
-        android:adjustViewBounds="true"
-        android:background="@android:color/white"
-        android:contentDescription="@string/device_info_qr_title"
-        android:padding="8dp"
-        android:scaleType="fitCenter" />
-
-    <TextView
-        android:id="@+id/diag_qr_url"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:fontFamily="monospace"
-        android:gravity="center_horizontal"
-        android:textColor="@color/da_text"
-        android:textIsSelectable="true"
-        android:textSize="13sp" />
-
-    <TextView
-        android:id="@+id/diag_qr_page"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_horizontal"
-        android:textColor="@color/da_accent"
-        android:textSize="14sp"
-        android:visibility="gone" />
-
-    <!-- 多张离线码时翻页；单张时整行隐藏 -->
-    <LinearLayout
-        android:id="@+id/diag_qr_nav"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/diag_qr_prev"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:layout_weight="1"
-            android:text="@string/device_info_qr_prev" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/diag_qr_next"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="@string/device_info_qr_next" />
-    </LinearLayout>
+    android:layout_height="match_parent"
+    android:padding="8dp">
 
     <LinearLayout
+        android:id="@+id/diag_qr_panel"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_diag_dialog"
+        android:orientation="vertical"
+        android:padding="14dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/diag_qr_copy"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:layout_weight="1"
-            android:text="@string/device_info_qr_copy_url" />
+        <!-- 顶栏：标题 + 在线/离线切换同一行，给二维码省高度 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/diag_qr_close"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:layout_marginStart="8dp"
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/device_info_qr_title"
+                android:textColor="@color/da_text"
+                android:textSize="18sp" />
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/diag_qr_mode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:checkedButton="@id/diag_qr_mode_online"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/diag_qr_mode_online"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="64dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/device_info_qr_mode_online"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/diag_qr_mode_offline"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="64dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/device_info_qr_mode_offline"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+        </LinearLayout>
+
+        <!-- 主体：横屏改横向（左二维码 / 右说明与按钮），竖屏纵向 -->
+        <LinearLayout
+            android:id="@+id/diag_qr_body"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
             android:layout_weight="1"
-            android:text="@string/device_info_qr_close" />
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/diag_qr_image"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@android:color/white"
+                android:contentDescription="@string/device_info_qr_title"
+                android:scaleType="fitCenter" />
+
+            <LinearLayout
+                android:id="@+id/diag_qr_side"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/diag_qr_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/device_info_qr_hint"
+                    android:textColor="@color/da_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/diag_qr_url"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:gravity="center_horizontal"
+                    android:textColor="@color/da_text"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/diag_qr_page"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_horizontal"
+                    android:textColor="@color/da_accent"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <!-- 多张离线码时翻页；单张时整行隐藏 -->
+                <LinearLayout
+                    android:id="@+id/diag_qr_nav"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/diag_qr_prev"
+                        style="@style/DiagActionButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:text="@string/device_info_qr_prev" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/diag_qr_next"
+                        style="@style/DiagActionButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="@string/device_info_qr_next" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/diag_qr_copy"
+                        style="@style/DiagActionButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:text="@string/device_info_qr_copy_url" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/diag_qr_close"
+                        style="@style/DiagActionButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="@string/device_info_qr_close" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

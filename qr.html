@@ -6,41 +6,81 @@
 <title>QPlay 日志解码</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:18px;font:15px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;background:#121417;color:#e8eaed}
-h1{font-size:19px;margin:0 0 6px}
-.muted{color:#9aa0a6;font-size:13px;margin:0 0 14px}
-#status{padding:10px 12px;border-radius:10px;background:#1e2228;border:1px solid #30343b;margin-bottom:12px;font-size:14px}
+body{margin:0;padding:16px 16px 28px;font:15px/1.6 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;background:#121417;color:#e8eaed}
+h1{font-size:19px;margin:0 0 4px}
+.muted{color:#9aa0a6;font-size:13px;margin:0 0 12px}
+#status{padding:10px 12px;border-radius:10px;background:#1e2228;border:1px solid #30343b;margin-bottom:10px;font-size:14px;word-break:break-word}
 #status.ok{color:#7ee0c6;border-color:#2e6b5e}
 #status.err{color:#ff8a80;border-color:#7a3b36}
-textarea{width:100%;border:1px solid #30343b;border-radius:10px;background:#1a1d22;color:#e8eaed;padding:12px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
-#out{min-height:260px;display:none}
-#paste{min-height:60px;margin-top:6px}
-.bar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
-button{appearance:none;border:1px solid #3a4048;background:#252a31;color:#e8eaed;border-radius:10px;padding:10px 16px;font-size:14px;cursor:pointer}
+.progress{height:6px;border-radius:3px;background:#23272e;overflow:hidden;margin:0 0 12px;display:none}
+.progress i{display:block;height:100%;width:0;background:#4db6ac;transition:width .2s}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+button{appearance:none;border:1px solid #3a4048;background:#252a31;color:#e8eaed;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer}
 button.primary{background:#4db6ac;border-color:#4db6ac;color:#10201e;font-weight:600}
-details{margin-top:18px;border-top:1px solid #2a2e35;padding-top:12px;color:#9aa0a6;font-size:13px}
+button:disabled{opacity:.45}
+textarea{width:100%;border:1px solid #30343b;border-radius:10px;background:#1a1d22;color:#e8eaed;padding:12px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
+#out{min-height:180px;display:none}
+#paste{min-height:56px;margin-top:6px}
+details{margin-top:14px;border-top:1px solid #2a2e35;padding-top:10px;color:#9aa0a6;font-size:13px}
 summary{cursor:pointer;color:#cfd4da}
+#result{display:none}
+#report{background:#181b20;border:1px solid #2a2e35;border-radius:12px;padding:4px 12px;margin-bottom:10px}
+#report .title{font-size:15px;font-weight:600;color:#e8eaed;padding:10px 0;border-bottom:1px solid #2a2e35;word-break:break-word}
+#report .row{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #23272e;align-items:flex-start}
+#report .row:last-child{border-bottom:0}
+#report .k{flex:0 0 74px;color:#7ee0c6;font:12px/1.7 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+#report .v{flex:1;min-width:0;word-break:break-word;font-size:13px;line-height:1.65}
+#report pre{margin:0;padding:6px 0 8px;white-space:pre-wrap;word-break:break-all;font:11.5px/1.55 ui-monospace,Menlo,Consolas,monospace;color:#c7ccd1;border-bottom:1px solid #23272e}
+#report pre:last-child{border-bottom:0}
+#report .raw{border-bottom:0}
+.ok{color:#7ee0c6;font-weight:600}
+.bad{color:#ff8a80;font-weight:600}
+#scanner{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:20;display:none;flex-direction:column}
+#video{flex:1;width:100%;min-height:0;object-fit:cover;background:#000}
+#scanBar{padding:12px 14px;background:#101214;display:flex;align-items:center;gap:10px}
+#scanMsg{flex:1;font-size:13px;color:#cfd4da}
 </style>
 </head>
 <body>
 <h1>QPlay 日志解码</h1>
-<p class="muted">扫描车机「设备信息和日志」页的离线二维码，日志在本机浏览器解出，不上传服务器。</p>
+<p class="muted">车机「设备信息和日志」页的离线二维码。扫第一张就会打开本页，再点「扫码」逐张扫完其余几张（或上传图片），日志在本机浏览器解出，不上传服务器。</p>
 <div id="status">等待扫码…</div>
-<textarea id="out" readonly spellcheck="false"></textarea>
-<div class="bar" id="actions" style="display:none">
-  <button class="primary" id="copy">复制全文</button>
-  <button id="download">下载 .txt</button>
-  <button id="reset">清空并重新扫码</button>
+<div class="progress" id="progress"><i id="progressBar"></i></div>
+<div class="bar" id="mainBar">
+  <button class="primary" id="btnScan">扫码</button>
+  <button id="btnUpload">上传二维码图片</button>
+  <button id="btnPaste">手动粘贴</button>
 </div>
-<details>
+<input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+<details id="pasteBox">
   <summary>手动粘贴扫到的码（多张码每行一条）</summary>
   <textarea id="paste" spellcheck="false" placeholder="粘贴 QP1:... 链接或旧版 QRPLAY:... 文本"></textarea>
   <div class="bar"><button class="primary" id="decodePaste">解码粘贴内容</button></div>
 </details>
+<div id="result">
+  <div class="bar" id="actions" style="display:none">
+    <button class="primary" id="copy">复制全文</button>
+    <button id="download">下载 .txt</button>
+    <button id="reset">清空并重新扫码</button>
+  </div>
+  <div id="report"></div>
+  <details>
+    <summary>查看原始文本</summary>
+    <textarea id="out" readonly spellcheck="false"></textarea>
+  </details>
+</div>
+<div id="scanner">
+  <video id="video" playsinline muted autoplay></video>
+  <div id="scanBar">
+    <div id="scanMsg">把车机上的二维码放进取景框内…</div>
+    <button id="scanStop">停止</button>
+  </div>
+</div>
 
 <script>
 'use strict';
-// ---------- 纯 JS raw DEFLATE 解压（不依赖 DecompressionStream，老安卓/微信浏览器也能用） ----------
+// ---------- 纯 JS raw DEFLATE 解压（不依赖 DecompressionStream / TextDecoder / TextEncoder，
+//            也不使用 Map / Array.fill / async / 箭头函数等新语法，老安卓 WebView 也能跑） ----------
 var LBASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
 var LEXTRA=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
 var DBASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
@@ -52,11 +92,11 @@ function buildHuffman(lengths){
   for(i=0;i<lengths.length;i++){var l=lengths[i];if(l>15)throw Error('bad code length');if(l)count[l]++;}
   var next=new Int32Array(16), c=0;
   for(var b=1;b<=15;b++){next[b]=c;c=(c+count[b])<<1;}
-  var map=new Map();
-  for(i=0;i<lengths.length;i++){if(lengths[i])map.set((lengths[i]<<16)|(next[lengths[i]]++),i);}
+  var map={};
+  for(i=0;i<lengths.length;i++){if(lengths[i])map[(lengths[i]<<16)|(next[lengths[i]]++)]=i;}
   return function(readBit){
     var code=0;
-    for(var len=1;len<=15;len++){code=(code<<1)|readBit();var s=map.get((len<<16)|code);if(s!==undefined)return s;}
+    for(var len=1;len<=15;len++){code=(code<<1)|readBit();var key=(len<<16)|code;if(map[key]!==undefined)return map[key];}
     throw Error('bad huffman code');
   };
 }
@@ -93,7 +133,8 @@ function inflateRaw(data){
       if(type===1){fixedTrees();llDecode=fixedLit;dDecode=fixedDist;}
       else{
         var hlit=257+bits(5), hdist=1+bits(5), hclen=4+bits(4);
-        var cl=new Array(19).fill(0);
+        var cl=new Array(19), ci;
+        for(ci=0;ci<19;ci++)cl[ci]=0;
         for(var j=0;j<hclen;j++)cl[CLORDER[j]]=bits(3);
         var clDecode=buildHuffman(cl), all=[];
         while(all.length<hlit+hdist){
@@ -147,93 +188,479 @@ function base64Decode(s){
   return out;
 }
 
+// UTF-8 字节 → JS 字符串（替代 TextDecoder；4 字节字符拆成代理对）
+function utf8Decode(bytes){
+  var out=[], i=0, n=bytes.length, c, c2, c3, c4, cp;
+  while(i<n){
+    c=bytes[i++];
+    if(c<0x80){out.push(c);}
+    else if(c>=0xC0&&c<0xE0){
+      c2=bytes[i++];
+      if(c2===undefined)throw Error('UTF-8 数据不完整');
+      out.push(((c&0x1F)<<6)|(c2&0x3F));
+    }else if(c>=0xE0&&c<0xF0){
+      c2=bytes[i++];c3=bytes[i++];
+      if(c3===undefined)throw Error('UTF-8 数据不完整');
+      out.push(((c&0x0F)<<12)|((c2&0x3F)<<6)|(c3&0x3F));
+    }else if(c>=0xF0){
+      c2=bytes[i++];c3=bytes[i++];c4=bytes[i++];
+      if(c4===undefined)throw Error('UTF-8 数据不完整');
+      cp=(((c&0x07)<<18)|((c2&0x3F)<<12)|((c3&0x3F)<<6)|(c4&0x3F))-0x10000;
+      out.push(0xD800+(cp>>10),0xDC00+(cp&0x3FF));
+    }else{
+      out.push(0xFFFD);
+    }
+  }
+  var s='';
+  for(i=0;i<out.length;i+=4096)s+=String.fromCharCode.apply(null,out.slice(i,i+4096));
+  return s;
+}
+
+// CRC32（与车机端 java.util.zip.CRC32 一致）：用于校验整轮码是否配套
+var CRC_TABLE=(function(){
+  var t=[], n, c, k;
+  for(n=0;n<256;n++){
+    c=n;
+    for(k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);
+    t[n]=c>>>0;
+  }
+  return t;
+})();
+function crc32(str){
+  var crc=0xFFFFFFFF, i, c;
+  for(i=0;i<str.length;i++){
+    c=(crc^str.charCodeAt(i))&0xFF;
+    crc=(crc>>>8)^CRC_TABLE[c];
+  }
+  return (crc^0xFFFFFFFF)>>>0;
+}
+function crcBase36(str){
+  var s=crc32(str).toString(36);
+  while(s.length<7)s='0'+s;
+  return s;
+}
+
 var SESSION_KEY='qplay_qr_session_v1';
-var state={total:0,chunks:{}};
-function loadSession(){try{state=JSON.parse(localStorage.getItem(SESSION_KEY)||'{"total":0,"chunks":{}}');}catch(e){state={total:0,chunks:{}};}}
+var state={total:0,crc:'',chunks:{}};
+var decoded=false;
+
+function loadSession(){
+  try{
+    var s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');
+    if(s&&s.total&&s.chunks)state=s;else state={total:0,crc:'',chunks:{}};
+  }catch(e){state={total:0,crc:'',chunks:{}};}
+  if(!state.chunks)state.chunks={};
+  if(!state.crc)state.crc='';
+}
 function saveSession(){try{localStorage.setItem(SESSION_KEY,JSON.stringify(state));}catch(e){}}
-function clearSession(){state={total:0,chunks:{}};try{localStorage.removeItem(SESSION_KEY);}catch(e){}}
+function clearSession(){state={total:0,crc:'',chunks:{}};try{localStorage.removeItem(SESSION_KEY);}catch(e){};setProgress(0,0);}
 
 function setStatus(msg, cls){
   var el=document.getElementById('status');
   el.textContent=msg;el.className=cls||'';
 }
-function showText(text, meta){
-  var out=document.getElementById('out'), actions=document.getElementById('actions');
-  out.value=text;out.style.display='block';actions.style.display='flex';
-  out.dataset.name='QPlay-device-info-'+new Date().toISOString().slice(0,10).replace(/-/g,'');
-  setStatus('已还原日志全文（'+meta+'）','ok');
+function setProgress(got, total){
+  var p=document.getElementById('progress'), b=document.getElementById('progressBar');
+  if(!p||!b)return;
+  if(!total){p.style.display='none';b.style.width='0';return;}
+  p.style.display='block';
+  b.style.width=Math.round(got*100/total)+'%';
 }
 
+// ---------- 固定格式报告渲染：`key: value` 字段行 + 缩进续行（堆栈/日志） ----------
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function colorize(s){
+  return s.replace(/(MISMATCH|MISSING|FAIL|NULL|校验失败|解码失败)/g,'<b class="bad">$1</b>')
+          .replace(/(^|[^A-Za-z])(OK|SUCCESS)([^A-Za-z]|$)/g,'$1<b class="ok">$2</b>$3')
+          .replace(/★/g,'<b class="ok">★</b>');
+}
+function renderReport(text){
+  var lines=String(text).split(/\r?\n/), html='', inPre=false, any=false, i, line, m;
+  for(i=0;i<lines.length;i++){
+    line=lines[i];
+    if(!line.length)continue;
+    m=/^([a-z][a-z0-9_]*):\s?(.*)$/.exec(line);
+    if(m){
+      if(inPre){html+='</pre>';inPre=false;}
+      html+='<div class="row"><span class="k">'+esc(m[1])+'</span><span class="v">'+colorize(esc(m[2]))+'</span></div>';
+      any=true;
+      continue;
+    }
+    if(i===0&&!any&&!inPre){
+      html+='<div class="title">'+esc(line)+'</div>';
+      continue;
+    }
+    if(!inPre){html+='<pre class="cont">';inPre=true;}else{html+='\n';}
+    html+=esc(line);
+  }
+  if(inPre)html+='</pre>';
+  if(!any)return '<pre class="raw">'+esc(text)+'</pre>';
+  return html;
+}
+
+function showText(text, meta){
+  var out=document.getElementById('out'), actions=document.getElementById('actions');
+  out.value=text;out.style.display='block';
+  out.dataset.name='QPlay-device-info-'+new Date().toISOString().slice(0,10).replace(/-/g,'');
+  document.getElementById('report').innerHTML=renderReport(text);
+  document.getElementById('result').style.display='block';
+  actions.style.display='flex';
+  decoded=true;
+  setProgress(0,0);
+  setStatus('已还原日志全文（'+meta+'）','ok');
+}
+function missingList(total, chunks){
+  var m=[];
+  for(var i=0;i<total;i++)if(!chunks[i])m.push(i+1);
+  return m;
+}
+function receivedCount(){
+  if(!state.total)return 0;
+  var n=0;
+  for(var k in state.chunks)if(state.chunks.hasOwnProperty(k))n++;
+  return n;
+}
+function missingText(){
+  var m=missingList(state.total,state.chunks);
+  return m.length?m.join('、'):'';
+}
+
+var QP1_RE=/QP1:(\d+):(\d+):([A-Z2-7]+)(?::([0-9a-z]{1,8}))?/;
+
 function decodeChunks(payloads){
-  var chunks={}, total=null;
-  payloads.forEach(function(item){
-    var m=QP1_RE.exec(item||'');
-    if(!m)return;
+  var incoming={}, total=null, crc='', i;
+  for(i=0;i<payloads.length;i++){
+    var m=QP1_RE.exec(payloads[i]||'');
+    if(!m)continue;
     var n=parseInt(m[1],10), idx=parseInt(m[2],10);
-    if(!(n>0&&n<=8&&idx>=0&&idx<n))return;
-    if(total!==null&&total!==n)return;
-    total=n;chunks[idx]=m[3];
-  });
+    if(!(n>0&&n<=8&&idx>=0&&idx<n))continue;
+    if(total!==null&&total!==n)continue;
+    total=n;
+    if(m[4])crc=m[4];
+    incoming[idx]=m[3];
+  }
   if(total===null)return false;
-  if(state.total!==total){state={total:total,chunks:{}};}
-  Object.keys(chunks).forEach(function(k){state.chunks[k]=chunks[k];});
+  // 换了一轮（张数或校验值不同）：清掉旧进度，避免两轮码混在一起解出乱码。
+  if(state.total!==total||(crc&&state.crc&&state.crc!==crc)){
+    state={total:total,crc:crc,chunks:{}};
+  }
+  if(crc)state.crc=crc;
+  var lastIdx=-1;
+  for(var k in incoming){
+    if(incoming.hasOwnProperty(k)){
+      state.chunks[k]=incoming[k];
+      var ki=parseInt(k,10);
+      if(ki>lastIdx)lastIdx=ki;
+    }
+  }
   saveSession();
-  var missing=[];
-  for(var i=0;i<total;i++)if(!state.chunks[i])missing.push(i+1);
+  var missing=missingList(total,state.chunks);
   if(missing.length){
-    setStatus('已收到 '+(total-missing.length)+' / '+total+' 张码，请继续扫描第 '+missing.join('、')+' 张（或手动粘贴所有码文本）');
+    var got=total-missing.length;
+    setProgress(got,total);
+    var msg='已收到 '+got+' / '+total+' 张码';
+    if(lastIdx>=0)msg+='（刚收到第 '+(lastIdx+1)+' 张）';
+    msg+='，还差第 '+missing.join('、')+' 张；请点「扫码」继续扫，或上传其余二维码图片';
+    setStatus(msg,'');
     return true;
   }
   var joined='';
-  for(var j=0;j<total;j++)joined+=state.chunks[j];
+  for(i=0;i<total;i++)joined+=state.chunks[i];
+  if(state.crc&&crcBase36(joined)!==state.crc){
+    clearSession();
+    setStatus('校验失败：这 '+total+' 张码不是同一轮生成的（或某张没扫完整）。已清空，请回到车机从第 1 张重新扫一遍。','err');
+    return true;
+  }
   clearSession();
   try{
     var raw=base32Decode(joined);
-    var text=new TextDecoder('utf-8').decode(inflateRaw(raw));
-    showText(text, total+' 张码 · 原文 '+Math.round(new TextEncoder().encode(text).length/1024)+'KB → 压缩 '+Math.round(raw.length/1024)+'KB');
-  }catch(e){setStatus('解码失败：'+e.message+'（请确认同一页的所有码都已扫全）','err');}
+    var bytes=inflateRaw(raw);
+    var text=utf8Decode(bytes);
+    showText(text, total+' 张码 · 精简报告 '+bytes.length+'B → 压缩 '+raw.length+'B');
+  }catch(e){
+    setStatus('解码失败：'+(e&&e.message?e.message:'未知错误')+'。已清空，请重新扫同一轮的所有码。','err');
+  }
   return true;
 }
 
-var QP1_RE=/QP1:(\d+):(\d+):([A-Z2-7]+)/;
 function processInput(text){
-  var payloads=text.split(/[\r\n]+/).map(function(s){return s.trim();}).filter(Boolean);
-  if(decodeChunks(payloads))return;
+  var payloads=String(text||'').split(/[\r\n]+/).map(function(s){return s.trim();}).filter(Boolean);
+  if(decodeChunks(payloads))return true;
   for(var i=0;i<payloads.length;i++){
     if(payloads[i].indexOf('QRPLAY:')===0){
       try{
         var raw=base64Decode(payloads[i].slice(7));
         if(typeof DecompressionStream!=='function'){
           setStatus('旧版二维码需要较新浏览器解压，请用 tools/decode_qrplay.py 解码','err');
-          return;
+          return true;
         }
         var ds=new DecompressionStream('gzip'), writer=ds.writable.getWriter();
         writer.write(raw).then(function(){return writer.close();});
-        new Response(ds.readable).text().then(function(text){showText(text,'旧版 QRPLAY 码');})
+        new Response(ds.readable).text().then(function(t){showText(t,'旧版 QRPLAY 码');})
           .catch(function(){setStatus('旧版码解压失败，请用 tools/decode_qrplay.py 解码','err');});
-        return;
-      }catch(e){setStatus('旧版码解析失败','err');return;}
+        return true;
+      }catch(e){setStatus('旧版码解析失败','err');return true;}
     }
   }
   if(payloads.length)setStatus('未识别到 QP1 或 QRPLAY 离线码','err');
+  return false;
 }
 
 function fromHash(){
-  var h=decodeURIComponent(location.hash.replace(/^#/,''));
+  var h='';
+  try{h=decodeURIComponent(location.hash.replace(/^#/,''));}catch(e){h=location.hash.replace(/^#/,'');}
   if(!h)return;
   loadSession();
+  decoded=false;
   processInput(h);
+  if(decoded)stopScan();
 }
-window.addEventListener('hashchange',fromHash);
 
+function showIdle(){
+  loadSession();
+  if(state.total){
+    var missing=missingList(state.total,state.chunks);
+    if(missing.length){
+      setProgress(state.total-missing.length,state.total);
+      setStatus('已收到 '+(state.total-missing.length)+' / '+state.total+' 张码，还差第 '+missing.join('、')+' 张；请点「扫码」继续扫车机上的码，或上传二维码图片','');
+      return;
+    }
+  }
+  setProgress(0,0);
+  setStatus('等待扫码…（点「扫码」扫车机上的离线二维码，或上传二维码图片 / 手动粘贴）','');
+}
+
+// ---------- 摄像头扫码（BarcodeDetector 优先，老浏览器退回 jsQR） ----------
+var scan={stream:null,timer:null,detector:null,active:false,canvas:null,ctx:null,lastText:'',lastAt:0,busy:false};
+var JSQR_SRC='third_party/jsqr/jsQR.js';
+
+function vibrate(ms){
+  try{if(navigator.vibrate)navigator.vibrate(ms);}catch(e){}
+}
+function setScanMsg(msg){
+  var el=document.getElementById('scanMsg');
+  if(el)el.textContent=msg;
+}
+function makeDetector(){
+  if(typeof BarcodeDetector!=='function')return null;
+  try{return new BarcodeDetector({formats:['qr_code']});}catch(e){return null;}
+}
+function ensureJsQR(cb){
+  if(typeof jsQR==='function'){cb(null);return;}
+  var s=document.createElement('script');
+  s.src=JSQR_SRC;
+  s.onload=function(){if(typeof jsQR==='function')cb(null);else cb(new Error('jsQR 未导出'));};
+  s.onerror=function(){cb(new Error('jsQR 加载失败'));};
+  var parent=document.head||document.body;
+  if(parent&&parent.appendChild)parent.appendChild(s);else cb(new Error('无法加载脚本'));
+}
+function startScan(){
+  if(scan.active)return;
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){
+    setStatus('当前浏览器不支持网页内扫码，请用「上传二维码图片」或「手动粘贴」','err');
+    return;
+  }
+  var overlay=document.getElementById('scanner');
+  overlay.style.display='flex';
+  setScanMsg('正在打开摄像头…');
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(stream){
+    scan.stream=stream;scan.active=true;
+    var video=document.getElementById('video');
+    video.srcObject=stream;
+    if(video.setAttribute){video.setAttribute('playsinline','');video.setAttribute('muted','');}
+    try{var pr=video.play&&video.play();if(pr&&pr.catch)pr.catch(function(){});}catch(e){}
+    scan.detector=makeDetector();
+    if(!scan.detector){
+      setScanMsg('正在加载扫码组件…');
+      ensureJsQR(function(err){
+        if(!scan.active)return;
+        if(err){
+          stopScan();
+          setStatus('扫码组件加载失败（'+err.message+'），请改用「上传二维码图片」或「手动粘贴」','err');
+          return;
+        }
+        beginLoop();
+      });
+    }else beginLoop();
+  },function(err){
+    stopScan();
+    setStatus('无法打开摄像头（'+(err&&err.name?err.name:'错误')+'），请用「上传二维码图片」或「手动粘贴」','err');
+  });
+}
+function beginLoop(){
+  if(scan.timer)return;
+  setScanMsg('把车机上的二维码放进取景框内…');
+  scan.timer=setInterval(scanTick,220);
+}
+function stopScan(){
+  scan.active=false;
+  if(scan.timer){clearInterval(scan.timer);scan.timer=null;}
+  if(scan.stream){
+    try{var tracks=scan.stream.getTracks();for(var i=0;i<tracks.length;i++)tracks[i].stop();}catch(e){}
+    scan.stream=null;
+  }
+  var video=document.getElementById('video');
+  if(video){try{video.srcObject=null;}catch(e){}}
+  var overlay=document.getElementById('scanner');
+  if(overlay)overlay.style.display='none';
+}
+function scanTick(){
+  if(!scan.active||scan.busy)return;
+  var video=document.getElementById('video');
+  if(!video||!video.videoWidth||video.readyState<2)return;
+  if(scan.detector){
+    scan.busy=true;
+    scan.detector.detect(video).then(function(codes){
+      scan.busy=false;
+      if(codes&&codes.length&&codes[0].rawValue)handleScanned(codes[0].rawValue);
+    },function(){
+      scan.busy=false;
+      scan.detector=null;
+      ensureJsQR(function(err){if(err)setScanMsg('扫码组件不可用：'+err.message);});
+    });
+  }else if(typeof jsQR==='function'){
+    scan.busy=true;
+    try{
+      var vw=video.videoWidth, vh=video.videoHeight;
+      var scale=Math.min(1,720/Math.max(vw,vh));
+      var w=Math.max(1,Math.round(vw*scale)), h=Math.max(1,Math.round(vh*scale));
+      if(!scan.canvas){
+        scan.canvas=document.createElement('canvas');
+        scan.ctx=scan.canvas.getContext('2d');
+      }
+      scan.canvas.width=w;scan.canvas.height=h;
+      scan.ctx.drawImage(video,0,0,w,h);
+      var img=scan.ctx.getImageData(0,0,w,h);
+      var res=jsQR(img.data,w,h,{inversionAttempts:'attemptBoth'});
+      if(res&&res.data)handleScanned(res.data);
+    }catch(e){}
+    scan.busy=false;
+  }
+}
+function handleScanned(text){
+  if(!text)return;
+  var now=Date.now();
+  if(text===scan.lastText&&now-scan.lastAt<1500)return;
+  scan.lastText=text;scan.lastAt=now;
+  var before=receivedCount();
+  var ok=processInput(text);
+  if(!ok){
+    setScanMsg('这不是 QPlay 日志码，请对准车机屏幕上的二维码');
+    return;
+  }
+  if(decoded){stopScan();return;}
+  var after=receivedCount();
+  if(after>before){
+    vibrate(60);
+    setScanMsg('已收到 '+after+' / '+state.total+' 张，继续扫下一张（还差第 '+missingText()+' 张）');
+  }else if(state.total){
+    setScanMsg('这张已经扫过了，请扫第 '+missingText()+' 张');
+  }
+}
+
+// ---------- 上传二维码图片（支持一次选多张；BarcodeDetector 优先，退回 jsQR） ----------
+function decodeCanvasJsQR(canvas, cb){
+  ensureJsQR(function(err){
+    if(err){cb(err);return;}
+    try{
+      var ctx=canvas.getContext('2d');
+      var img=ctx.getImageData(0,0,canvas.width,canvas.height);
+      var res=jsQR(img.data,canvas.width,canvas.height,{inversionAttempts:'attemptBoth'});
+      if(res&&res.data)cb(null,[res.data]);else cb(null,[]);
+    }catch(e){cb(e);}
+  });
+}
+function decodeCanvas(canvas, cb){
+  var det=makeDetector();
+  if(!det){decodeCanvasJsQR(canvas,cb);return;}
+  det.detect(canvas).then(function(codes){
+    if(codes&&codes.length){
+      var vals=[];
+      for(var i=0;i<codes.length;i++)if(codes[i].rawValue)vals.push(codes[i].rawValue);
+      if(vals.length){cb(null,vals);return;}
+    }
+    decodeCanvasJsQR(canvas,cb);
+  },function(){decodeCanvasJsQR(canvas,cb);});
+}
+function decodeImageFile(file, cb){
+  var reader=new FileReader();
+  reader.onerror=function(){cb(new Error('读取图片失败'));};
+  reader.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var maxSide=1600;
+      var scale=Math.min(1,maxSide/Math.max(img.width,img.height));
+      var w=Math.max(1,Math.round(img.width*scale)), h=Math.max(1,Math.round(img.height*scale));
+      var canvas=document.createElement('canvas');
+      canvas.width=w;canvas.height=h;
+      canvas.getContext('2d').drawImage(img,0,0,w,h);
+      decodeCanvas(canvas,cb);
+    };
+    img.onerror=function(){cb(new Error('图片无法解码'));};
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+function processFiles(files){
+  var list=[], i;
+  for(i=0;i<files.length;i++)list.push(files[i]);
+  if(!list.length)return;
+  setStatus('正在识别 '+list.length+' 张图片…','');
+  var idx=0;
+  function next(){
+    if(idx>=list.length||decoded){
+      if(!decoded&&state.total)showIdle();
+      return;
+    }
+    var file=list[idx++];
+    decodeImageFile(file,function(err,values){
+      if(err){setStatus('第 '+idx+' 张图片识别失败：'+err.message,'err');next();return;}
+      var recognized=false;
+      for(var k=0;k<values.length;k++){
+        if(processInput(values[k]))recognized=true;
+        if(decoded)break;
+      }
+      if(!recognized){
+        setStatus('第 '+idx+' 张图片里没识别到 QPlay 日志码（已处理 '+idx+' / '+list.length+'）','err');
+      }
+      next();
+    });
+  }
+  next();
+}
+
+// ---------- 事件绑定 ----------
+document.getElementById('btnScan').onclick=function(){startScan();};
+document.getElementById('scanStop').onclick=function(){stopScan();};
+document.getElementById('btnUpload').onclick=function(){document.getElementById('fileInput').click();};
+document.getElementById('fileInput').onchange=function(){
+  var input=document.getElementById('fileInput');
+  if(input.files&&input.files.length)processFiles(input.files);
+  input.value='';
+};
+document.getElementById('btnPaste').onclick=function(){
+  var box=document.getElementById('pasteBox');
+  box.open=true;
+  var ta=document.getElementById('paste');
+  if(ta&&ta.focus)ta.focus();
+  if(box.scrollIntoView)box.scrollIntoView({behavior:'smooth',block:'center'});
+};
 document.getElementById('decodePaste').onclick=function(){
   loadSession();
+  decoded=false;
   processInput(document.getElementById('paste').value);
+  if(decoded)stopScan();
 };
-document.getElementById('copy').onclick=async function(){
+document.getElementById('copy').onclick=function(){
   var t=document.getElementById('out');
-  try{await navigator.clipboard.writeText(t.value);}catch(e){t.focus();t.select();document.execCommand('copy');}
-  var b=document.getElementById('copy');b.textContent='已复制';setTimeout(function(){b.textContent='复制全文';},1500);
+  var b=document.getElementById('copy');
+  function done(){b.textContent='已复制';setTimeout(function(){b.textContent='复制全文';},1500);}
+  function fallback(){t.focus();t.select();try{document.execCommand('copy');}catch(e){}done();}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(done,fallback);
+  }else fallback();
 };
 document.getElementById('download').onclick=function(){
   var t=document.getElementById('out');
@@ -243,11 +670,14 @@ document.getElementById('download').onclick=function(){
 };
 document.getElementById('reset').onclick=function(){
   clearSession();
-  document.getElementById('out').style.display='none';
+  decoded=false;
+  document.getElementById('result').style.display='none';
   document.getElementById('actions').style.display='none';
-  setStatus('已清空，请重新扫码');
+  setStatus('已清空，请重新扫码','');
 };
-fromHash();
+window.addEventListener('hashchange',fromHash);
+
+if(location.hash&&location.hash.length>1)fromHash();else showIdle();
 </script>
 </body>
 </html>

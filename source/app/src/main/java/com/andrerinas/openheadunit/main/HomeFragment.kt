@@ -228,24 +228,29 @@ class HomeFragment : Fragment() {
         )
     }
 
+    /**
+     * debug 全量日志按需导出（正式包不执行）。
+     *
+     * <p>2026-12-27：旧版开局就把 `exporterCaptureEnabled=true` + `*:V` 常驻 logcat 采集打开，
+     * 每次重启都新写一个 HUR_Log 文件，且内容 60~80% 是 InsetsController / ImeTracker /
+     * WindowManager / libc 等安卓框架噪声，同一段 logcat 环形缓冲还在多份文件里重复出现。
+     * 应用自有日志已由 DiagnosticJournal（4MB 环形）+ SdkLogCapture（聚合去重）+ ProtocolLog
+     * 完整覆盖，所以改为**不再常驻全量采集**，只在点「导出全量日志」时按需抓一次 `*:V`。
+     */
     private fun setupDebugFullLog(view: View) {
         val ctx = requireContext().applicationContext
         app.settings.logSource = Settings.LogSource.LOGCAT
-        app.settings.exporterLogLevel = LogExporter.LogLevel.VERBOSE
-        app.settings.exporterCaptureEnabled = true
+        app.settings.exporterLogLevel = LogExporter.LogLevel.DEBUG
+        app.settings.exporterCaptureEnabled = false
         LogExporter.unlimitedRestarts = true
-        if (!LogExporter.isCapturing) {
-            LogExporter.startCapture(ctx, LogExporter.LogLevel.VERBOSE)
-        }
+        if (LogExporter.isCapturing) LogExporter.stopCapture()
         val root = view.findViewById<LinearLayout>(R.id.home_root) ?: return
         val btn = Button(requireContext()).apply {
             text = "导出全量日志（debug）"
             isAllCaps = false
             setOnClickListener {
                 val c = requireContext()
-                LogExporter.stopCapture()
                 val f = LogExporter.saveLogToPublicFile(c.applicationContext, LogExporter.LogLevel.VERBOSE)
-                LogExporter.startCapture(c.applicationContext, LogExporter.LogLevel.VERBOSE)
                 if (f != null) {
                     Toast.makeText(c, "日志已导出：${f.absolutePath}", Toast.LENGTH_LONG).show()
                     LogExporter.shareLogFile(c, f)
@@ -424,13 +429,14 @@ class HomeFragment : Fragment() {
         // 状态和按钮却是 CarLink 的」，看起来就是「选中的模式没保存」。
         render(app.icocaBridge.state.value)
 
-        view?.findViewById<Button>(R.id.mode_carlink)?.setOnClickListener {
+        bindModeCards()
+        view?.findViewById<View>(R.id.mode_carlink)?.setOnClickListener {
             switchMode(ProjectionMode.CARLINK)
         }
-        view?.findViewById<Button>(R.id.mode_carlife)?.setOnClickListener {
+        view?.findViewById<View>(R.id.mode_carlife)?.setOnClickListener {
             switchMode(ProjectionMode.CARLIFE)
         }
-        view?.findViewById<Button>(R.id.mode_carplay)?.setOnClickListener {
+        view?.findViewById<View>(R.id.mode_carplay)?.setOnClickListener {
             switchMode(ProjectionMode.CARPLAY)
         }
         // CarLife 无线 / 有线小 Tab（2026-12-18）：与 CarLink 的 link_mode_tabs 同款式，
@@ -447,7 +453,7 @@ class HomeFragment : Fragment() {
         // HiCar 是第三种连接方式的 Tab（2026-12-05）：
         // 选它不跳页，而是把连接设置（有线/无线、车机热点、频段、蓝牙地址）直接展开在首页，
         // 只有真正投屏时才进全屏页 —— 与 CarLink/CarPlay「首页配置 + 独立投屏页」保持一致。
-        view?.findViewById<Button>(R.id.mode_hicar)?.setOnClickListener {
+        view?.findViewById<View>(R.id.mode_hicar)?.setOnClickListener {
             selectHiCar()
         }
         setupHicarPanel()
@@ -532,22 +538,31 @@ class HomeFragment : Fragment() {
         updateGuideCard()
     }
 
-    private fun highlightHiCarButton(on: Boolean) {
-        val ctx = requireContext()
-        val accent = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_accent))
-        val surface = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_surface))
-        val selected = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_background))
-        val normal = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_text))
-        view?.findViewById<Button>(R.id.mode_hicar)?.let { button ->
-            ViewCompat.setBackgroundTintList(button, if (on) accent else surface)
-            button.setTextColor(if (on) selected else normal)
+    /** 模式卡内容绑定：一份 item_mode_card.xml 渲染四种投屏模式。 */
+    private fun bindModeCards() {
+        val v = view ?: return
+        val specs = listOf(
+            Quad(R.id.mode_carlink, R.drawable.qp_ic_mode_cast, R.string.mode_carlink, R.string.mode_carlink_sub),
+            Quad(R.id.mode_carlife, R.drawable.qp_ic_mode_phone, R.string.mode_carlife, R.string.mode_carlife_sub),
+            Quad(R.id.mode_hicar, R.drawable.qp_ic_mode_car, R.string.mode_hicar, R.string.mode_hicar_sub),
+            Quad(R.id.mode_carplay, R.drawable.qp_ic_mode_play, R.string.mode_carplay, R.string.mode_carplay_sub),
+        )
+        specs.forEach { (id, icon, title, sub) ->
+            v.findViewById<View>(id)?.let { card ->
+                card.findViewById<ImageView>(R.id.modeIcon)?.setImageResource(icon)
+                card.findViewById<TextView>(R.id.modeTitle)?.setText(title)
+                card.findViewById<TextView>(R.id.modeSub)?.setText(sub)
+            }
         }
+    }
+
+    private data class Quad(val id: Int, val icon: Int, val title: Int, val sub: Int)
+
+    private fun highlightHiCarButton(on: Boolean) {
+        view?.findViewById<View>(R.id.mode_hicar)?.isSelected = on
         if (on) {
             listOf(R.id.mode_carlink, R.id.mode_carlife, R.id.mode_carplay).forEach { id ->
-                view?.findViewById<Button>(id)?.let {
-                    ViewCompat.setBackgroundTintList(it, surface)
-                    it.setTextColor(normal)
-                }
+                view?.findViewById<View>(id)?.isSelected = false
             }
         }
     }
@@ -1614,21 +1629,12 @@ class HomeFragment : Fragment() {
     private fun highlightModeButton(mode: ProjectionMode) {
         // HiCar Tab 选中时不点亮 CarLink/CarPlay —— 切换 Tab 由 highlightHiCarButton 统一收口。
         if (hicarSelected) return
-        val ctx = requireContext()
-        val accent = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_accent))
-        val surface = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_surface))
-        val selected = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_background))
-        val normal = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_text))
         listOf(
             R.id.mode_carlink to ProjectionMode.CARLINK,
             R.id.mode_carlife to ProjectionMode.CARLIFE,
             R.id.mode_carplay to ProjectionMode.CARPLAY,
         ).forEach { (id, m) ->
-            view?.findViewById<Button>(id)?.let { button ->
-                val on = m == mode
-                ViewCompat.setBackgroundTintList(button, if (on) accent else surface)
-                button.setTextColor(if (on) selected else normal)
-            }
+            view?.findViewById<View>(id)?.isSelected = (m == mode)
         }
     }
 
@@ -1672,16 +1678,21 @@ class HomeFragment : Fragment() {
     }
 
     /**
-     * 首页常驻显示车机在已连接 WiFi 上的 IP + adb 端口 5555，省掉另开工具查地址。
-     * 用 station IP（不是热点/AP 地址）—— adb connect <ip>:5555 走的就是这个网段。
+     * 首页常驻显示车机在已连接 WiFi 上的 station IP；仅当系统属性里能读到真实 adb 端口时
+     * 才附 `:port`。Android 11+ 无线调试端口是动态随机的，普通应用读不到，绝不显示假的 5555。
      */
     private fun updateIpAddress() {
         val root = view ?: return
         val ip = com.andrerinas.openheadunit.utils.NetworkAddresses.stationIpv4(requireContext())
-        val port = com.qplay.app.AdbPort.resolve()
-        root.findViewById<TextView>(R.id.home_ip_address)?.text =
-            if (ip.isNullOrBlank()) getString(R.string.home_ip_unavailable)
-            else getString(R.string.home_ip_address, ip, port)
+        val port = com.qplay.app.AdbPort.resolveOrNull()
+        root.findViewById<TextView>(R.id.home_ip_label)?.setText(
+            if (port == null) R.string.home_ip_label_plain else R.string.home_ip_label
+        )
+        root.findViewById<TextView>(R.id.home_ip_address)?.text = when {
+            ip.isNullOrBlank() -> getString(R.string.home_ip_unavailable)
+            port == null -> ip
+            else -> getString(R.string.home_ip_address, ip, port)
+        }
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {

@@ -3941,13 +3941,12 @@ public class IccoaManager {
                 // 重新编码。此前从不声明，手机永远按固定方向编码 —— 车载热点模式下点「旋转显示」
                 // 只转了车机界面、手机仍按老方向推流，横屏画面被压进竖屏框里。
                 .setSupportRotation(true)
-                .setSupportHevc(castHevc());         // iCAR03: 默认 H.265/HEVC，更省带宽
-        // 频段策略（0.3.6 起）：
-        //   · 64 位车机：维持 iCAR03 行为 —— 5GHz 信道白名单全开（对齐 Carlink 默认集），
-        //     P2P 建链不锁 2.4G，手机端在列表内选最优信道。
-        //   · 32 位车机（低端老平台）：**默认 2.4G**，不下发 5G 白名单（不设即 SDK 默认 2.4G，
-        //     即 0.2.1 之前的行为）。这类车机 Wi-Fi 多为 2.4G-only 或 5G 射频很弱，5G 建链
-        //     失败会反复重连。设置里开「优先 5 GHz」（ask-five-ghz）才放开 5G。
+                .setSupportHevc(castHevc());         // 默认 H.264（兼容性优先），可切 H.265/HEVC
+        // 频段策略：**2.4G 优先**（32/64 位一致）——
+        //   · 默认不下发 5G 白名单（不设即 SDK 默认 2.4G）：老车机 / 低端 SoC 的 5G 射频弱、
+        //     5G 建链易反复失败，优先 2.4G 兼容面最广。
+        //   · 用户显式打开「优先 5 GHz」（ask-five-ghz）才放开 5G 白名单，与车载热点 /
+        //     ICCOA 5G 闸门共用同一个开关。
         //   · 顺序即优先级：开了「优先 149 信道」（askFiveGhzUpperBand）时 UNII-3 置前 ——
         //     手机按表内顺序挑第一个可用的，否则它总挑 36（实测落在 5180MHz）。
         if (!supportSoftAp && allow5gP2p()) {
@@ -3962,7 +3961,7 @@ public class IccoaManager {
             // 避免 SDK 在 AP 档里做任何 P2P 侧的频段动作。
             log("P2P 频段：车载热点模式不下发（热点频段由车机热点自己决定）");
         } else {
-            log("P2P 频段 = 仅 2.4G（32 位车机默认；设置开「优先 5 GHz」可放开）");
+            log("P2P 频段 = 2.4G 优先（默认；设置开「优先 5 GHz」可放开）");
         }
         cfgBuilder = cfgBuilder
                 .setSupportMic(true)
@@ -4096,13 +4095,13 @@ public class IccoaManager {
      * 与 castFps 同家，SDK init 时由 {@link #applyResolutionCap} 应用到画布。
      */
     private int castResolutionCap() {
-        int mode = 0;
+        int mode = 1;
         try {
-            mode = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_RESOLUTION, 0);
+            mode = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_RESOLUTION, 1);
         } catch (Throwable t) {
-            log("! 读 cast_resolution2 失败，按 2K 档处理: " + t);
+            log("! 读 cast_resolution2 失败，按 1080p 档处理: " + t);
         }
-        return mode == 1 ? 1920 : (mode == 2 ? 1280 : 2560);   // 0 = 2K（默认）；1 = 1080p；2 = 720p
+        return mode == 0 ? 2560 : (mode == 2 ? 1280 : 1920);   // 0 = 2K；1 = 1080p（默认）；2 = 720p
     }
 
     /**
@@ -4143,13 +4142,12 @@ public class IccoaManager {
     /**
      * 是否向 SDK 下发 5GHz 信道白名单（即是否允许 P2P 走 5G）。
      *
-     * <p>64 位车机恒开（iCAR03 既有行为不变）；32 位车机默认关 —— 只在用户显式打开
+     * <p><b>默认 2.4G 优先</b>（32/64 位一致）：只在用户显式打开
      * 「优先 5 GHz」（{@code ask-five-ghz}，与热点频段 / 仅5G 闸门同一个开关）时才放开。
      * 热点（SoftAP）侧本来就按该开关选频段（见 {@code SoftApBandPolicy}，关 = 仅 2.4G），
-     * 这样 32 位车机上热点与 WLAN 直连默认都落在 2.4G。
+     * 这样热点与 WLAN 直连默认都落在 2.4G。
      */
     private boolean allow5gP2p() {
-        if (isProcess64Bit()) return true;
         try {
             return new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhz();
         } catch (Throwable t) {
@@ -4172,7 +4170,7 @@ public class IccoaManager {
 
     /**
      * 投屏视频编码偏好：true = H.265/HEVC（同画质更省带宽），false = H.264。
-     * 默认 **开**——iCAR03 实测可用（用户验证）；车机解码吃力可关（仅重启后生效）。
+     * 默认 **H.264**（兼容性优先，老车机 HEVC 解码易黑屏）；需要省带宽可切 H.265（仅重建 config 后生效）。
      */
     private boolean castHevc() {
         boolean defHevc = com.qplay.app.DeviceProfiles.resolve(appCtx).getCastHevcDefault();
@@ -4189,8 +4187,9 @@ public class IccoaManager {
     /**
      * {@link #castResolutionCap} 的偏好键（mi_auto_lowend，与 cast_fps 同家）。
      *
-     * <p>键名带 2：初版 0=1080p/1=720p，砍 720p 换 2K（默认）时改了语义并换键，
-     * 避免老安装里存的 1（=720p）被新语义误读成 1080p。与 Settings.castResolution 同字面量。
+     * <p>键名带 2：初版 0=1080p/1=720p，砍 720p 换 2K 时改了语义并换键，
+     * 避免老安装里存的 1（=720p）被新语义误读成 1080p。现语义 0=2K / 1=1080p（默认）/ 2=720p，
+     * 与 Settings.castResolution 同字面量。
      */
     private static final String PREF_CAST_RESOLUTION = "cast_resolution2";
 

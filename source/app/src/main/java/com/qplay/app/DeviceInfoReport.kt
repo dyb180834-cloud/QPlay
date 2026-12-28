@@ -139,8 +139,8 @@ object DeviceInfoReport {
         line("profile", DeviceProfiles.currentLabel(app))
         line(
             "adbPort",
-            AdbPort.resolve().toString() +
-                if (AdbPort.isWirelessDebugging()) "（无线调试动态端口，读不到，仅默认 5555）" else ""
+            AdbPort.resolveOrNull()?.toString()
+                ?: "unavailable（无线调试动态端口普通应用读不到，请到开发者选项→无线调试查看）"
         )
 
         section("System")
@@ -204,13 +204,14 @@ object DeviceInfoReport {
         // init 结果已提到顶部速览（sdkInitResult），此处不再重复。
         line("base64Shim", if (Build.VERSION.SDK_INT < 26) "ACTIVE (API<26: java.util.Base64 compat)"
                 else "not needed (API>=26)")
-        line("p2p5g", if (process64) "allowed (64-bit process)" else "2.4G only (32-bit process)")
+        val want5g = try { Settings(app).askFiveGhz } catch (_: Throwable) { false }
+        line("p2p5g", if (want5g) "5G 白名单已放开（用户开「优先 5 GHz」）" else "2.4G 优先（默认）")
         line("nativeLibs", when {
             !libsOk -> "MISSING -> SDK init will fail"
             bitnessMatch != "OK" -> "MISMATCH -> check installed ABI variant"
             else -> "OK"
         })
-        line("hint", "SDK init needs API 23+ (API<23 via atfork shim); API<26 uses Base64 shim; 32-bit forces 2.4G.")
+        line("hint", "SDK init needs API 23+ (API<23 via atfork shim); API<26 uses Base64 shim; 2.4G preferred by default, opt-in 5G via settings.")
 
         section("USB")
         // 0.7.16（QQ 群报障「OPPO 车联有线死活检测不到」，用户反证同车同口的 CarPlay 与魔改版
@@ -286,11 +287,26 @@ object DeviceInfoReport {
             crashDir?.listFiles { f -> f.name.startsWith("crash-") && f.name.endsWith(".txt") }
                 ?.sortedByDescending { it.lastModified() } ?: emptyList()
         } catch (t: Throwable) { emptyList() }
-        line("crashReports", crashes.size)
-        if (crashes.isEmpty()) {
-            line("note", "no crash report recorded")
+        // 2026-12-27：CrashCollector 最多保留 5 份，旧版本崩溃会一直占着「Last crash」，
+        // 看起来像当前版本还在崩（实测 0.9.10 报告里挂着 0.7.18 的 11 天前堆栈）。
+        // 只把**当前版本**的崩溃计入 crashReports 并附堆栈；历史文件单独列一行供排查。
+        val currentVersionLabel = "$versionName ($versionCode)"
+        fun crashVersion(file: File): String? = try {
+            file.useLines { seq ->
+                seq.firstOrNull { it.startsWith("version") && it.contains(':') }
+                    ?.substringAfter(':')?.trim()
+            }
+        } catch (_: Throwable) { null }
+        val currentCrashes = crashes.filter { crashVersion(it) == currentVersionLabel }
+        line("crashReports", currentCrashes.size)
+        if (currentCrashes.isEmpty()) {
+            line("newest", "none (当前版本无崩溃)")
+            val historic = crashes.firstOrNull()
+            if (historic != null) {
+                line("oldCrashFiles", "${crashes.size} 份历史版本崩溃，最新 ${historic.name} (${crashVersion(historic) ?: "?"})，非当前版本")
+            }
         } else {
-            val newest = crashes.first()
+            val newest = currentCrashes.first()
             line("newest", newest.name)
             sb.append('\n')
             val content = try { newest.readText(Charsets.UTF_8) } catch (t: Throwable) { "(unreadable)" }
@@ -362,18 +378,20 @@ object DeviceInfoReport {
             }
         }
 
-        // SDK 自己的日志行（EasyLog 前缀 UCar_ / easylog_）：init 失败这类死因行会被
-        // 连接行顶出尾部预览 —— 单独 grep 一节放报告尾部，init 现场直接可见。
-        // SDK 自己的日志行（EasyLog 前缀 UCar_ / easylog_）+ 我们自己的 init 链路行
-        // （qatfork 加载 / 配置构造 / getInstance / onInit 回调 / init 挂起看门狗）：
-        // init 现场完整可见，不被连接行顶掉。
+        // SDK 自己的日志行 + 我们自己的 init / Wi-Fi 建组链路行：死因行会被连接行顶出尾部预览，
+        // 单独 grep 一节放报告尾部，让 init 与无线组网现场直接可见。
+        // （qatfork 加载 / 配置构造 / getInstance / onInit 回调 / init 挂起看门狗），
+        // 以及 Wi-Fi 建组失败现场（createGroup onFailure / need wait tether closed / 热点互斥）：
+        // init 与无线组网现场完整可见，不被连接行顶掉。
         val sdkHits = try {
             DiagnosticJournal.recentSnapshot().map(::formatJournalLine)
                 .filter { l -> l.contains("UCar_") || l.contains("easylog_") || l.contains("UCarProtocol")
+                        || l.contains("WifiP2p") || l.contains("WifiAp") || l.contains("createGroup")
+                        || l.contains("need wait tether") || l.contains("stopTethering")
                         || l.contains("qatfork") || l.contains("shim") || l.contains("加载失败")
                         || l.contains("配置构造") || l.contains("getInstance") || l.contains("onInit")
                         || l.contains("SDK init") || l.contains("启动（ICCOA") }
-                .takeLast(16)
+                .takeLast(24)
         } catch (t: Throwable) { emptyList() }
         if (sdkHits.isNotEmpty()) {
             section("SDK journal lines (init 现场)")

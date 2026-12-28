@@ -18,8 +18,8 @@ data class DeviceProfile(
     val displayName: String,
     /** 投屏帧率默认值（15..60）。 */
     val castFpsDefault: Int = 60,
-    /** 投屏编码默认：true=H.265/HEVC，false=H.264。 */
-    val castHevcDefault: Boolean = true,
+    /** 投屏编码默认：true=H.265/HEVC，false=H.264。默认 H.264（老车机解码兼容性优先）。 */
+    val castHevcDefault: Boolean = false,
     /** CarLife 默认通道：true=USB 有线，false=无线。 */
     val carlifeWiredDefault: Boolean = true,
     /** CarLink 默认通道：true=USB 有线（无线承载不可用的老平台），false=无线。 */

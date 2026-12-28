@@ -126,64 +126,61 @@
                 android:textColor="@color/da_accent"
                 android:textSize="12sp" />
 
+            <!-- 2×2 模式卡（0.9.11）：item_mode_card 的 duplicateParentState 联动选中态；
+                 ID 与旧版 Button 保持一致，HomeFragment 仅切换 isSelected。 -->
             <LinearLayout
                 android:id="@+id/mode_toggle_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
 
-                <Button
-                    android:id="@+id/mode_carlink"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/da_surface"
-                    android:text="@string/mode_carlink"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_text"
-                    android:textSize="15sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
 
-                <!-- CarLife 本轮恢复为 USB 有线（AOA）独立 Tab；无线入口不在首页开放。 -->
-                <Button
-                    android:id="@+id/mode_carlife"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/da_surface"
-                    android:text="@string/mode_carlife"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_text"
-                    android:textSize="15sp" />
+                    <include
+                        android:id="@+id/mode_carlink"
+                        layout="@layout/item_mode_card"
+                        android:layout_width="0dp"
+                        android:layout_height="62dp"
+                        android:layout_weight="1" />
 
-                <!-- HiCar 与 CarLink/CarLife 并排做 Tab；连接设置直接展开在首页。 -->
-                <Button
-                    android:id="@+id/mode_hicar"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/da_surface"
-                    android:text="@string/mode_hicar"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_text"
-                    android:textSize="15sp" />
+                    <!-- CarLife 本轮恢复为 USB 有线（AOA）独立 Tab；无线入口不在首页开放。 -->
+                    <include
+                        android:id="@+id/mode_carlife"
+                        layout="@layout/item_mode_card"
+                        android:layout_width="0dp"
+                        android:layout_height="62dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
 
-                <Button
-                    android:id="@+id/mode_carplay"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="4dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/da_surface"
-                    android:text="@string/mode_carplay"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_text"
-                    android:textSize="15sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <!-- HiCar 与 CarLink/CarLife 并排做 Tab；连接设置直接展开在首页。 -->
+                    <include
+                        android:id="@+id/mode_hicar"
+                        layout="@layout/item_mode_card"
+                        android:layout_width="0dp"
+                        android:layout_height="62dp"
+                        android:layout_weight="1" />
+
+                    <include
+                        android:id="@+id/mode_carplay"
+                        layout="@layout/item_mode_card"
+                        android:layout_width="0dp"
+                        android:layout_height="62dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
             </LinearLayout>
 
             <TextView
@@ -210,21 +207,20 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/connect_button"
+                    style="@style/QpPrimaryBtn"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:gravity="center"
                     android:maxLines="1"
                     android:text="@string/da_reconnect"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_background"
                     android:textSize="18sp"
                     android:visibility="gone"
-                    app:backgroundTint="@color/da_accent"
-                    app:cornerRadius="20dp" />
+                    app:cornerRadius="16dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/disconnect_button"
+                    style="@style/QpGhostBtn"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="12dp"
@@ -232,12 +228,9 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:text="@string/shortcut_disconnect_title"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_background"
                     android:textSize="18sp"
                     android:visibility="gone"
-                    app:backgroundTint="@color/da_accent"
-                    app:cornerRadius="20dp" />
+                    app:cornerRadius="16dp" />
             </LinearLayout>
 
             <!-- ── 连接方式（无线 / 有线），CarLink 专属 ── -->
@@ -261,6 +254,8 @@
                     android:id="@+id/link_mode_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="8dp"
                     app:checkedButton="@id/link_mode_wireless"
                     app:cornerRadius="16dp"
@@ -269,23 +264,23 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/link_mode_wireless"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/link_mode_wireless"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/link_mode_usb"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/link_mode_usb"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <!-- CarLife 无线/有线 Tab（2026-12-18）：与 CarLink 的 link_mode_tabs 分开，
@@ -295,6 +290,8 @@
                     android:id="@+id/carlife_link_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="8dp"
                     android:visibility="gone"
                     app:checkedButton="@id/carlife_link_wired"
@@ -304,23 +301,23 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/carlife_link_wireless"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/link_mode_wireless"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/carlife_link_wired"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/link_mode_usb"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <!-- CarLink 无线建网方式（2026-12-10 用户要求）：和 HiCar Tab 一样直接放在首页，
@@ -329,6 +326,8 @@
                     android:id="@+id/carlink_wifi_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="10dp"
                     app:checkedButton="@id/carlink_wifi_direct"
                     app:cornerRadius="16dp"
@@ -337,23 +336,23 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/carlink_wifi_direct"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/hicar_wifi_direct"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/carlink_wifi_hotspot"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/hicar_wifi_hotspot"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <!-- 部分车机 Wi-Fi Direct 建不起数据链路（10008）：直连连不上时引导改车载热点。 -->
@@ -424,17 +423,19 @@
                     android:id="@+id/cast_resolution_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="8dp"
-                    app:checkedButton="@id/cast_resolution_2k"
+                    app:checkedButton="@id/cast_resolution_1080"
                     app:cornerRadius="16dp"
                     app:selectionRequired="true"
                     app:singleSelection="true">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/cast_resolution_2k"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/cast_res_2k"
                         android:textAllCaps="false"
@@ -442,9 +443,9 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/cast_resolution_1080"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/cast_res_1080"
                         android:textAllCaps="false"
@@ -452,9 +453,9 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/cast_resolution_720"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/cast_res_720"
                         android:textAllCaps="false"
@@ -482,6 +483,8 @@
                     android:id="@+id/cast_fps_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="8dp"
                     app:checkedButton="@id/cast_fps_60"
                     app:cornerRadius="16dp"
@@ -490,9 +493,9 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/cast_fps_30"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/cast_fps_30"
                         android:textAllCaps="false"
@@ -500,9 +503,9 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/cast_fps_60"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/cast_fps_60"
                         android:textAllCaps="false"
@@ -532,17 +535,19 @@
                     android:id="@+id/cast_codec_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="8dp"
-                    app:checkedButton="@id/cast_codec_h265"
+                    app:checkedButton="@id/cast_codec_h264"
                     app:cornerRadius="16dp"
                     app:selectionRequired="true"
                     app:singleSelection="true">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/cast_codec_h264"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/cast_codec_h264"
                         android:textAllCaps="false"
@@ -550,9 +555,9 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/cast_codec_h265"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/cast_codec_h265"
                         android:textAllCaps="false"
@@ -611,6 +616,8 @@
                     android:id="@+id/carlink_band_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="8dp"
                     app:checkedButton="@id/carlink_band_24"
                     app:cornerRadius="16dp"
@@ -619,9 +626,9 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/carlink_band_24"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/hicar_band_value_24"
                         android:textAllCaps="false"
@@ -629,9 +636,9 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/carlink_band_5"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/hicar_band_value_5"
                         android:textAllCaps="false"
@@ -724,6 +731,8 @@
                     android:id="@+id/hicar_link_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="8dp"
                     app:checkedButton="@id/hicar_link_wireless"
                     app:cornerRadius="16dp"
@@ -732,23 +741,23 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/hicar_link_wireless"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/hicar_wireless"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/hicar_link_wired"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/hicar_wired"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <!-- 无线方式：WLAN 直连（P2P，推荐）/ 车机自带热点。有线时隐藏。 -->
@@ -756,6 +765,8 @@
                     android:id="@+id/hicar_wifi_tabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                     android:layout_marginTop="8dp"
                     app:checkedButton="@id/hicar_wifi_direct"
                     app:cornerRadius="16dp"
@@ -764,23 +775,23 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/hicar_wifi_direct"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/hicar_wifi_direct"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/hicar_wifi_hotspot"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/QpSegButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/hicar_wifi_hotspot"
                         android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:textSize="14.5sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <!-- HiCar 内联配置（0.7.1 用户要求）：蓝牙地址 + 车机热点名称/密码直接放在
@@ -867,6 +878,8 @@
                             android:id="@+id/hicar_band_tabs"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                    android:background="@drawable/qp_seg_bg"
+                    android:padding="4dp"
                             android:layout_marginTop="4dp"
                             app:checkedButton="@id/hicar_band_24"
                             app:cornerRadius="16dp"
@@ -875,9 +888,9 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/hicar_band_24"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/QpSegButton"
                                 android:layout_width="0dp"
-                                android:layout_height="48dp"
+                                android:layout_height="42dp"
                                 android:layout_weight="1"
                                 android:text="@string/hicar_band_value_24"
                                 android:textAllCaps="false"
@@ -885,9 +898,9 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/hicar_band_5"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                style="@style/QpSegButton"
                                 android:layout_width="0dp"
-                                android:layout_height="48dp"
+                                android:layout_height="42dp"
                                 android:layout_weight="1"
                                 android:text="@string/hicar_band_value_5"
                                 android:textAllCaps="false"
@@ -1048,9 +1061,11 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:accessibilityLiveRegion="polite"
+                        android:fontFamily="sans-serif-medium"
                         android:text="@string/da_ready"
                         android:textColor="@color/da_text"
-                        android:textSize="22sp" />
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
 
                     <!-- 配对码：只在 SDK 真的发过码、且(配对中 或 码未过期) 时可见，
                          不随阶段抖动隐藏 —— 见 IcocaBridge.updatePhase 的 keepPin。 -->
@@ -1059,7 +1074,12 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
+                        android:background="@drawable/qp_pin"
                         android:orientation="vertical"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:paddingTop="10dp"
+                        android:paddingBottom="10dp"
                         android:visibility="gone">
 
                         <TextView
@@ -1160,6 +1180,7 @@
                 android:padding="20dp">
 
                 <TextView
+                    android:id="@+id/home_ip_label"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.12"

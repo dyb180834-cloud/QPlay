@@ -14,7 +14,15 @@
 
     <fragment android:id="@+id/connectionSetupFragment" android:name="com.andrerinas.openheadunit.main.ConnectionSetupFragment" android:label="Connection setup" />
 
-    <fragment android:id="@+id/driveSettingsFragment" android:name="com.andrerinas.openheadunit.main.DriveSettingsFragment" android:label="@string/settings" />
+    <fragment android:id="@+id/driveSettingsFragment" android:name="com.andrerinas.openheadunit.main.DriveSettingsFragment" android:label="@string/settings">
+        <action
+            android:id="@+id/action_driveSettingsFragment_to_keymapFragment"
+            app:destination="@id/keymapFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
+    </fragment>
 
     <!-- 2026-12-05 用户要求：设置拆成「通用设置」+「模式设置」（HiCar / CarLink / CarPlay 各自名下）。 -->
     <fragment android:id="@+id/modeSettingsFragment" android:name="com.andrerinas.openheadunit.main.ModeSettingsFragment" android:label="Mode settings" />

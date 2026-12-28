@@ -4,13 +4,18 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">false</item>
         <item name="android:windowContentOverlay">@null</item>
-        <item name="android:windowBackground">@drawable/bg</item>
+        <item name="android:windowBackground">@color/da_background</item>
         <item name="android:windowTranslucentNavigation">false</item>
         <item name="android:windowTranslucentStatus">false</item>
-        <item name="colorPrimary">@color/brand_teal</item>
-        <item name="colorSecondary">@color/brand_teal</item>
-        <item name="colorAccent">@color/brand_teal</item>
-        <item name="android:colorAccent">@color/brand_teal</item>
+        <item name="android:windowLightStatusBar">@bool/da_light_status_bar</item>
+        <item name="colorPrimary">@color/da_accent</item>
+        <item name="colorSecondary">@color/da_accent</item>
+        <item name="colorAccent">@color/da_accent</item>
+        <item name="android:colorAccent">@color/da_accent</item>
+        <item name="colorSurface">@color/da_surface</item>
+        <item name="colorOnSurface">@color/da_text</item>
+        <item name="colorOnSurfaceVariant">@color/da_muted</item>
+        <item name="colorOutline">@color/da_border</item>
         <item name="android:dialogTheme">@style/DarkAlertDialog</item>
         <item name="android:alertDialogTheme">@style/DarkAlertDialog</item>
         <item name="materialAlertDialogTheme">@style/DarkAlertDialog</item>
@@ -35,8 +40,8 @@
 
     <style name="SplashTheme" parent="AppTheme">
         <item name="android:windowBackground">@drawable/splash_background</item>
-        <item name="android:statusBarColor">@color/color_projection_blue</item>
-        <item name="android:navigationBarColor">@color/color_projection_blue</item>
+        <item name="android:statusBarColor">@color/da_background</item>
+        <item name="android:navigationBarColor">@color/da_background</item>
     </style>
 
     <style name="SplashTheme.Fullscreen" parent="SplashTheme">
@@ -176,5 +181,62 @@
     <style name="ShapeAppearanceOverlay.App.Dialog.Rounded" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">24dp</item>
+    </style>
+
+    <!-- 0.9.11 统一组件样式（借鉴 DPcar Bento 设计语言）：
+         消除 Material 默认按钮在车机上的高低不齐、全大写与多余阴影。 -->
+    <style name="QpSegButton" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:textSize">13.5sp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">12dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/qp_seg_btn_text</item>
+        <item name="backgroundTint">@color/qp_seg_btn_bg</item>
+        <item name="cornerRadius">8dp</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
+
+    <style name="QpToolbarTitle" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/da_text</item>
+    </style>
+
+    <style name="QpPrimaryBtn" parent="Widget.MaterialComponents.Button.UnelevatedButton">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingLeft">28dp</item>
+        <item name="android:paddingRight">28dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/da_background</item>
+        <item name="backgroundTint">@color/da_accent</item>
+        <item name="cornerRadius">14dp</item>
+    </style>
+
+    <style name="QpGhostBtn" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/da_text</item>
+        <item name="backgroundTint">@color/da_surface</item>
+        <item name="strokeColor">@color/da_border</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="iconTint">@color/da_accent</item>
     </style>
 </resources>

@@ -1,17 +1,23 @@
 package com.andrerinas.openheadunit.main
 
+import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.andrerinas.openheadunit.App
@@ -21,6 +27,7 @@ import com.google.android.material.tabs.TabLayout
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.qplay.app.CompactReport
 import com.qplay.app.DiagShareServer
 import com.qplay.app.DeviceInfoReport
 import com.qplay.app.QrLogCodec
@@ -174,16 +181,44 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
         val nextBtn = dialogView.findViewById<View>(R.id.diag_qr_next)
         val copyBtn = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.diag_qr_copy)
         val modeTabs = dialogView.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.diag_qr_mode)
+        val body = dialogView.findViewById<LinearLayout>(R.id.diag_qr_body)
+        val side = dialogView.findViewById<LinearLayout>(R.id.diag_qr_side)
 
-        // 离线码（deflate + Base32 + 分片）切过去时才生成，不预生成。
+        // 离线码（精简报告 + deflate + Base32 + 分片）切过去时才生成，不预生成。
         var offlineCodes: List<String> = emptyList()
         var offlineIndex = 0
         var onlineMode = true
+        var compactText: String? = null
+        var compactSource: String? = null
 
-        // 二维码尺寸：取屏幕宽度 80%（夹 420~1080px）——离线码模块密（最高 ~179 列），
-        // 512px 时单模块只有 2~3px，手机拍清楚吃力；屏幕大时尽量给大。
+        // 2026-12-27：全屏弹窗 + 按屏幕方向自适应。车机横屏高度通常只有 360~600dp，旧的竖排
+        // AlertDialog 把 V40 二维码压到 2~3px/模块（手机根本扫不动），底部翻页/关闭按钮还会被
+        // 挤出屏幕。现在横屏时二维码占满可用高度、说明和按钮收进右侧栏；竖屏时二维码在上、
+        // 按钮在下。离线码单张约 V26（121 模块），大屏下每模块 >= 6px。
         val dm = ctx.resources.displayMetrics
-        val qrSide = (dm.widthPixels * 0.8f).toInt().coerceIn(420, 1080)
+        val landscape = dm.widthPixels > dm.heightPixels
+        // 初值按屏幕估一个；弹窗显示后再按主体区域实测尺寸精确调整（状态栏/导航栏会占高度）。
+        var qrSide = (if (landscape) {
+            minOf(dm.heightPixels - dp(ctx, 104), (dm.widthPixels * 0.55f).toInt())
+        } else {
+            minOf((dm.widthPixels * 0.88f).toInt(), (dm.heightPixels * 0.5f).toInt())
+        }).coerceAtLeast(dp(ctx, 200))
+        image.layoutParams = (image.layoutParams as LinearLayout.LayoutParams).apply {
+            width = qrSide
+            height = qrSide
+            gravity = Gravity.CENTER
+        }
+        if (landscape) {
+            body.orientation = LinearLayout.HORIZONTAL
+            body.gravity = Gravity.CENTER_VERTICAL
+            side.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginStart = dp(ctx, 14)
+            }
+            side.gravity = Gravity.CENTER_VERTICAL
+        } else {
+            body.orientation = LinearLayout.VERTICAL
+            body.gravity = Gravity.CENTER_HORIZONTAL
+        }
 
         fun showNav(visible: Boolean, index: Int = 0, total: Int = 0) {
             navBar.visibility = if (visible) View.VISIBLE else View.GONE
@@ -224,8 +259,15 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
 
         fun renderOffline() {
             copyBtn.setText(R.string.device_info_qr_copy_codes)
+            // 0.9.10：离线码只带精简报告（CompactReport），去掉教程类文案，1~2 张码就能扫完。
+            if (compactText == null || compactSource != reportText) {
+                compactSource = reportText
+                compactText = runCatching { CompactReport.compact(reportText) }.getOrDefault(reportText)
+                offlineCodes = emptyList()
+            }
+            val compact = compactText ?: reportText
             if (offlineCodes.isEmpty()) {
-                offlineCodes = runCatching { DiagShareServer.offlineCodes(reportText) }.getOrDefault(emptyList())
+                offlineCodes = runCatching { DiagShareServer.offlineCodes(compact) }.getOrDefault(emptyList())
             }
             val codes = offlineCodes
             if (codes.isEmpty()) {
@@ -236,15 +278,15 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
                 return
             }
             if (offlineIndex !in codes.indices) offlineIndex = 0
-            // 密集内容用 L 级纠错拿最大容量。
-            val qr = runCatching { qrBitmap(codes[offlineIndex], qrSide, "L") }.getOrNull()
+            // 0.9.9：分片降到 <=1000 字符（V26 左右），用 M 级纠错兼顾屏幕反光/斜拍。
+            val qr = runCatching { qrBitmap(codes[offlineIndex], qrSide, "M") }.getOrNull()
             if (qr != null) {
                 image.visibility = View.VISIBLE
                 image.setImageBitmap(qr)
             } else {
                 image.visibility = View.GONE
             }
-            val bytes = reportText.toByteArray(Charsets.UTF_8).size
+            val bytes = compact.toByteArray(Charsets.UTF_8).size
             hint.text = getString(R.string.device_info_qr_offline_hint, bytes, codes.size)
             urlText.text = ""
             showNav(codes.size > 1, offlineIndex, codes.size)
@@ -276,9 +318,34 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
             renderOnline()
         }
 
-        val dialog = AlertDialog.Builder(ctx)
-            .setView(dialogView)
-            .create()
+        // 按主体区域实测尺寸把二维码放到最大（横屏：高度优先；竖屏：宽度优先并给下方按钮留位）。
+        fun applySizing() {
+            val bw = body.width
+            val bh = body.height
+            if (bw <= 0 || bh <= 0) return
+            val side = (if (landscape) {
+                minOf(bh, (bw * 0.55f).toInt())
+            } else {
+                minOf((bw * 0.94f).toInt(), (bh * 0.65f).toInt())
+            }).coerceAtLeast(dp(ctx, 160))
+            if (side == qrSide) return
+            qrSide = side
+            image.layoutParams = (image.layoutParams as LinearLayout.LayoutParams).apply {
+                width = side
+                height = side
+                gravity = Gravity.CENTER
+            }
+            if (onlineMode) renderOnline() else renderOffline()
+        }
+
+        val dialog = Dialog(ctx)
+        dialog.setContentView(dialogView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        dialog.window?.apply {
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.72f)
+        }
         dialog.setOnDismissListener {
             session.close()
             if (shareSession === session) shareSession = null
@@ -295,7 +362,14 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
             }
         }
         dialog.show()
+        // 首帧布局完成后再按主体实测尺寸定二维码大小（show() 后立刻 post 时还拿不到宽高）。
+        body.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) applySizing()
+        }
+        body.post { applySizing() }
     }
+
+    private fun dp(ctx: Context, value: Int): Int = (value * ctx.resources.displayMetrics.density).toInt()
 
     private fun qrBitmap(content: String, size: Int, ecc: String = "M"): Bitmap {
         val hints = mapOf<EncodeHintType, Any>(

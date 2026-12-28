@@ -41,6 +41,7 @@ source/.idea/
 
 # ---------- 6. WorkBuddy 项目数据（本地工作记录，不入库）----------
 .workbuddy/
+.workbuddy-ai/
 .cxx/
 .externalNativeBuild/
 
@@ -98,3 +99,4 @@ source/app/stubs/*.jar.before-*
 /*.apk
 __pycache__/
 *.pyc
+*.miora

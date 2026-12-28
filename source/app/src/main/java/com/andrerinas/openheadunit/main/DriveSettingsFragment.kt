@@ -58,6 +58,7 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
             // 「显示与性能」入口已移除（2026-12-20 用户实测：点开是空页、返回失效；
             // 完整设置从首页底部「设置」进入，该入口冗余）。
             R.id.da_permissions to R.id.permissionsFragment,
+            R.id.da_keymap to R.id.keymapFragment,
             R.id.da_about to R.id.aboutFragment,
         ).forEach { (card, destination) ->
             view.findViewById<View>(card).setOnClickListener {

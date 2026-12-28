@@ -1190,6 +1190,11 @@
     <string name="mode_carplay">CarPlay</string>
     <string name="mode_hicar">HiCar</string>
     <string name="mode_carplay_desc">苹果 CarPlay（iPhone）</string>
+    <!-- 模式卡副标题（0.9.11） -->
+    <string name="mode_carlink_sub">ICCOA · 小米 / OPPO / vivo</string>
+    <string name="mode_carlife_sub">百度 CarLife+ · Android</string>
+    <string name="mode_hicar_sub">华为 / 荣耀</string>
+    <string name="mode_carplay_sub">Apple CarPlay · iPhone</string>
     <string name="carlife_connecting">正在连接百度 CarLife+…</string>
     <string name="carlife_no_device">等待手机 USB 连接…</string>
     <string name="setup_hicar_title">HiCar（USB 有线，实验）</string>
@@ -1262,7 +1267,7 @@
     <string name="device_info_qr_prev">Previous</string>
     <string name="device_info_qr_next">Next</string>
     <string name="device_info_qr_multi_ip">Other car addresses (scan any):</string>
-    <string name="device_info_qr_offline_hint">Offline code (report %1$d bytes raw, %2$d codes): scan with the phone camera to view the full log text and tap Copy — no car network needed. Scan all codes to merge automatically.</string>
+    <string name="device_info_qr_offline_hint">Offline codes (compact report %1$d bytes, %2$d codes): scan any code to open the decoder page, then tap Scan there to read the remaining codes one by one (or upload images) — the log merges automatically, no car network needed.</string>
     <string name="device_info_qr_offline_too_big">Report is too large for offline codes — use Copy / Share instead</string>
     <string name="device_info_qr_page">Code %1$d / %2$d (scan all to merge)</string>
     <string name="device_info_qr_copy_codes">Copy all codes</string>
