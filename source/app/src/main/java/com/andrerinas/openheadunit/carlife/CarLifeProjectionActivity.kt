@@ -157,6 +157,12 @@ class CarLifeProjectionActivity : AppCompatActivity() {
             AppLog.i("CarLifeProjection: 已连接，跳过重连")
             CarLifeManager.ensureWirelessScanning(wireless)
             com.qplay.app.floating.ProjectionRegistry.enter(this)
+        } else if (CarLifeManager.isSessionActive()) {
+            // 2026-12-29：首页在「7 通道已通、等手机推流」时自动打开本页，此时会话正在跑、
+            // 只是还没出首帧；以前这里会再调 startConnect() 把刚建好的 7 条通道整段重启。
+            AppLog.i("CarLifeProjection: 会话已在跑（等待推流/建链中），跳过重连，直接补绑 Surface")
+            CarLifeManager.ensureWirelessScanning(wireless)
+            com.qplay.app.floating.ProjectionRegistry.enter(this)
         } else {
             CarLifeManager.startConnect(wireless)
         }
@@ -182,6 +188,34 @@ class CarLifeProjectionActivity : AppCompatActivity() {
                     }
                     AppLog.i("CarLifeProjection: state connected=${s.connected} progress=${s.progress} msg=${s.message}")
                 }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        CarLifeManager.projectionShown = true
+        CarLifeManager.projectionDismissedByUser = false
+    }
+
+    override fun onStop() {
+        CarLifeManager.projectionShown = false
+        super.onStop()
+    }
+
+    /** 旋转显示 / 界面重建：投屏页声明了 configChanges 不会重建，这里重新按视频尺寸做 letterbox。 */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLog.i("CarLifeProjection: onConfigurationChanged orientation=${newConfig.orientation}")
+        surfaceHost.post {
+            fitSurfaceToVideo()
+            // 2026-12-29：宿主方向变了要把新的屏幕尺寸交给会话层判断 —— 若手机仍按旧方向推流
+            // （例如投屏页启动瞬间先按默认横屏量了一次、随后才锁到竖屏），这里会触发整段重连
+            // 按新方向重新协商，避免画面带着黑边一直不恢复。
+            val hw = surfaceHost.width
+            val hh = surfaceHost.height
+            if (surfaceBound && hw > 0 && hh > 0) {
+                CarLifeManager.bindSurface(surfaceView.holder.surface, hw, hh)
             }
         }
     }
@@ -236,7 +270,12 @@ class CarLifeProjectionActivity : AppCompatActivity() {
             val w = holder.surfaceFrame.width()
             val h = holder.surfaceFrame.height()
             AppLog.i("CarLifeProjection: surfaceCreated ${w}x${h}")
-            CarLifeManager.bindSurface(holder.surface, w, h)
+            // 2026-12-29：上报给手机协商的「车机屏幕尺寸」必须是整个宿主区域（surfaceHost），
+            // 不能用 SurfaceView 自身尺寸 —— 一旦按视频比例 letterbox，SurfaceView 比屏幕小，
+            // 把缩小后的尺寸回传给手机只会让它继续按错误比例编码（两侧黑边永远消不掉）。
+            val hostW = surfaceHost.width.takeIf { it > 0 } ?: w
+            val hostH = surfaceHost.height.takeIf { it > 0 } ?: h
+            CarLifeManager.bindSurface(holder.surface, hostW, hostH)
             surfaceBound = true
             lastW = w
             lastH = h
@@ -256,7 +295,9 @@ class CarLifeProjectionActivity : AppCompatActivity() {
                 lastW = w
                 lastH = h
                 surfaceBound = true
-                CarLifeManager.bindSurface(holder.surface, w, h)
+                val hostW = surfaceHost.width.takeIf { it > 0 } ?: w
+                val hostH = surfaceHost.height.takeIf { it > 0 } ?: h
+                CarLifeManager.bindSurface(holder.surface, hostW, hostH)
             } else if (resized) {
                 lastW = w
                 lastH = h
@@ -303,7 +344,22 @@ class CarLifeProjectionActivity : AppCompatActivity() {
 
     /** 触摸事件回传到手机端。 */
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        CarLifeManager.sendTouchEvent(ev)
+        // 2026-12-29：Activity 收到的是窗口坐标；SurfaceView 按视频比例居中 letterbox 时
+        // 比窗口小且带偏移，必须换算成 SurfaceView 本地坐标，否则点击整体偏移
+        // （用户实测：点「暂停播放」命中「上一曲」、点「下一曲」命中「暂停播放」）。
+        val sv = surfaceView
+        val vw = sv.width
+        val vh = sv.height
+        if (vw > 0 && vh > 0) {
+            val loc = IntArray(2)
+            sv.getLocationInWindow(loc)
+            val lx = ev.x - loc[0]
+            val ly = ev.y - loc[1]
+            // 点在黑边上（SurfaceView 之外）不往手机传，避免把边缘点误当成 (0,0) 附近。
+            if (lx >= 0f && ly >= 0f && lx < vw && ly < vh) {
+                CarLifeManager.sendTouchEvent(ev, lx, ly, vw, vh)
+            }
+        }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -314,6 +370,8 @@ class CarLifeProjectionActivity : AppCompatActivity() {
 
     /** 回首页但**保持会话**（断开连接改到启动页做，2026-12-03 用户要求）。 */
     private fun exitToHome() {
+        // 用户主动返回：首页不要再自动把投屏页弹回来（2026-12-29）。
+        CarLifeManager.projectionDismissedByUser = true
         val intent = Intent(this, com.andrerinas.openheadunit.main.MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }

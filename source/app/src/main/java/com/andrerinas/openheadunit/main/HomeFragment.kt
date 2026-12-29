@@ -447,6 +447,7 @@ class HomeFragment : Fragment() {
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wantWired = checkedId == R.id.carlife_link_wired
                 if (app.settings.carlifeWired == wantWired) return@addOnButtonCheckedListener
+                if (!wantWired) WirelessCapabilityNotice.showOnce(requireContext())
                 switchCarLifeLinkChannel(wantWired)
             }
         }
@@ -460,7 +461,16 @@ class HomeFragment : Fragment() {
         // 通道门禁与无线自动发现（2026-12-18）：有线只在 CarLife 档注册插线自动连接；
         // 无线档在首页就挂发现，重启应用/从设置页回来都能自动连。
         syncCarLifeUsbAutoConnect()
-        if (!hicarSelected && currentMode == ProjectionMode.CARLIFE && !app.settings.carlifeWired) {
+        if (!hicarSelected && currentMode == ProjectionMode.CARLIFE &&
+            CarLifeManager.restartAfterOrientationChange
+        ) {
+            // 旋转显示导致的重建：旧会话已在旋转时断开，这里按新方向重新起链（无线/有线都走）。
+            CarLifeManager.restartAfterOrientationChange = false
+            AppLog.i("HomeFragment: 旋转显示后按新画布重新发起 CarLife 连接")
+            CarLifeManager.init(requireContext().applicationContext)
+            CarLifeManager.startConnect(wireless = !app.settings.carlifeWired)
+            if (!app.settings.carlifeWired) warnCarLifeOffline()
+        } else if (!hicarSelected && currentMode == ProjectionMode.CARLIFE && !app.settings.carlifeWired) {
             startCarLifeWirelessIfIdle()
         }
     }
@@ -530,6 +540,7 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = View.GONE
         v.findViewById<View>(R.id.hotspot_row)?.visibility = View.GONE
         v.findViewById<View>(R.id.link_action_row)?.visibility = View.GONE
+        v.findViewById<View>(R.id.open_projection_button)?.visibility = View.GONE
         // CarLink 的状态/二维码区不能在 HiCar Tab 下露出（否则显示「等待插入数据线」）。
         v.findViewById<View>(R.id.status_qr_row)?.visibility = View.GONE
         v.findViewById<View>(R.id.hint_text)?.visibility = View.GONE
@@ -579,6 +590,7 @@ class HomeFragment : Fragment() {
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wired = checkedId == R.id.hicar_link_wired
                 if (prefs.hicarWired == wired) return@addOnButtonCheckedListener
+                if (!wired) WirelessCapabilityNotice.showOnce(requireContext())
                 // 切通道先停掉两条会话：旧的只停无线，切到无线档时有线会话还在后台占解码器/音频。
                 val app = requireActivity().application as? HiCarApp
                 app?.wireless?.takeIf { it.state.value.active }?.stop()
@@ -1078,6 +1090,7 @@ class HomeFragment : Fragment() {
     private fun switchCarLinkTransport(wantAp: Boolean) {
         val newTransport = if (wantAp) "ap" else "p2p"
         if (ApReusePrefs.transport(requireContext()) == newTransport) return
+        WirelessCapabilityNotice.showOnce(requireContext())
         if (wantAp) {
             ApReusePrefs.setFlag(requireContext(), true)
             if (!ApReusePrefs.isValidSsid(ApReusePrefs.ssid(requireContext())) ||
@@ -1552,9 +1565,10 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.block_carlink_band)?.visibility =
             if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = if (carlink) View.VISIBLE else View.GONE
-        // CarLife 无线也可能需要车机开热点给手机连，给一个系统热点入口；有线档不需要。
+        // 2026-12-29 用户确认：CarLife+ 无线只要是同一个局域网即可（同一 Wi-Fi 或任一方开热点），
+        // 不需要在 QPlay 里配热点；热点设置入口只留给 CarLink / CarPlay。
         v.findViewById<View>(R.id.hotspot_row)?.visibility =
-            if (carlink || carplay || (carlife && !app.settings.carlifeWired)) View.VISIBLE else View.GONE
+            if (carlink || carplay) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.refresh_pin_button)?.visibility = if (carlink) View.VISIBLE else View.GONE
         // 从 HiCar Tab 切回来时恢复被 applyHiCarVisibility 收起的状态区。
         v.findViewById<View>(R.id.status_qr_row)?.visibility = View.VISIBLE
@@ -1720,7 +1734,16 @@ class HomeFragment : Fragment() {
             updateController.start()
         }
         // 旋转显示（2026-12-03 用户要求）：一键 横↔竖，界面与投屏画布一起转，落盘持久化。
+        // 2026-12-29：CarLife 会话在跑时（包括已连上但人停在首页）先断开，等界面按新方向
+        // 重建后由新首页按新画布重新连接 —— 否则手机仍按旧方向推流，投屏页要等手动断开重连才转。
         view.findViewById<View>(R.id.rotate_button)?.setOnClickListener {
+            if (currentMode == ProjectionMode.CARLIFE &&
+                (CarLifeManager.isSessionActive() || CarLifeManager.state.value.connected)
+            ) {
+                AppLog.i("Home: 旋转显示 — CarLife 会话按新画布重连（先断开）")
+                CarLifeManager.restartAfterOrientationChange = true
+                runCatching { CarLifeManager.disconnect() }
+            }
             val nowLandscape = ScreenOrientationLock.toggle(requireActivity())
             Toast.makeText(
                 requireContext(),
@@ -1736,6 +1759,7 @@ class HomeFragment : Fragment() {
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wantUsb = checkedId == R.id.link_mode_usb
                 if (app.settings.usbLinkPreferred == wantUsb) return@addOnButtonCheckedListener
+                if (!wantUsb) WirelessCapabilityNotice.showOnce(requireContext())
                 app.settings.usbLinkPreferred = wantUsb
                 AppLog.i("Home: 连接方式 Tab → ${if (wantUsb) "USB 有线" else "无线"}（严格互斥：断开当前连接并切换通道）")
                 // 建网 Tab / 热点配置区的可见性统一交给 applyModeVisibility（与建网 Tab 同一口径）。
@@ -1990,6 +2014,14 @@ class HomeFragment : Fragment() {
                 false
             }
         }
+        // 「打开投屏」：CarLife 档独立一行（在「连接 / 断开连接」下面，2026-12-29 用户要求）。
+        // 会话在跑时点它 = 回投屏页，不重置链路；无会话时按钮置灰，用「连接」重新发起。
+        view.findViewById<View>(R.id.open_projection_button)?.setOnClickListener {
+            if (currentMode == ProjectionMode.CARLIFE) {
+                AppLog.i("Home: CarLife 打开投屏（启动页独立按钮）")
+                openCarLifeProjection()
+            }
+        }
         // 手动刷新配对码：立刻重播一次，不必等 30 秒看门狗。
         view.findViewById<View>(R.id.refresh_pin_button)?.setOnClickListener {
             app.icocaBridge.refreshPairing()
@@ -2001,16 +2033,20 @@ class HomeFragment : Fragment() {
                 // CarLink 连接失败事件（0.7.13）：错误码单发事件 —— WLAN 直连反复建链失败时
                 // 提示用户切换车载热点（MTK 8321 用户实测：10003 循环 + 手机被反复弹窗骚扰）。
                 launch { app.icocaBridge.connectFailed.collect { onCarLinkConnectFailed(it) } }
-                // CarLife 会话状态（2026-12-03）：启动页按钮要在「打开投屏 ⇄ 断开连接」之前切换。
-                // 有线自动连接：状态变为 connected 时自动打开投屏页。
+                // CarLife 会话状态（2026-12-03；2026-12-29 改为按「投屏页是否在前台」自动拉起）：
+                // 7 条通道建好、等手机推流（waitingVideo）时就要提前打开投屏页绑 Surface ——
+                // 否则解码器没有 Surface 出不了首帧，connected 永远不会变 true，自动打开投屏会卡死；
+                // 用户主动按返回回首页后（projectionDismissedByUser=true）不打扰。
                 launch {
-                    var wasConnected = CarLifeManager.state.value.connected
                     CarLifeManager.state.collect { s ->
-                        if (!wasConnected && s.connected && currentMode == ProjectionMode.CARLIFE) {
-                            AppLog.i("HomeFragment: CarLife 有线自动连接成功 — 自动打开投屏页")
+                        val wantProjection = s.connected || (s.waitingVideo && CarLifeManager.isSessionActive())
+                        if (currentMode == ProjectionMode.CARLIFE && wantProjection &&
+                            !CarLifeManager.projectionShown &&
+                            !CarLifeManager.projectionDismissedByUser
+                        ) {
+                            AppLog.i("HomeFragment: CarLife 已就绪（connected=${s.connected} waitingVideo=${s.waitingVideo}）— 自动打开投屏页")
                             openCarLifeProjection()
                         }
-                        wasConnected = s.connected
                         renderCarLifeSessionUi()
                     }
                 }
@@ -2128,6 +2164,8 @@ class HomeFragment : Fragment() {
                 // CarPlay 档这颗按钮 = 「跑一次能力自检」，告诉用户缺哪几项硬件，
                 // 而不是点一下就弹一句「不支持」（那样等于什么都没说）。
                 button.visibility = View.VISIBLE
+                button.isEnabled = true
+                button.alpha = 1f
                 (button as? TextView)?.setText(
                     if (currentMode == ProjectionMode.CARPLAY) R.string.home_carplay_check
                     else R.string.da_open
@@ -2135,6 +2173,8 @@ class HomeFragment : Fragment() {
             } else {
                 // CarLink：按钮常驻。连上时它就是「打开投屏」，没连上才是「重新连接」。
                 button.visibility = View.VISIBLE
+                button.isEnabled = true
+                button.alpha = 1f
                 (button as? TextView)?.setText(
                     when {
                         waitingHotspot -> R.string.hotspot_gate_open_settings
@@ -2175,6 +2215,9 @@ class HomeFragment : Fragment() {
         }
 
         // CarLife / CarPlay 档：会话状态覆盖上面按模式写死的文案（按钮文案 / 状态行）。
+        // 「打开投屏」独立按钮只在 CarLife 档出现（放在「连接 / 断开连接」下面，2026-12-29）。
+        view.findViewById<View>(R.id.open_projection_button)?.visibility =
+            if (!hicarSelected && currentMode == ProjectionMode.CARLIFE) View.VISIBLE else View.GONE
         if (currentMode == ProjectionMode.CARLIFE) renderCarLifeSessionUi()
         if (currentMode == ProjectionMode.CARPLAY) renderCarPlaySessionUi()
 
@@ -2200,13 +2243,23 @@ class HomeFragment : Fragment() {
         if (currentMode != ProjectionMode.CARLIFE) return
         val st = CarLifeManager.state.value
         val active = CarLifeManager.isSessionActive()
-        // 打开投屏按钮保持「打开投屏」：会话在跑时点它 = 回投屏页，不重置链路。
+        // 2026-12-29 用户要求：左键恢复为「连接」（断开后还能在这里重新发起连接），
+        // 「打开投屏」独立放到下一行，不再占用「连接」按钮的位置。
+        // 会话在跑（建链中/已连接）时「连接」置灰不可点，避免已连上还误点「连接」。
         v.findViewById<View>(R.id.connect_button)?.let { button ->
-            (button as? TextView)?.setText(R.string.da_open)
+            (button as? TextView)?.setText(R.string.da_reconnect)
+            button.isEnabled = !active
+            button.alpha = if (active) 0.45f else 1f
         }
-        // 断开连接与「打开投屏」各占一半：常驻显示，无会话时置灰（2026-12-03 用户要求「拆成两半」）。
+        // 断开连接与「连接」各占一半：常驻显示，无会话时置灰（2026-12-03 用户要求「拆成两半」）。
         v.findViewById<View>(R.id.disconnect_button)?.let { btn ->
             btn.visibility = View.VISIBLE
+            btn.isEnabled = active
+            btn.alpha = if (active) 1f else 0.45f
+        }
+        // 「打开投屏」独立一行：会话在跑时可点（回投屏页），无会话时置灰。
+        v.findViewById<View>(R.id.open_projection_button)?.let { btn ->
+            btn.visibility = if (hicarSelected) View.GONE else View.VISIBLE
             btn.isEnabled = active
             btn.alpha = if (active) 1f else 0.45f
         }
@@ -2253,6 +2306,9 @@ class HomeFragment : Fragment() {
     /** CarLife 投屏页自带 SDK init + 连接（见 CarLifeProjectionActivity.onCreate）。 */
     private fun openCarLifeProjection() {
         CarLifeManager.init(requireContext().applicationContext)
+        // 手动打开投屏：清掉「用户已返回首页」标记，并先标记投屏页已打开，避免连续状态回调重复拉起。
+        CarLifeManager.projectionDismissedByUser = false
+        CarLifeManager.projectionShown = true
         // 按当前通道启动：无线 = CarLife+ 局域网发现；有线 = USB AOA。
         // 会话已在跑就直接回投屏页（不重置链路），首次点击也能用。
         if (!CarLifeManager.isSessionActive() && !CarLifeManager.state.value.connected) {

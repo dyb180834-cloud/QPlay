@@ -1,11 +1,15 @@
 package com.andrerinas.openheadunit.carlife
 
+import android.content.Context
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Surface
+import android.view.WindowManager
 import com.baidu.carlifevehicle.CarLifeContext
 import java.util.LinkedHashMap
 
@@ -230,6 +234,19 @@ object CarLifePlusBridge {
         // 车机屏幕尺寸：决定 0x18007 里报给手机的编码分辨率。
         if (surfaceW > 0 && surfaceH > 0) {
             lk.setCarScreen(surfaceW, surfaceH)
+        } else {
+            // 2026-12-29：首页发起无线会话时投屏页还没打开、没有 Surface，之前不报尺寸，
+            // 握手只能落到 EncodeSize 兜底值（16:9 1920x1080）。手机按 16:9 推流后，投屏页
+            // 打开再改尺寸不会重发 0x18007 → 2340x1080 屏幕上两侧一直有黑边，直到手动断开
+            // 重连才按正确比例协商。这里直接用当前显示尺寸上报，自动连接也能一次协商到位。
+            val ctx = CarLifeContext.get()
+            if (ctx != null) {
+                val (dw, dh) = currentScreenSize(ctx)
+                if (dw > 0 && dh > 0) {
+                    lk.setCarScreen(dw, dh)
+                    Log.e(TAG, "no surface yet: report car screen ${dw}x${dh} from display metrics")
+                }
+            }
         }
         // Surface 还没就绪就压住 0x18009，免得手机编码器点火后车机没地方画。
         lk.setHoldVideoAck(surface == null)
@@ -246,7 +263,12 @@ object CarLifePlusBridge {
             Log.e(TAG, "discovery: phone $ip via $via")
             lk.onPhoneDiscovered(ip)
         }.also { it.start() }
-        Log.e(TAG, "CarLife+ session started (discovery listening on 7999/8999)")
+        // ★ 2026-12-29：OPPO/一加 Car+ 的「自动无线连接」由经典蓝牙 HFP 连接触发
+        //   （手机端 BluetoothConnectionReceiver → auto_connect_data → 拉起 CarLife+ 引擎监听 7240）。
+        //   之前这里只做局域网发现、完全不动蓝牙：手机永远看不到车机，Car+ 引擎不会启动，
+        //   扫 /24 自然永远是 nothing。这里补一条 HFP 免提握手，让手机自己把 7240 开起来。
+        CarLifeBtPresence.start(CarLifeContext.get())
+        Log.e(TAG, "CarLife+ session started (discovery listening on 7999/8999, BT presence on)")
     }
 
     /**
@@ -273,6 +295,11 @@ object CarLifePlusBridge {
     fun stop() {
         Log.e(TAG, "stop")
         try {
+            CarLifeBtPresence.stop()
+        } catch (t: Throwable) {
+            Log.w(TAG, "bt presence stop failed: ${t.message}")
+        }
+        try {
             discovery?.stop()
         } catch (t: Throwable) {
             Log.w(TAG, "discovery stop failed: ${t.message}")
@@ -295,6 +322,30 @@ object CarLifePlusBridge {
             Log.w(TAG, "audio release failed: ${t.message}")
         }
         reset()
+    }
+
+    /**
+     * 当前车机屏幕尺寸（按方向排好：横屏宽>高、竖屏高>宽），用于首页还没打开投屏页时
+     * 也能在握手 0x18007 里报对屏幕比例（2026-12-29）。
+     */
+    private fun currentScreenSize(ctx: Context): Pair<Int, Int> {
+        return try {
+            val dm = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            (ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
+            var w = dm.widthPixels
+            var h = dm.heightPixels
+            val orient = ctx.resources.configuration.orientation
+            if (orient == Configuration.ORIENTATION_PORTRAIT && w > h) {
+                val t = w; w = h; h = t
+            } else if (orient == Configuration.ORIENTATION_LANDSCAPE && h > w) {
+                val t = w; w = h; h = t
+            }
+            Pair(w, h)
+        } catch (t: Throwable) {
+            Log.w(TAG, "currentScreenSize failed: ${t.message}")
+            Pair(0, 0)
+        }
     }
 
     private fun reset() {

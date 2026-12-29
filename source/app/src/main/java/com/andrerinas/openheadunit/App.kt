@@ -39,6 +39,11 @@ class App : com.qplay.hicar.HiCarApp() {
     }
 
     override fun onCreate() {
+        // 必须早于 HiCarApp.onCreate() 的 prefs 读写：新安装判定依赖 settings prefs 尚为空。
+        // 全新安装显式落 CarLink USB 有线；老用户升级不静默切档。
+        if (!com.qplay.app.CrashCollector.isCrashReportProcess(this) && isUserUnlocked()) {
+            Settings(this).seedFreshInstallDefaults()
+        }
         super.onCreate()
         bootMark("1-app-oncreate")
         instance = this

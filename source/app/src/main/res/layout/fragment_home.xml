@@ -233,6 +233,22 @@
                     app:cornerRadius="16dp" />
             </LinearLayout>
 
+            <!-- 「打开投屏」独立一行放在「连接 / 断开连接」下面（2026-12-29 用户要求）：
+                 CarLife 档左键恢复为「连接」，断开后还能重新发起连接；
+                 投屏入口单独占一整行，避免和连接控制挤在同一行。 -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/open_projection_button"
+                style="@style/QpGhostBtn"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/da_open"
+                android:textSize="18sp"
+                android:visibility="gone"
+                app:cornerRadius="16dp" />
+
             <!-- ── 连接方式（无线 / 有线），CarLink 专属 ── -->
             <LinearLayout
                 android:id="@+id/block_link_mode"

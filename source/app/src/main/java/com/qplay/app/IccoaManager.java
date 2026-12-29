@@ -2405,14 +2405,12 @@ public class IccoaManager {
     private static final int MIN_SDK_FOR_NATIVE_LIBS = 23;
 
     /**
-     * 本进程是否 64 位。API 23+ 用 {@code Process.is64Bit()}；更低版本没有 64 位车机，按 32 位算。
-     * 同一台 64 位车机上，装了 v7a 包时这里也是 false —— 它反映的是「进程实际跑的位数」。
+     * 本进程是否 64 位（API 21/22 走 {@code /proc/self/maps} 判位，见
+     * {@link com.qplay.app.ProcessBitness}）。同一台 64 位车机上装了 v7a 包时返回 false ——
+     * 它反映的是「进程实际跑的位数」，不是设备支持的 ABI。
      */
     private static boolean isProcess64Bit() {
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 23) return android.os.Process.is64Bit();
-        } catch (Throwable ignored) { }
-        return false;
+        return com.qplay.app.ProcessBitness.is64Bit();
     }
 
     private void initSdk(UCarConfig config) {

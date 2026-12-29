@@ -178,6 +178,7 @@ class ConnectionSetupFragment : Fragment() {
         // 「复用车机热点」开关已删除：选「车载热点」即等于复用（transport=ap + flag 置回默认开，
         // 自愈历史上手动关过 flag 的存量设备）；Wi-Fi Direct → p2p，注入自然不生效。
         ApReusePrefs.setTransport(requireContext(), newTransport)
+        if (newTransport != oldTransport) WirelessCapabilityNotice.showOnce(requireContext())
         if (mode == 1) ApReusePrefs.setFlag(requireContext(), true)
         val sdkLive = App.provide(requireContext()).icocaBridge.manager.isSdkInitialized()
         if (newTransport != oldTransport && sdkLive) {

@@ -1,7 +1,7 @@
 <!--
-  Maintenance policy: README.md / README.en.md are a showcase only, updated when the
-  showcase screenshot changes. Do not edit them for releases, default changes or
-  feature work; see Releases and the in-app "About" page for the current version.
+  Maintenance policy: README.md / README.en.md are a showcase only, updated when a link's
+  status changes significantly or the showcase screenshot changes. Do not edit them for
+  routine releases or default changes; see Releases and the in-app "About" page for versions.
 -->
 
 # QPlay
@@ -32,6 +32,7 @@ Find your goal in the table, then follow the detailed steps:
 | Xiaomi CarWith / OPPO Car+ / vivo Jovi InCar wireless projection | **CarLink → Wireless (Wi-Fi Direct) → Start** | `QPlay-Car` appears in the phone's car-link list; confirm the pairing code and projection starts | [CarLink](#carlink) |
 | Same as above, with a USB cable at hand | **CarLink → USB wired**, plug in | Connects on plug-in, returns to standby on unplug; lowest latency | [CarLink](#carlink) |
 | Baidu CarLife+ / OPPO Car+ wired | **CarLife → USB wired**, plug in | Projection page shows video; touch and steering-wheel keys work | [Connecting](#connecting) |
+| Baidu CarLife+ / OPPO Car+ wireless | **CarLife → Wireless** (Bluetooth paired + same LAN) | Connect once manually in the phone's Car+ app; after that it connects and opens projection automatically | [CarLife](#carlife) |
 | Huawei / Honor phone wireless projection | **HiCar → car's built-in hotspot** (disable the factory HiCar first) | QR code or 6-digit PIN accepted; full-screen projection | [HiCar](#hicar) |
 | iPhone wireless projection | **CarPlay → Wireless** (Bluetooth-pair the iPhone first) | Projection starts after CarPlay launches on the iPhone | [CarPlay](#carplay) |
 | The head unit cannot create a Wi-Fi Direct group | **CarLink car-hotspot mode** (enter hotspot name/password first) or **CarPlay reuse car hotspot** | Phone joins the hotspot and projection starts | [CarLink](#carlink) |
@@ -45,7 +46,7 @@ The home screen order is **CarLink / CarLife / HiCar / CarPlay**, with only the 
 | Link | Phone side | Transport | Status |
 |------|------------|-----------|--------|
 | **CarLink** (ICCOA) | Xiaomi CarWith, OPPO Car+, vivo Jovi InCar, … | Wireless (Wi-Fi Direct / car hotspot), USB wired | Stable |
-| **CarLife** | Baidu CarLife+, OPPO Car+, … | USB wired (AOA); wireless on the same Wi-Fi (since 0.8.6) | Wired verified on a real car (2026-12-18): video, audio, touch and steering-wheel keys all work. Wireless entry open, pending on-car validation |
+| **CarLife** | Baidu CarLife+, OPPO Car+, … | USB wired (AOA); wireless (Bluetooth paired + same LAN) | Stable: wired verified on a real car (2026-12-18) and wireless verified on a real car (2026-12-29) — video, audio, touch, steering-wheel keys, auto-connect and rotation reconnect |
 | **HiCar** | Huawei / Honor phones | Wireless (car hotspot / local hotspot), USB wired | Stable (wireless validated on a Mate 60 Pro, HarmonyOS 4.2) |
 | **CarPlay** | iPhone | Wireless (Wi-Fi Direct + AirPlay + MFi / reuse car hotspot), USB | Stable |
 
@@ -94,11 +95,13 @@ QPlay is released under **AGPL-3.0**. Derivatives must keep the license, keep at
 - The car-hotspot mode suits phones that join it automatically after pairing. You turn the hotspot on in the car's system settings; QPlay only passes the hotspot name/password to the phone. Enter both under Connection setup (saved on confirm). A mismatch shows "incorrect password" on the phone; leaving them empty means the phone cannot join automatically.
 - USB is the most stable and lowest-latency path: plug in to connect, unplug to return to standby.
 
-### CarLife (wired verified on car; wireless since 0.8.6)
+### CarLife (both wired and wireless verified on a real car)
 
 - The entry sits after CarLink. A wireless/wired toggle lives under its tab (stored separately from CarLink's transport preference; wired is the default).
 - **USB wired**: plugging in auto-connects and enters projection, unplugging disconnects back to the home screen. Video, audio (music / TTS / voice assistant channels) and reverse touch are verified on a real car; steering-wheel track skip and play/pause work inside the projection page.
-- **Wireless**: the phone and the head unit must share a LAN (the car joins the phone hotspot, or vice versa). The home screen keeps UDP 7999/8999 discovery and /24 scanning running, so opening CarLife / Car+ on the phone connects automatically. Opened in 0.8.6, pending on-car validation.
+- **Wireless**: prerequisites — phone and head unit are **Bluetooth-paired**, both are on the **same LAN** (same Wi-Fi, or either side runs a hotspot), and the phone has Baidu CarLife+ installed.
+- First time: on the phone open **Car+ → Connect vehicle → Wireless → Baidu CarLife+** and tap connect once (phone hotspot or car hotspot both work). After one successful wireless connection the phone remembers this head unit; afterwards the head unit wakes CarLife+ over Bluetooth HFP and connects automatically whenever it is on the CarLife wireless tab with Bluetooth and LAN ready.
+- Home buttons: row 1 is **Connect / Disconnect** (Connect is greyed out while a session is running), row 2 is a full-width **Open projection**; tapping **Rotate display** reconnects with the new canvas orientation so projection follows.
 - Steering-wheel keys use 0x68008 protocol-code mapping plus phone-reported 0x10026 playback state, so direction always matches the phone; occasional dropped keys are covered by idempotent resend of set bits.
 - The shared USB path waits for permission, restarts scanning after approval, resets state on unplug and keeps protocols isolated. With USB plug auto-launch disabled, background plugging no longer triggers a permission dialog; verified on the Redmi test device.
 
@@ -195,7 +198,7 @@ Using an Android phone or tablet as a head unit works the same way. **A minimal 
 
 ## Features
 
-- Four modes — CarLink / CarLife / HiCar / CarPlay — switched from four tabs at the top of the home screen; CarLife offers wireless (same Wi-Fi) and USB wired.
+- Four modes — CarLink / CarLife / HiCar / CarPlay — switched from four tabs at the top of the home screen; CarLife offers wireless (Bluetooth paired + same LAN, automatic after the first manual connection) and USB wired.
 - Wireless (Wi-Fi Direct / car hotspot / local hotspot) and USB wired transports.
 - HiCar QR code and PIN embedded in the home panel; car hotspot, band and head-unit Bluetooth address configured and persisted under Settings → HiCar.
 - CarPlay can reuse the car hotspot, so older head units without Wi-Fi Direct can still connect an iPhone.
@@ -240,7 +243,7 @@ Outputs land in `source/app/build/outputs/apk/github/{debug,release}/`.
 
 ## Roadmap
 
-- More CarLife wired vehicle compatibility validation (first frame, audio, replug recovery, steering-wheel keys already verified on a real car); on-car validation and reconnect hardening for CarLife wireless.
+- More CarLife wired vehicle compatibility validation; wireless compatibility across more phone models (Xiaomi CarWith, vivo, …).
 - HiCar USB wired validation and stability work.
 - Minimal phone-side companion app for Android phones without a native car link.
 - More head-unit models and low-end performance work.

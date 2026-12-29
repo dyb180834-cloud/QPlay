@@ -82,12 +82,19 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
         bindDeviceProfile(view)
     }
 
-    /** 车型选择（设备 profile）：点击弹单选（自动 / 通用 / TS7），选中后立即写入并刷新副标题。 */
+    /** 车型选择（设备 profile）：点击弹单选，选中后立即写入并刷新副标题；误配 4.x 档时给出显式警示。 */
     private fun bindDeviceProfile(view: View) {
         val ctx = context ?: return
         val valueView = view.findViewById<android.widget.TextView>(R.id.da_device_profile_value)
         fun refresh() {
-            valueView?.text = com.qplay.app.DeviceProfiles.currentLabel(ctx)
+            val warn = com.qplay.app.DeviceProfiles.mismatchWarning(ctx)
+            valueView?.text = com.qplay.app.DeviceProfiles.currentLabel(ctx) +
+                (if (warn == null) "" else "\n$warn")
+            valueView?.setTextColor(
+                androidx.core.content.ContextCompat.getColor(
+                    ctx, if (warn == null) R.color.da_muted else R.color.da_warn
+                )
+            )
         }
         refresh()
         view.findViewById<View>(R.id.da_device_profile)?.setOnClickListener {
@@ -99,15 +106,26 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
                 labels.add(p.displayName)
             }
             val currentIndex = ids.indexOf(com.qplay.app.DeviceProfiles.selectedId(c)).coerceAtLeast(0)
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(c, R.style.DarkAlertDialog)
+            val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(c, R.style.DarkAlertDialog)
                 .setTitle(R.string.device_profile)
-                .setSingleChoiceItems(labels.toTypedArray(), currentIndex) { dialog, which ->
-                    com.qplay.app.DeviceProfiles.setSelected(c, ids[which])
+            // 已经误配时，打开选择框就能看到原因，不用等选错才提示。
+            com.qplay.app.DeviceProfiles.mismatchWarning(c)?.let { builder.setMessage(it) }
+            builder.setSingleChoiceItems(labels.toTypedArray(), currentIndex) { dialog, which ->
+                com.qplay.app.DeviceProfiles.setSelected(c, ids[which])
+                dialog.dismiss()
+                refresh()
+                val warn = com.qplay.app.DeviceProfiles.mismatchWarning(c)
+                if (warn == null) {
                     Toast.makeText(c, "已选择车型：${labels[which]}（下次连接/重启生效）", Toast.LENGTH_LONG).show()
-                    dialog.dismiss()
-                    refresh()
+                } else {
+                    // 只提示、不拦住选择：用户确实可能在高版本 ROM 上刻意用有线档。
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(c, R.style.DarkAlertDialog)
+                        .setTitle(R.string.device_profile)
+                        .setMessage(warn)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
                 }
-                .show()
+            }.show()
         }
     }
 

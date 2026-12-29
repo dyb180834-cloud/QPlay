@@ -58,11 +58,11 @@ object ScreenOrientationLock {
         val targetLandscape = !nowLandscape
 
         settings.homeOrientation = if (targetLandscape) LANDSCAPE else PORTRAIT
-        // 投屏页跟随启动页：没被手动锁定过（projectionOrientation==0）时，首页旋转按钮
-        // 一转，投屏画布也跟着转，避免「界面转过去了、画面还是老方向」。
-        if (settings.projectionOrientation == 0) {
-            settings.projectionOrientation = if (targetLandscape) 1 else 2
-        }
+        // 2026-12-29 用户反馈「点了旋转显示，里面的投屏没跟着转」：
+        // 以前只在 projectionOrientation==0 时才跟着改，第一次旋转后就把它写死成 1/2，
+        // 之后再点旋转按钮投屏页就一直停在旧方向。旋转按钮的语义是「界面与投屏画布一起转」，
+        // 所以每次都同步更新（设置页单独改的投屏方向会被下一次点旋转按钮覆盖，符合按钮预期）。
+        settings.projectionOrientation = if (targetLandscape) 1 else 2
         // 画布跟着转：不写的话投屏仍按旧方向协商，画面会被压扁 / 只占半屏。
         settings.screenOrientation = if (targetLandscape) {
             Settings.ScreenOrientation.LANDSCAPE

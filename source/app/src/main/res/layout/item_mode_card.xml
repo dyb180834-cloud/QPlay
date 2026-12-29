@@ -2,6 +2,7 @@
 <!-- 投屏模式卡（借鉴 DPcar Bento 版式）：整行只需设 isSelected=true，
      图标底 / 标题 / 副标题 / 单选圈通过 duplicateParentState 与状态选择器自动联动。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/qp_mode_preview"
@@ -27,7 +28,7 @@
             android:layout_gravity="center"
             android:duplicateParentState="true"
             android:importantForAccessibility="no"
-            android:tint="@color/qp_mode_tile_icon" />
+            app:tint="@color/qp_mode_tile_icon" />
     </FrameLayout>
 
     <LinearLayout

@@ -67,11 +67,7 @@ object DeviceInfoReport {
             sb.append('\n').append("[").append(title).append("]\n")
         }
 
-        val process64 = try {
-            Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit()
-        } catch (t: Throwable) {
-            false
-        }
+        val process64 = ProcessBitness.is64Bit()
         val abis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             Build.SUPPORTED_ABIS.joinToString(",")
         } else {
@@ -130,6 +126,7 @@ object DeviceInfoReport {
         line("sdkAdvertise", statusLine(BleAdvertiseStatus.sdkResult, BleAdvertiseStatus.sdkResultAt))
         line("hotspotGateNow", bridge?.hotspotGateNoteNow() ?: "pass")
         line("transport", if (ApReusePrefs.transport(app) == "ap") "车载热点 (AP)" else "WLAN 直连 (P2P)")
+        DeviceProfiles.mismatchWarning(app)?.let { line("profileWarning", it) }
         line("next", "详情看下方 BLE / Compatibility / USB 各区块；或「复制全部」发群")
 
         section("App")
@@ -196,7 +193,21 @@ object DeviceInfoReport {
         line("wifi", P2pSelfHeal.wifiStateText(app))
         line("p2pFeature", P2pSelfHeal.p2pFeatureText(app))
         line("p2pGroup", P2pSelfHeal.groupText())
+        // 无线建链的第二个前提（AP 复用 / TS7 AP 兜底都要求热点开着且凭据已填）：
+        // 实测 AP 模式报 10008 时最常见的就是 Wi-Fi/热点没开或凭据为空，报告必须一眼看到。
+        line("hotspot", try {
+            when (CarHotspotStatus.probe(app)) {
+                HotspotState.ENABLED -> "on"
+                HotspotState.DISABLED -> "off"
+                HotspotState.UNKNOWN -> "unknown"
+            }
+        } catch (t: Throwable) {
+            "unknown"
+        })
+        line("apCred", if (ApReusePrefs.isValidSsid(ApReusePrefs.ssid(app))
+                && ApReusePrefs.isValidPassphrase(ApReusePrefs.password(app))) "ok" else "missing")
         line("wifiHint", "P2P 要求 Wi-Fi 已开 + 车机热点关闭 + 不同时连别的 Wi-Fi；开启对应车型 profile 后无线失败会自动清残留组")
+        line("wirelessReq", "无线能力要求：最低系统版本大于 5.1（建议 Android 6.0+），且车机具备 WiFi 直连、蓝牙/BLE 广播；不支持请勿反馈，请改用 USB 有线")
 
         section("Compatibility verdict")
         line("sdkInit", if (Build.VERSION.SDK_INT >= 23) "ALLOWED (API>=23)"
@@ -240,7 +251,10 @@ object DeviceInfoReport {
             System.loadLibrary("usbio")
             "OK"
         } catch (t: Throwable) {
-            "FAIL (${t.javaClass.simpleName}) -> 有线档降级为不可用"
+            // 带上 dlopen 的真实原因（如 cannot locate symbol __aeabi_memcpy），
+            // 否则报表只写 UnsatisfiedLinkError，无法区分老 libc 缺符号与 ELF hash 损坏。
+            val detail = t.message?.replace('\n', ' ')?.take(120)?.trim().orEmpty()
+            "FAIL (${t.javaClass.simpleName}${if (detail.isEmpty()) "" else ": $detail"}) -> 有线档降级为不可用"
         })
         line("plugMonitor", UsbPlugMonitor.registeredAt.let { at ->
             if (at > 0L) "registered @" + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(at))
@@ -390,7 +404,9 @@ object DeviceInfoReport {
                         || l.contains("need wait tether") || l.contains("stopTethering")
                         || l.contains("qatfork") || l.contains("shim") || l.contains("加载失败")
                         || l.contains("配置构造") || l.contains("getInstance") || l.contains("onInit")
-                        || l.contains("SDK init") || l.contains("启动（ICCOA") }
+                        || l.contains("SDK init") || l.contains("启动（ICCOA")
+                        || l.contains("SDK 日志采集中断") || l.contains("SDK 日志采集已停止")
+                        || l.contains("SDK 日志采集启动失败") }
                 .takeLast(24)
         } catch (t: Throwable) { emptyList() }
         if (sdkHits.isNotEmpty()) {
@@ -553,11 +569,7 @@ object DeviceInfoReport {
         val versionCode = if (pkg != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else @Suppress("DEPRECATION") pkg.versionCode.toLong()
         } else -1L
-        val process64 = try {
-            Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit()
-        } catch (t: Throwable) {
-            false
-        }
+        val process64 = ProcessBitness.is64Bit()
         val abis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             Build.SUPPORTED_ABIS.joinToString(",")
         } else {

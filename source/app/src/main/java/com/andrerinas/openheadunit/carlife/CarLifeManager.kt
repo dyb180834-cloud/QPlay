@@ -44,6 +44,9 @@ object CarLifeManager {
         val progress: Int = 0,
         val message: String = "",
         val failed: Boolean = false,
+        /** 7 条通道已全部建好、正在等手机推第一帧（2026-12-29：首页据此提前打开投屏页绑 Surface，
+         *  否则没有 Surface 解不出首帧，connected 永远不会变 true，自动打开投屏就卡死）。 */
+        val waitingVideo: Boolean = false,
     )
 
     private val _state = kotlinx.coroutines.flow.MutableStateFlow(LinkState())
@@ -61,6 +64,27 @@ object CarLifeManager {
     private var sessionActive = false
 
     fun isSessionActive(): Boolean = sessionActive
+
+    /**
+     * 投屏页是否在前台（2026-12-29）：首页据此决定「连接成功自动打开投屏」要不要再弹，
+     * 以及旋转/界面重建后是否要把投屏页恢复回来。
+     */
+    @Volatile
+    var projectionShown: Boolean = false
+
+    /**
+     * 用户是否在投屏页主动按返回回了首页（2026-12-29）：此时保持会话但不再自动弹投屏，
+     * 直到用户点「打开投屏 / 连接」或重新发起连接。
+     */
+    @Volatile
+    var projectionDismissedByUser: Boolean = false
+
+    /**
+     * 首页「旋转显示」时置位：若 CarLife 会话正在跑（含已连接但人停在首页），先断开，
+     * 等 MainActivity 按新方向重建后由新首页按新画布重新 startConnect（2026-12-29 用户要求）。
+     */
+    @Volatile
+    var restartAfterOrientationChange: Boolean = false
 
     /** 触摸回传只报一次错，避免每帧一条堆栈。 */
     @Volatile
@@ -204,6 +228,9 @@ object CarLifeManager {
                     // ★ 2026-12-03：方向变了就整段重连。实测对端不认会话中途的 0x18007
                     //   尺寸补发（回了 OK，但视频流还是老尺寸），SurfaceView 再拉满新方向
                     //   → 画面压扁。重新握手才可靠（用户实测「断开重连就正常」）。
+                    // ★ 必须在 CarLifePlusBridge.bindSurface() 之前取「当前已协商方向」：
+                    //   那个方法内部会用新尺寸 setCarScreen 改掉 encodeSize，改完再比就永远相等，
+                    //   重连判断形同虚设（2026-12-29：投屏页由横转竖后画面一直是横屏带黑边就是这么来的）。
                     val negotiated = CarLifePlusBridge.negotiatedLandscape()
                     val wantLandscape = width > height
                     // ★ 2026-12-03：SurfaceView 旋转过程中会先量到正方形（如 1080x1080），
@@ -212,15 +239,20 @@ object CarLifeManager {
                     //   Disconnecting (stop) 就是这么来的）。正方形/太小一律跳过。
                     val orientationKnown = width != height && minOf(width, height) >= 240
                     // AOA 不能走「断开重连」——会把 USB 配件会话整个拆掉。
-                    if (wirelessMode && state.value.connected && negotiated != null && orientationKnown && negotiated != wantLandscape) {
-                        Log.i(TAG, "方向变了（${if (negotiated) "横" else "竖"} -> ${if (wantLandscape) "横" else "竖"}），断开重连以重新协商视频尺寸")
-                        CarLifePlusBridge.bindSurface(surface, width, height)
+                    // 2026-12-29：不再要求 state.value.connected —— 投屏页刚打开时 Surface 可能先以
+                    // 过渡方向量一次（如 2340x1080 再转 1080x2340），0x18007 已按旧方向发出，
+                    // 等首帧渲染完才重连会先出一段黑边画面。只要对端已开始协商视频
+                    // （negotiated != null）且方向不一致，就立刻重连按新方向重新握手。
+                    val orientationMismatch =
+                        wirelessMode && negotiated != null && orientationKnown && negotiated != wantLandscape
+                    // CarLife+ 路径：解码器由 CarLifePlusBridge 持有，绑定后补发被压住的 0x18009。
+                    CarLifePlusBridge.bindSurface(surface, width, height)
+                    if (orientationMismatch) {
+                        Log.i(TAG, "方向变了（${if (negotiated == true) "横" else "竖"} -> ${if (wantLandscape) "横" else "竖"}），断开重连以重新协商视频尺寸")
                         disconnect()
                         startConnect(wirelessMode)
                         return@post
                     }
-                    // CarLife+ 路径：解码器由 CarLifePlusBridge 持有，绑定后补发被压住的 0x18009。
-                    CarLifePlusBridge.bindSurface(surface, width, height)
                     Log.i(TAG, "Surface bound (CarLife+): ${width}x${height}")
                 } else {
                     DecodeUtil.getInstance().initDecoder(surface, width, height)
@@ -250,8 +282,12 @@ object CarLifeManager {
         }
     }
 
-    /** 发送触摸事件回传到手机端。 */
-    fun sendTouchEvent(event: MotionEvent) {
+    /**
+     * 发送触摸事件回传到手机端。
+     * [localX]/[localY] 是 SurfaceView 本地坐标，[srcW]/[srcH] 是 SurfaceView 当前尺寸
+     * （2026-12-29：投屏页 letterbox 后窗口坐标 ≠ 控件坐标，必须由调用方换算后传入）。
+     */
+    fun sendTouchEvent(event: MotionEvent, localX: Float, localY: Float, srcW: Int, srcH: Int) {
         handler.post {
             try {
                 if (plusStack) {
@@ -265,10 +301,8 @@ object CarLifeManager {
                         android.view.MotionEvent.ACTION_POINTER_UP -> CarlifeTouch.ACTION_POINTER_UP
                         else -> return@post
                     }
-                    val srcW = surfaceWidth
-                    val srcH = surfaceHeight
                     if (srcW > 0 && srcH > 0) {
-                        CarLifePlusBridge.sendTouch(action, event.x.toInt(), event.y.toInt(), srcW, srcH)
+                        CarLifePlusBridge.sendTouch(action, localX.toInt(), localY.toInt(), srcW, srcH)
                     }
                 } else {
                     TouchListenerManager.getInstance().onTouch(null, event)
@@ -322,6 +356,7 @@ object CarLifeManager {
                         progress = p,
                         message = text,
                         // Do not flip connected here: channels being up != picture out.
+                        waitingVideo = p >= 100 && !it.connected,
                     )
                 }
             }
@@ -329,7 +364,7 @@ object CarLifeManager {
         CarLifePlusBridge.onFirstFrame = {
             handler.post {
                 update {
-                    it.copy(connected = true, failed = false, progress = 100, message = "投屏中")
+                    it.copy(connected = true, failed = false, progress = 100, message = "投屏中", waitingVideo = false)
                 }
                 Log.i(TAG, "CarLife+ first frame -> connected")
             }
@@ -346,6 +381,7 @@ object CarLifeManager {
                         connected = false,
                         progress = 0,
                         message = "连接已断开（$why），正在重连（第 ${round + 1} 轮）…",
+                        waitingVideo = false,
                     )
                 }
             }
@@ -388,6 +424,7 @@ object CarLifeManager {
             try {
                 sessionActive = true
                 wirelessMode = wireless
+                projectionDismissedByUser = false
                 if (wireless) {
                     update {
                         LinkState(
@@ -436,6 +473,7 @@ object CarLifeManager {
     fun disconnect() {
         handler.post {
             sessionActive = false
+            projectionDismissedByUser = false
             runCatching { CarLifePlusBridge.stop() }
                 .onFailure { Log.w(TAG, "CarLife+ stop failed: ${it.message}") }
             runCatching { ConnectManager.getInstance().stopConnectThread() }
@@ -448,7 +486,7 @@ object CarLifeManager {
             runCatching { peerScanner?.stop() }
                 .onFailure { Log.w(TAG, "peer scanner stop failed: ${it.message}") }
             peerScanner = null
-            update { it.copy(connected = false, failed = false, progress = 0, message = "已断开") }
+            update { it.copy(connected = false, failed = false, progress = 0, message = "已断开", waitingVideo = false) }
             ProjectionArbiter.release(ProjectionMode.CARLIFE)
             Log.i(TAG, "CarLife disconnected")
         }

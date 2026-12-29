@@ -81,9 +81,9 @@
     <string name="home_carlife_wired">CarLife wired: use a data cable to connect an Android phone to the head unit USB data port, then allow USB access on the phone.</string>
     <string name="home_carlife_open">Tap Open projection below. QPlay switches the phone to AOA accessory mode and starts the CarLife+ video, touch and audio channels.</string>
     <string name="home_carlife_tip">Open CarLife / Car+ on the phone if requested. If switching from another wired protocol fails, unplug and reconnect the cable once.</string>
-    <string name="home_carlife_wireless">CarLife wireless: put the car and the phone on the same Wi-Fi (the car joins the phone hotspot, or the phone joins the car hotspot).</string>
-    <string name="home_carlife_wireless_connect">Then open CarLife / Car+ on the phone and choose wireless. This unit discovers the phone automatically (UDP 7999 / 7240) and starts projection.</string>
-    <string name="home_carlife_wireless_tip">If the phone is never found, confirm both are on the same subnet. The unit Wi-Fi address is shown in the hint below; Hotspot settings opens the car hotspot page.</string>
+    <string name="home_carlife_wireless">CarLife wireless: the car and the phone just need to be on the same LAN (same Wi-Fi, or either side runs a hotspot).</string>
+    <string name="home_carlife_wireless_connect">Connect once manually on the phone (Car+ > Connect vehicle > Wireless > Baidu CarLife+) with Bluetooth paired and the CarLife+ component installed; after that this unit wakes the phone over Bluetooth, connects and opens projection automatically.</string>
+    <string name="home_carlife_wireless_tip">If the phone is never found, confirm both are on the same LAN. The unit Wi-Fi address is shown in the hint below.</string>
     <!-- Per-mode phone setup guide (0.7.1): CarPlay -> iPhone, HiCar -> Huawei/Honor. -->
     <string name="home_carplay_iphone">iPhone: nothing to install. Pair the iPhone with the car under Settings → Bluetooth first.</string>
     <string name="home_carplay_wireless">Wireless: join the car hotspot (or WLAN Direct) from the iPhone and CarPlay will discover the car; a USB cable also works.</string>
@@ -191,7 +191,7 @@
     <string name="mode_hint_carplay">Apple CarPlay (nothing to install on the iPhone) · Pair the iPhone with the car in Settings → Bluetooth first · Without Wi-Fi Direct, QPlay reuses the CAR HOTSPOT: turn it on in the car settings first and join it from the iPhone · MFi authentication is emulated in software</string>
     <string name="mode_switched">Switched to %1$s</string>
     <string name="da_hint_carlife">CarLife+ USB wired: connect a data cable, tap Open projection, and follow the phone prompts. No hotspot or pairing code is needed. Resolution is controlled by the phone CarLife+ component; the audio channel is also in that component. OPPO phones need to download the Baidu CarLife+ component from the app store.</string>
-    <string name="da_hint_carlife_wireless">Baidu CarLife+ wireless: this unit is at %1$s. Put the phone on the same Wi-Fi (or make the car join the phone hotspot), then open CarLife+ on the phone — it broadcasts to UDP 7999 here and connects by itself.</string>
+    <string name="da_hint_carlife_wireless">Baidu CarLife+ wireless: this unit is at %1$s. The phone just needs to be on the same LAN (same Wi-Fi, or either side runs a hotspot); once connected, projection opens automatically.</string>
 
     <!-- CarPlay 协议栈（wheelplay 移植）所需文案 -->
     <string name="host_large">Large</string>

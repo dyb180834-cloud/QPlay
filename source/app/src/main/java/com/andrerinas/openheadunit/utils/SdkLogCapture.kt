@@ -63,8 +63,15 @@ object SdkLogCapture {
     /** 子进程意外退出后的重启次数上限。 */
     private const val MAX_RESTARTS = 8
 
-    /** 重启前等多久：给 logd 一点时间恢复（它重启时所有 logcat 会一起 EOF）。 */
-    private const val RESTART_DELAY_MS = 3_000L
+    /** 重启前基础等待：给 logd 一点时间恢复（它重启时所有 logcat 会一起 EOF）。 */
+    private const val RESTART_BASE_DELAY_MS = 3_000L
+
+    /** 重启退避上限：低端车机（如 RK3326）logcat 子进程会被反复 OOM kill，
+     * 固定 3 秒会把 8 次重启在半分钟内烧光，之后整段会话都没有 SDK 日志。 */
+    private const val RESTART_MAX_DELAY_MS = 30_000L
+
+    private fun restartDelay(attempt: Int): Long =
+        minOf(RESTART_BASE_DELAY_MS shl minOf(attempt - 1, 4), RESTART_MAX_DELAY_MS)
 
     /** TOP tag 统计表上限（只用于自诊断，不需要精确）。 */
     private const val MAX_SEEN_TAGS = 48
@@ -242,15 +249,18 @@ object SdkLogCapture {
             return
         }
         process = p
-        AppLog.i("SDK 日志采集：已启动（第 $attempt 次；按 UCar_/easylog_ + UCarProtocol/WifiDisplaySink/Wi-Fi P2P tag 认领）")
+        // 不给启动行加可变的「第 N 次」：反复重启时这行在精简报告里合并成 xN，
+        // 把有限的行额留给下面带 exit 码的中断原因。
+        AppLog.i("SDK 日志采集：已启动（按 UCar_/easylog_ + UCarProtocol/WifiDisplaySink/Wi-Fi P2P tag 认领）")
         val exit = readLoop(p)
         // exit == 0 视为正常结束（例如进程被系统整体回收前的收尾），不再重启。
         if (exit != 0 && attempt <= MAX_RESTARTS) {
-            AppLog.w("! SDK 日志采集中断（exit=$exit）→ ${RESTART_DELAY_MS / 1000} 秒后第 ${attempt + 1} 次重启")
-            SystemClock.sleep(RESTART_DELAY_MS)
+            val delay = restartDelay(attempt)
+            AppLog.w("! SDK 日志采集中断（exit=$exit，第 $attempt/$MAX_RESTARTS 次）→ ${delay / 1000} 秒后重启")
+            SystemClock.sleep(delay)
             runCapture(attempt + 1)
         } else if (exit != 0) {
-            AppLog.w("! SDK 日志采集已停止（exit=$exit，重启次数用尽 $MAX_RESTARTS）")
+            AppLog.w("! SDK 日志采集已停止（exit=$exit，重启次数用尽 $MAX_RESTARTS；报表将只有应用侧日志）")
         }
     }
 

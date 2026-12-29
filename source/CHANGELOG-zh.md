@@ -1,3 +1,27 @@
+# QPlay 0.9.13（iCAR03 fork）— 2026-12-29
+
+- **CarLife+ 无线投屏打通（实车验证：Redmi K20 Pro 车机 + 一加 15 ColorOS 17 / Car+ 17.33.2）**：
+  - **蓝牙 HFP 唤醒**：OPPO / 一加 Car+ 的「无线自动连接」只由经典蓝牙事件触发（`BluetoothConnectionReceiver` 收到 HEADSET 连上后按车机蓝牙 MAC 查 `auto_connect_data`，命中才拉起 CarLife+ 引擎监听 7240 组）。新增 `CarLifeBtPresence`：车机侧模拟 HFP 免提端连接已配对手机（HFP AG `0000111f`，回退 HSP AG `00001112`），完成最小 SLC（AT+BRSF / CIND / CMER / CHLD / CLIP）并每 20 秒保活，手机 Car+ 随即自动启动 CarLife+，车机扫到 7240 即建链。
+  - **首次手动、之后自动**：`auto_connect_data` 只会在一次成功的**无线** CarLife+ 连接后写入（USB 有线连接不保存）。首次需满足：手机与车机蓝牙已配对、手机与车机在同一局域网（同一 Wi-Fi 或任一方开热点均可）、手机已装百度 CarLife+ 组件，并在手机「Car+ 车联 → 连接车辆 → 无线连接 → 百度 CarLife+」里手动点一次连接；之后仅靠蓝牙 HFP 触发 + 同局域网即自动连上并自动进入投屏。
+  - **画布与触控**：首页发起无线会话时按真实屏幕尺寸上报 0x18007（不再落到 16:9 兜底值，修自动连接两侧黑边）；投屏页改为上报整个宿主区域尺寸而非 letterbox 后的 SurfaceView 尺寸；触摸坐标由窗口坐标换算为 SurfaceView 本地坐标（修 letterbox 后点「暂停播放」命中「上一曲」、点「下一曲」命中「暂停播放」）。
+  - **自动进入投屏**：7 条通道全通、等待推流（`waitingVideo`）时即提前打开投屏页绑定 Surface，修「无 Surface 解不出首帧 → connected 永不为真 → 自动打开投屏卡死」；投屏页打开时若会话已在跑不再重复 `startConnect` 重启刚建好的通道；用户主动按返回回首页后不再自动弹回，点「打开投屏」或「连接」才回投屏页。
+  - **旋转显示**：每次旋转同步首页与投屏页方向（修第一次旋转后投屏方向被写死）；CarLife 会话在跑时先断开、待界面按新方向重建后按新画布重新连接；投屏页方向变化时以新宿主尺寸重新协商、必要时整段重连；修方向比较在尺寸已被覆盖之后取值导致重连判断永不触发的 bug。
+  - **首页交互**：CarLife 档按钮改为第一行「连接」「断开连接」（会话在跑时「连接」置灰防误点），第二行整行「打开投屏」；CarLife 档隐藏无用的「热点设置」入口并更新无线提示文案。
+
+- **修 Android 5.1 arm64 车机 USB 有线 `libusbio.so` 加载失败**：`arm64-v8a/libusbio.so` 此前只有 GNU hash、缺 SysV `DT_HASH`，5.x bionic 报 `empty/missing DT_HASH` 导致有线档不可用。扩展 `tools/patch_libusbio_hash.py` 支持 ELF64（同时兼容原有 ELF32 路径），给 arm64 版补 SysV 哈希表并过 `check_native_libs.py` 体检。
+- **修 API<23 进程位数误判**：`Process.is64Bit()` 是 API 23 才公开，此前把 4.4/5.0/5.1 一律按 32 位算，导致 5.1 arm64 车机诊断报告把「64 位进程 + arm64 库」误报成 `bitnessMatch: MISMATCH (进程位数与 so 位数不一致)`。新增 `ProcessBitness`（API 21/22 读 `/proc/self/maps` 判断 `/lib64/libc.so` / `libart.so`）并统一替换诊断与崩溃报告的位数字段。
+- **新安装默认 CarLink 有线 + 首次切无线一次性前提提示**：全新安装首次启动显式写 `usb-link-preferred=true`（老用户升级不静默切档）；第一次切到 CarLink / CarLife / HiCar / 车载热点任意无线档时弹一次提示，说明「最低系统版本需大于 5.1、车机须具备 WiFi 直连与蓝牙 / BLE 广播能力，不支持请勿反馈，请改用 USB 有线」，减少老车机无效报障。
+
+# QPlay 0.9.12（iCAR03 fork）— 2026-12-28
+
+- **修 32 位 5.1 / 6.0 / 7.x 车机 `libusbio.so` 加载失败（有线档不可用）与跨版本互斥问题**：
+  - 根因：ICCOA 原生库把 `__aeabi_memcpy` / `__aeabi_memmove` / `__aeabi_memclr` / `__gnu_Unwind_Find_exidx` 等符号钉在 `libc.so` 的 `LIBC_N` 版本节点（Android 7.0+ 才有）；旧版把版本索引改成 `LIBC` 反过来会让 7.0+ 全部 dlopen 失败（0.6.3 曾因此回滚）。
+  - 现改为**去掉版本绑定**（versym = `VER_NDX_GLOBAL`，摘掉 `LIBC_N` verneed 项），等价于 `APP_PLATFORM=android-23` 编译，一份 so 同时兼容 4.4 / 5.1 / 6.0 / 7.0 / 7.1 / 8+，不再互斥。修补 `armeabi-v7a/libusbio.so`（7 个符号）、`armeabi-v7a/libovmsink.so`（9 个）、`arm64-v8a/libovmsink.so`（1 个 `__write_chk`），新增 `tools/patch_libusbio_verneed.py`（ELF32/64 通用 + 校验）。
+  - `tools/check_native_libs.py` 增加符号级 `LIBC_N` 回归校验；`DeviceInfoReport` 的 `usbioLoad` 失败行补上真实异常信息，便于定位缺哪个符号。
+- **修 Android 4.4 启动崩溃**：`item_mode_card.xml` 的 `android:tint` 引用 ColorStateList 在 API<21 被当成 int 颜色解析，报 `NumberFormatException: Invalid int: "res/color/qp_mode_tile_icon.xml"`；改用 `app:tint` 后 4.4 启动正常。
+- **手动档位误配提示**：手动选「老车机（Android 4.x Dalvik）」但系统 API≥20 时，设置页副标题红字警示、选择弹窗与选中后确认框说明「默认走 USB 有线并停止 BLE 广播、未插线将连不上」，完整报告加 `profileWarning`、精简报告加 `warn:` 行（无误配零字节开销）。
+- **SDK 日志采集退避重启**：低端车机 `logcat` 子进程反复被杀时，重启间隔由固定 3s 改为指数退避（3→30s 封顶），避免半分钟烧光 8 次重启额度导致 SDK 建组证据缺失；启动行去掉可变的「第 N 次」以便精简报告合并，中断行带 exit 码，设备信息报告 SDK 现场节纳入采集中断/停止关键字。
+
 # QPlay 0.9.11（iCAR03 fork）— 2026-12-27
 
 - **视觉体系统一（借鉴 DPcar Bento 设计语言，保持 QPlay 品牌与功能不变）**：

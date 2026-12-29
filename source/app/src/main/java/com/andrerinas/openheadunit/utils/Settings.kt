@@ -1801,6 +1801,22 @@ class Settings(private val context: Context) {
         set(value) = prefs.edit().putBoolean("usb-link-preferred", value).apply()
 
     /**
+     * 新安装首次启动的通道初始化（2026-12-28 用户决策）：
+     * 全新安装（settings prefs 尚无任何键）显式写入 **CarLink USB 有线**，让老车机先走
+     * 最稳的有线档；老用户升级上来不静默切档，仍按原 profile 默认（无线）走。
+     * 一次性标记保证之后重启与用户手动切 Tab 都不再被覆盖。
+     */
+    fun seedFreshInstallDefaults() {
+        // 独立标记文件：避免在 settings 里加标记干扰「settings 原本是否为空」的判定。
+        val markerPrefs = context.getSharedPreferences("qplay_first_run", Context.MODE_PRIVATE)
+        if (markerPrefs.contains("seeded")) return
+        val fresh = prefs.all.isEmpty()
+        markerPrefs.edit().putBoolean("seeded", true).apply()
+        if (fresh) prefs.edit().putBoolean("usb-link-preferred", true).apply()
+        android.util.Log.i("QPlay", "首次启动通道初始化：fresh=$fresh -> CarLink 默认${if (fresh) "USB 有线" else "沿用原设置"}")
+    }
+
+    /**
      * CarLife 通道：true = USB 有线（AOA），false = 无线（CarLife+ 同一局域网）。
      *
      * <p>刻意与 [usbLinkPreferred] 分开存储：CarLink 的无线建立在 ICCOA 的 BLE / WLAN 直连 /

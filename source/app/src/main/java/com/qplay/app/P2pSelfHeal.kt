@@ -37,7 +37,7 @@ object P2pSelfHeal {
         return try {
             val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             if (!wm.isWifiEnabled) {
-                "OFF ← P2P/热点都建不起来，这是 10003 瞬败的头号原因"
+                "OFF ← P2P/热点都建不起来：P2P 报 10003、AP 模式报 10008 的头号原因"
             } else {
                 "ON (wifiState=" + wm.wifiState + ")"
             }

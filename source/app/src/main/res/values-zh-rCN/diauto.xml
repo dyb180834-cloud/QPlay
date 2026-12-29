@@ -32,9 +32,9 @@
     <string name="home_carlife_wired">CarLife 有线：用数据线把安卓手机插到车机 USB 数据口，并在手机弹窗中允许 USB 访问。</string>
     <string name="home_carlife_open">插线后点下方「打开投屏」，QPlay 会把手机切到 AOA 配件模式，建立 CarLife+ 视频、触摸和音频通道。</string>
     <string name="home_carlife_tip">若手机提示，请打开 CarLife / Car+ 车联入口；从其他有线协议切换后连不上时，请拔插一次数据线。</string>
-    <string name="home_carlife_wireless">CarLife 无线：让车机与手机连到同一个 Wi-Fi（车机连手机热点，或手机连车机热点）。</string>
-    <string name="home_carlife_wireless_connect">然后在手机端打开 CarLife / Car+ 车联并选择无线连接；本机会自动发现手机（UDP 7999 / 7240）并建立投屏。</string>
-    <string name="home_carlife_wireless_tip">若长时间找不到手机，先确认两端在同一网段；本机 Wi-Fi 地址见下方提示，也可点「热点设置」打开车机热点。</string>
+    <string name="home_carlife_wireless">CarLife 无线：车机与手机在同一个局域网即可（同一 Wi-Fi，或任一方开热点）。</string>
+    <string name="home_carlife_wireless_connect">首次在手机「Car+ 车联 → 连接车辆 → 无线连接 → 百度 CarLife+」里手动连一次（需已配对蓝牙、已装 CarLife+ 组件）；之后本机会用蓝牙唤醒手机并自动发现建链、自动打开投屏。</string>
+    <string name="home_carlife_wireless_tip">若长时间找不到手机，先确认两端在同一局域网；本机 Wi-Fi 地址见下方提示。</string>
     <!-- 手机连接指南按模式区分（0.7.1 用户要求）：CarPlay→iPhone，HiCar→华为/荣耀。 -->
     <string name="home_carplay_iphone">iPhone：无需安装任何 App。先在 iPhone「设置 → 蓝牙」与车机配对。</string>
     <string name="home_carplay_wireless">无线：让 iPhone 连上车机热点（或 WLAN 直连），CarPlay 会自动发现车机；也可用 USB 数据线连接。</string>
@@ -128,7 +128,7 @@
     <string name="mode_hint_carplay">苹果 CarPlay（iPhone 零安装）· 先在 iPhone「设置 → 蓝牙」与车机配对 · 车机没有 Wi-Fi Direct 时自动复用「车机热点」：请先在车机设置里打开热点，iPhone 连上该热点后即可发现车机 · MFi 认证由内置软件模拟</string>
     <string name="mode_switched">已切换到 %1$s</string>
     <string name="da_hint_carlife">CarLife+ USB 有线：插好数据线后点「打开投屏」，按手机提示操作；无需热点或配对码。投屏分辨率由手机 CarLife+ 组件控制，音频传输通道也在该组件内。OPPO 手机需到应用商店下载百度 CarLife+ 组件才可使用。</string>
-    <string name="da_hint_carlife_wireless">百度 CarLife+ 无线：本机 Wi-Fi 地址 %1$s。手机要连到同一个 Wi-Fi（或让车机连上手机热点），然后在手机端打开 CarLife+，它会往本机 UDP 7999 发广播，收到即自动连接。</string>
+    <string name="da_hint_carlife_wireless">百度 CarLife+ 无线：本机 Wi-Fi 地址 %1$s。手机与车机在同一个局域网即可（同一 Wi-Fi，或任一方开热点），连上后会自动打开投屏。</string>
 
     <!-- 2026-12-05 用户要求：设置拆成「通用设置」+「模式设置」（HiCar / CarLink / CarPlay 各自名下）。 -->
     <string name="da_general_settings">通用设置</string>

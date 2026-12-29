@@ -22,6 +22,9 @@ import zipfile
 
 PT_LOAD, PT_DYNAMIC = 1, 2
 DT_NULL, DT_NEEDED, DT_HASH, DT_STRTAB, DT_SYMTAB, DT_GNU_HASH = 0, 1, 4, 5, 6, 0x6FFFFEF5
+DT_VERSYM, DT_VERDEF, DT_VERDEFNUM, DT_VERNEED, DT_VERNEEDNUM = (
+    0x6FFFFFF0, 0x6FFFFFFC, 0x6FFFFFFD, 0x6FFFFFFE, 0x6FFFFFFF
+)
 
 
 def elf_hash(name: str) -> int:
@@ -169,6 +172,43 @@ def check_elf(path: str, data: bytes, expect_arm64: bool):
                 else:
                     assert got is None, 'non-exported symbol %s resolvable' % n
     assert DT_GNU_HASH in tags, 'DT_GNU_HASH missing'
+
+    # 符号版本兼容性（0.6.3 回归 + 2026-12-28 32 位 Android 5.1 libusbio 实测教训）：
+    # __aeabi_memcpy 等 7 个符号在 Android 7.0+ 的 libc 里只以 LIBC_N 导出，API<=23 没有该节点。
+    # 若 so 把 undefined 符号钉在 LIBC_N 上，4.4/5.1/6.0 必 dlopen 失败；
+    # 直接改成 LIBC 又会让 7.0+ 失败（互斥）。正确做法是去掉版本绑定（VER_NDX_GLOBAL=1），
+    # 未版本化引用在新老 libc 上都能按名字解析。这里钉死「不得出现 LIBC_N 版本需求」。
+    # 注意：DT_VERNEED 里「声明但无符号引用」的 LIBC_N 不会触发解析（如 libovmsink.so），
+    # 真正致命的是 undefined 符号的 versym 指向 LIBC_N。所以按「符号级别」校验。
+    if DT_VERNEED in tags:
+        vn_off = v2o(tags[DT_VERNEED])
+        ver_names = {}
+        remaining = tags.get(DT_VERNEEDNUM, 0)
+        while remaining > 0:
+            remaining -= 1
+            _ver, cnt, _file, aux, nxt = struct.unpack_from('<HHIII', data, vn_off)
+            a = vn_off + aux
+            for _ in range(cnt):
+                _hash, _flags, other, name_off, aux_nxt = struct.unpack_from('<IHHII', data, a)
+                end = data.find(b'\x00', str_off + name_off)
+                ver_names[other] = data[str_off + name_off:end].decode('latin1')
+                if aux_nxt == 0:
+                    break
+                a += aux_nxt
+            if nxt == 0:
+                break
+            vn_off += nxt
+        if DT_VERSYM in tags and shndx is not None:
+            vs_off = v2o(tags[DT_VERSYM])
+            nsym = len(shndx)
+            assert vs_off + nsym * 2 <= len(data), 'DT_VERSYM beyond EOF'
+            for i, st_shndx in enumerate(shndx):
+                if st_shndx == 0:
+                    idx = struct.unpack_from('<H', data, vs_off + i * 2)[0] & 0x7FFF
+                    assert idx in (0, 1) or idx in ver_names, \
+                        'undefined symbol #%d requires missing version index %d' % (i, idx)
+                    assert ver_names.get(idx) != 'LIBC_N', \
+                        'undefined symbol #%d bound to LIBC_N breaks Android <=6 (API<=23) dlopen' % i
     return True
 
 

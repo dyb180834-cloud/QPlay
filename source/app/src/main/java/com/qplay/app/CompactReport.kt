@@ -155,6 +155,8 @@ object CompactReport {
                 ?.let { parts.add("adb=" + it.substringBefore('（').trim()) }
             if (parts.isNotEmpty()) out.append("app: ").append(parts.joinToString(" | ")).append('\n')
         }
+        // 手动档位与系统版本冲突时才出现（正常报告 0 字节开销），供手机端一眼看出误配。
+        top["profileWarning"]?.let { out.append("warn: ").append(it).append('\n') }
 
         val sys = section("System")
         if (sys != null) {
@@ -210,6 +212,8 @@ object CompactReport {
             sec.kv["wifi"]?.let { parts.add(it) }
             sec.kv["p2pFeature"]?.let { parts.add("p2p=$it") }
             sec.kv["p2pGroup"]?.let { parts.add("group=$it") }
+            sec.kv["hotspot"]?.let { parts.add("hotspot=$it") }
+            sec.kv["apCred"]?.let { parts.add("cred=$it") }
             if (parts.isNotEmpty()) out.append("wifi: ").append(parts.joinToString(" | ")).append('\n')
         }
 

@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""给 armeabi-v7a/libusbio.so(ELF32) 补 SysV DT_HASH，让 Android 4.4/5.1 bionic 能 dlopen。
+"""给 libusbio.so（ELF32 armeabi-v7a / ELF64 arm64-v8a）补 SysV DT_HASH，
+让 Android 4.4/5.1（API < 23）的 bionic 链接器能 dlopen。
 
 背景：libusbio.so 原为 --hash-style=gnu 构建，只有 .gnu.hash、没有 DT_HASH。
-Android 6.0 之前的 bionic 链接器只认 SysV hash（soinfo_elf_lookup），dlopen 直接报
-"empty/missing DT_HASH"，4.4/5.1 车机上 USB 有线(AOA)不可用。
+Android 6.0 之前的 bionic 只认 SysV hash（soinfo_elf_lookup），dlopen 直接报
+"empty/missing DT_HASH" —— 4.4/5.1 车机上 USB 有线(AOA)不可用。
+2026-12-28 实测 arm64-v8a 版本同样缺 DT_HASH（E01 / Android 5.1 / 64 位进程），
+故本脚本同时支持 ELF32 与 ELF64。
 
-做法：在文件末尾追加标准 SysV hash 表（nbucket/nchain/buckets/chains），扩展最后一个
-PT_LOAD 覆盖它，把 dynamic 段第一个 DT_NULL 槽改成 DT_HASH。不改任何已有字节。
+做法：在最后一个 PT_LOAD 的文件内容之后插入标准 SysV hash 表
+（nbucket/nchain/buckets/chains），扩展该 PT_LOAD 的 p_filesz/p_memsz 覆盖它，
+把 dynamic 段第一个 DT_NULL 槽改成 DT_HASH，并后移文件尾部的节头/节名表。
+不改任何已有字节。
 
 SysV hash 约定（GNU ld 行为，bionic 依赖它做越界防护）：
   * 空 bucket 填 0（不是 0xFFFFFFFF），chain 链尾填 0；
   * 所有非空名字的符号（含 UND 符号，GNU ld 也收录）按倒序头插进 bucket 链；
   * nchain == .dynsym 符号数。
 
-用法：python tools/patch_libusbio_hash.py <原始 libusbio.so> <输出路径>
+用法：
+  python tools/patch_libusbio_hash.py <原始 libusbio.so> <输出路径>
+  python tools/patch_libusbio_hash.py --verify <patched.so>
 脚本自带校验（模拟 bionic soinfo_elf_lookup 遍历全部符号，越界/漏查直接失败）。
 """
 import struct
@@ -22,6 +29,7 @@ import sys
 
 DT_NULL, DT_HASH, DT_STRTAB, DT_SYMTAB, DT_GNU_HASH = 0, 4, 5, 6, 0x6FFFFEF5
 PT_LOAD, PT_DYNAMIC = 1, 2
+SHT_STRTAB, SHT_DYNSYM, SHT_NOBITS = 3, 11, 8
 
 
 def elf_hash(name: str) -> int:
@@ -35,36 +43,107 @@ def elf_hash(name: str) -> int:
     return h
 
 
-def parse_elf32(data: bytes):
-    e_phoff, e_shoff = struct.unpack_from('<II', data, 0x1C)
-    e_phentsize, e_phnum = struct.unpack_from('<HH', data, 0x2A)
-    e_shentsize, e_shnum, e_shstrndx = struct.unpack_from('<HHH', data, 0x2E)
+def parse_elf(data: bytes):
+    assert data[:4] == b'\x7fELF' and data[4] in (1, 2) and data[5] == 1, \
+        'not a little-endian ELF32/ELF64 file'
+    is64 = data[4] == 2
+    if is64:
+        e_phoff, e_shoff = struct.unpack_from('<QQ', data, 0x20)
+        e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx = \
+            struct.unpack_from('<HHHHH', data, 0x36)
+        ph_fmt, ph_size = '<IIQQQQQQ', 56
+        dyn_step, dyn_fmt = 16, '<QQ'
+        sh_fmt, sh_size = '<IIQQQQIIQQ', 64
+        sh_off_idx, e_shoff_off, e_shentsize_off = 4, 0x28, 0x3A
+    else:
+        e_phoff, e_shoff = struct.unpack_from('<II', data, 0x1C)
+        e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx = \
+            struct.unpack_from('<HHHHH', data, 0x2A)
+        ph_fmt, ph_size = '<IIIIIIII', 32
+        dyn_step, dyn_fmt = 8, '<II'
+        sh_fmt, sh_size = '<10I', 40
+        sh_off_idx, e_shoff_off, e_shentsize_off = 4, 0x20, 0x2E
+
     phdrs = []
     for i in range(e_phnum):
         o = e_phoff + i * e_phentsize
-        p_type, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz, p_flags, p_align = \
-            struct.unpack_from('<IIIIIIII', data, o)
-        phdrs.append(dict(off=o, type=p_type, offset=p_offset, vaddr=p_vaddr,
-                          filesz=p_filesz, memsz=p_memsz, flags=p_flags, align=p_align))
-    secs = []
-    for i in range(e_shnum):
-        o = e_shoff + i * e_shentsize
-        secs.append(struct.unpack_from('<10I', data, o))
-    return phdrs, secs
+        vals = struct.unpack_from(ph_fmt, data, o)
+        if is64:
+            p_type, _flags, offset, vaddr, _paddr, filesz, memsz, align = vals
+        else:
+            p_type, offset, vaddr, _paddr, filesz, memsz, _flags, align = vals
+        phdrs.append(dict(off=o, type=p_type, offset=offset, vaddr=vaddr,
+                          filesz=filesz, memsz=memsz, align=align))
+    secs = [struct.unpack_from(sh_fmt, data, e_shoff + i * e_shentsize)
+            for i in range(e_shnum)]
+    return dict(is64=is64, phdrs=phdrs, secs=secs, e_shoff=e_shoff,
+                e_shentsize=e_shentsize, e_shoff_off=e_shoff_off,
+                e_shentsize_off=e_shentsize_off, dyn_step=dyn_step,
+                dyn_fmt=dyn_fmt, sh_off_idx=sh_off_idx, ph_size=ph_size,
+                sh_size=sh_size)
 
 
-def section_by_type(secs, stype, want=None):
+def section_by_type(secs, stype):
     for s in secs:
-        if s[1] == stype and (want is None or want(s)):
+        if s[1] == stype:
             return s
     return None
 
 
+def dynamic_tags(data: bytes, dyn, step: int, fmt: str, collect_null: bool = False):
+    tags, null_slots = {}, []
+    for o in range(dyn['offset'], dyn['offset'] + dyn['filesz'], step):
+        tag, val = struct.unpack_from(fmt, data, o)
+        if tag == DT_NULL:
+            null_slots.append(o)
+            if not collect_null:
+                break
+        else:
+            tags[tag] = val
+    return tags, null_slots
+
+
+def read_syms(data: bytes, elf, dynsym, str_off: int):
+    is64 = elf['is64']
+    sym_size = 24 if is64 else 16
+    nsym = dynsym[5] // sym_size
+    names, shndx, bind = [], [], []
+    for i in range(nsym):
+        o = dynsym[4] + i * sym_size
+        if is64:
+            st_name, st_info, _other, st_shndx = struct.unpack_from('<IBBH', data, o)
+        else:
+            st_name, _v, _s, st_info, _other, st_shndx = struct.unpack_from('<IIIBBH', data, o)
+        end = data.index(b'\x00', str_off + st_name)
+        names.append(bytes(data[str_off + st_name:end]).decode('latin1'))
+        shndx.append(st_shndx)
+        bind.append(st_info >> 4)
+    return nsym, names, shndx, bind
+
+
+def gnu_hash_symcount(data: bytes, gnu_off: int, is64: bool, nsym: int) -> int:
+    """从 GNU hash 独立推算 .dynsym 符号数，用来交叉校验节头。
+
+    注意 GNU hash 的 bucket 存符号下标、chain 存哈希值（最低位标记链尾），
+    链在符号下标上是连续的：从 max(bucket) 起逐个下标递增，直到 chain 的 bit0 为 1。
+    bloom 单位是 Elf64_Xword(8B) / Elf32_Word(4B)；bucket/chain 都是 32 位字。
+    """
+    g_buckets, g_symoffset, g_bloom_size, _ = struct.unpack_from('<IIII', data, gnu_off)
+    g_buckets_off = gnu_off + 16 + g_bloom_size * (8 if is64 else 4)
+    g_chain_off = g_buckets_off + g_buckets * 4
+    max_sym = max(struct.unpack_from('<I', data, g_buckets_off + b * 4)[0]
+                  for b in range(g_buckets))
+    last = max_sym
+    while not (struct.unpack_from('<I', data, g_chain_off + (last - g_symoffset) * 4)[0] & 1):
+        last += 1
+        assert last < nsym, 'GNU hash chain does not terminate within .dynsym'
+    return last + 1
+
+
 def patch(src_path: str, out_path: str):
     data = bytearray(open(src_path, 'rb').read())
-    assert data[:4] == b'\x7fELF' and data[4] == 1, 'not an ELF32 file'
-
-    phdrs, secs = parse_elf32(data)
+    elf = parse_elf(data)
+    phdrs, secs = elf['phdrs'], elf['secs']
     loads = [p for p in phdrs if p['type'] == PT_LOAD]
     assert loads, 'no PT_LOAD'
     dyn = next(p for p in phdrs if p['type'] == PT_DYNAMIC)
@@ -75,43 +154,20 @@ def patch(src_path: str, out_path: str):
                 return p['offset'] + (v - p['vaddr'])
         raise ValueError('vaddr 0x%x not mapped by any PT_LOAD' % v)
 
-    tags, null_slots = {}, []
-    for o in range(dyn['offset'], dyn['offset'] + dyn['filesz'], 8):
-        tag, val = struct.unpack_from('<II', data, o)
-        if tag == DT_NULL:
-            null_slots.append(o)
-        else:
-            tags[tag] = val
+    tags, null_slots = dynamic_tags(data, dyn, elf['dyn_step'], elf['dyn_fmt'],
+                                    collect_null=True)
     assert DT_SYMTAB in tags and DT_STRTAB in tags and DT_GNU_HASH in tags, 'missing dynamic tags'
     assert DT_HASH not in tags, 'DT_HASH already present'
     assert null_slots, 'no free DT_NULL slot in .dynamic'
 
     # 符号表：优先用 .dynsym 节头；同时用 GNU hash 独立推算符号数做交叉校验。
-    dynsym = section_by_type(secs, 11)  # SHT_DYNSYM
-    dynstr = section_by_type(secs, 3)   # SHT_STRTAB（第一个是 .dynstr）
+    dynsym = section_by_type(secs, SHT_DYNSYM)
+    dynstr = section_by_type(secs, SHT_STRTAB)
     assert dynsym is not None and dynstr is not None, 'missing .dynsym/.dynstr sections'
-    sym_off, sym_size = dynsym[4], dynsym[5]
     str_off = dynstr[4]
-    nsym = sym_size // 16
-
-    gnu_off = v2o(tags[DT_GNU_HASH])
-    g_buckets, g_symoffset, g_bloom_size, _ = struct.unpack_from('<IIII', data, gnu_off)
-    g_buckets_off = gnu_off + 16 + g_bloom_size * 4
-    g_chain_off = g_buckets_off + g_buckets * 4
-    max_sym = max(struct.unpack_from('<I', data, g_buckets_off + b * 4)[0] for b in range(g_buckets))
-    last = max_sym
-    while not (struct.unpack_from('<I', data, g_chain_off + (last - g_symoffset) * 4)[0] & 1):
-        last = struct.unpack_from('<I', data, g_chain_off + (last - g_symoffset) * 4)[0]
-    assert last + 1 == nsym, 'GNU hash symbol count %d != .dynsym %d' % (last + 1, nsym)
-
-    names, shndx, bind = [], [], []
-    for i in range(nsym):
-        st_name, _st_value, _st_size, st_info, _st_other, st_shndx = \
-            struct.unpack_from('<IIIBBH', data, sym_off + i * 16)
-        end = data.index(b'\x00', str_off + st_name)
-        names.append(bytes(data[str_off + st_name:end]).decode('latin1'))
-        shndx.append(st_shndx)
-        bind.append(st_info >> 4)
+    nsym, names, shndx, bind = read_syms(data, elf, dynsym, str_off)
+    gnu_symcount = gnu_hash_symcount(data, v2o(tags[DT_GNU_HASH]), elf['is64'], nsym)
+    assert gnu_symcount == nsym, 'GNU hash symbol count %d != .dynsym %d' % (gnu_symcount, nsym)
 
     nbucket = 1
     while nbucket < nsym * 2:
@@ -132,65 +188,60 @@ def patch(src_path: str, out_path: str):
     hash_bytes += struct.pack('<%dI' % nchain, *chain)
 
     # 把 hash 表插在最后一个 PT_LOAD 文件内容之后、文件尾部非装载节（.comment/节头表等）之前。
-    # 注意不能直接追加到 EOF：最后一个 PT_LOAD 的 p_filesz 结束处紧跟 .bss（SHT_NOBITS），
-    # 文件末尾的节头表等数据若被线性映射进来会覆盖 .bss 的零初始化内容。
-    # 因此插入 [bss 大小的零填充 + 4 字节对齐] + hash 表，并整体后移文件尾部的节头/节名表。
+    # 不能直接追加到 EOF：最后一个 PT_LOAD 的 filesz 之后紧跟着 .bss（SHT_NOBITS），
+    # 文件末尾的节头表若被线性映射进来会覆盖 .bss 的零初始化内容。
+    # 因此先补齐 bss 大小（并对齐 4 字节），再放 hash 表，并整体后移文件尾部的节头/节名表。
     last_load = max(loads, key=lambda p: p['offset'])
     insert_at = last_load['offset'] + last_load['filesz']
-    assert last_load['offset'] + last_load['filesz'] <= len(data)
+    assert insert_at <= len(data)
     bss_size = last_load['memsz'] - last_load['filesz']
     hash_vaddr = (last_load['vaddr'] + last_load['memsz'] + 3) & ~3
-    zero_block = (hash_vaddr - (last_load['vaddr'] + last_load['filesz']))
-    assert zero_block == bss_size + (hash_vaddr - (last_load['vaddr'] + last_load['memsz']))
+    zero_block = hash_vaddr - (last_load['vaddr'] + last_load['filesz'])
+    assert zero_block >= bss_size
     shift = zero_block + len(hash_bytes)
 
     # 节头表后移：更新 e_shoff 与每个节的 sh_offset（NOBITS 除外）。
-    e_shoff_old = struct.unpack_from('<I', data, 0x20)[0]
-    e_shentsize = struct.unpack_from('<H', data, 0x2E)[0]
-    for i in range(len(secs)):
+    e_shoff_old = elf['e_shoff']
+    e_shentsize = elf['e_shentsize']
+    sh_off_idx = elf['sh_off_idx']
+    for i, s in enumerate(secs):
         so = e_shoff_old + i * e_shentsize
-        sh_type, sh_offset = secs[i][1], secs[i][4]
-        if sh_type != 8 and sh_offset >= insert_at:
-            struct.pack_into('<I', data, so + 16, sh_offset + shift)
-    struct.pack_into('<I', data, 0x20, e_shoff_old + shift)
+        if s[1] != SHT_NOBITS and s[sh_off_idx] >= insert_at:
+            struct.pack_into('<I', data, so + sh_off_idx * 4, s[sh_off_idx] + shift)
+    struct.pack_into('<I', data, elf['e_shoff_off'], e_shoff_old + shift)
 
     tail = bytes(data[insert_at:])
     data[insert_at:] = b'\x00' * zero_block + hash_bytes + tail
-    struct.pack_into('<II', data, last_load['off'] + 16,
+    # 扩展最后一个 PT_LOAD：p_filesz 与 p_memsz 同增 shift（原 bss 已补零，无残留 NOBITS）。
+    p_filesz_off = 32 if elf['is64'] else 16
+    struct.pack_into('<QQ' if elf['is64'] else '<II', data,
+                     last_load['off'] + p_filesz_off,
                      last_load['filesz'] + shift, last_load['memsz'] + shift)
-    struct.pack_into('<II', data, null_slots[0], DT_HASH, hash_vaddr)
+    dyn_pair_fmt = '<QQ' if elf['is64'] else '<II'
+    struct.pack_into(dyn_pair_fmt, data, null_slots[0],
+                     DT_HASH, hash_vaddr)
 
     out = bytes(data)
     verify(out, nsym, names, shndx, bind)
     open(out_path, 'wb').write(out)
-    print('patched -> %s (%d B, DT_HASH vaddr=0x%x off=0x%x, nbucket=%d, nchain=%d)'
-          % (out_path, len(out), hash_vaddr, insert_at + zero_block, nbucket, nchain))
+    print('patched -> %s (%d B, %s, DT_HASH vaddr=0x%x off=0x%x, nbucket=%d, nchain=%d)'
+          % (out_path, len(out), 'ELF64' if elf['is64'] else 'ELF32',
+             hash_vaddr, insert_at + zero_block, nbucket, nchain))
 
 
 def verify(data: bytes, nsym=None, names=None, shndx=None, bind=None):
     """按 bionic soinfo_elf_lookup 的语义做严格校验。"""
-    phdrs, secs = parse_elf32(data)
+    elf = parse_elf(data)
+    phdrs, secs = elf['phdrs'], elf['secs']
     loads = [p for p in phdrs if p['type'] == PT_LOAD]
     dyn = next(p for p in phdrs if p['type'] == PT_DYNAMIC)
-    tags = {}
-    for o in range(dyn['offset'], dyn['offset'] + dyn['filesz'], 8):
-        tag, val = struct.unpack_from('<II', data, o)
-        if tag == DT_NULL:
-            break
-        tags[tag] = val
+    tags, _ = dynamic_tags(data, dyn, elf['dyn_step'], elf['dyn_fmt'])
     assert DT_HASH in tags, 'DT_HASH missing'
     assert DT_GNU_HASH in tags, 'DT_GNU_HASH missing'
     if nsym is None:
-        dynsym = section_by_type(secs, 11)
-        dynstr = section_by_type(secs, 3)
-        sym_off, str_off, nsym = dynsym[4], dynstr[4], dynsym[5] // 16
-        names, shndx, bind = [], [], []
-        for i in range(nsym):
-            st_name, _, _, st_info, _, st_shndx = struct.unpack_from('<IIIBBH', data, sym_off + i * 16)
-            end = data.index(b'\x00', str_off + st_name)
-            names.append(bytes(data[str_off + st_name:end]).decode('latin1'))
-            shndx.append(st_shndx)
-            bind.append(st_info >> 4)
+        dynsym = section_by_type(secs, SHT_DYNSYM)
+        dynstr = section_by_type(secs, SHT_STRTAB)
+        nsym, names, shndx, bind = read_syms(data, elf, dynsym, dynstr[4])
 
     # DT_HASH 必须完整落在某个 PT_LOAD 的可读范围内。
     hv = tags[DT_HASH]

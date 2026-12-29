@@ -54,10 +54,11 @@ python ../tools/check_native_libs.py # 原生库 ELF 体检
 
 ## README 维护约定
 
-**README.md 与 README.en.md 仅作对外展示，只在需要替换展示截图时更新。**
+**README.md 与 README.en.md 仅作对外展示：功能状态有重大变化（如某条链路打通/实车验收）或需要替换展示截图时同步更新。**
 
-- 发版、改默认配置、改功能都不要动 README；版本号以 GitHub Releases 与应用内「关于」页为准，逐版变更写进 `source/CHANGELOG-zh.md`。
-- 展示图固定为单张 `marketing/images/qplay-home.png`（非 debug 界面）；换图直接覆盖同名文件，README 正文不用改。
+- 日常发版、改默认配置、小改动不要动 README；版本号以 GitHub Releases 与应用内「关于」页为准，逐版变更写进 `source/CHANGELOG-zh.md`。
+- 链路状态、连接前提等对外描述变化时（2026-12-29 起，如 CarLife+ 无线打通）中英文 README 与项目首页 `index.html` / `en.html` 一并更新。
+- 展示图固定为单张 `marketing/images/qplay-home.png`（非 debug 界面）；换图直接覆盖同名文件。
 - 顶部锚点导航、快速开始表、常见问题、文档入口为一次写好的常青内容，避免写入会随版本过期的具体版本号。
 
 ## 许可
