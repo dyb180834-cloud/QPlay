@@ -1076,7 +1076,8 @@
     <!-- 0.3.10：設定 → 裝置資訊和日誌 -->
     <string name="device_info">裝置資訊和日誌</string>
     <string name="device_info_description">顯示車機型號、Android 版本、ABI、原生庫、連線日誌與最近崩潰記錄</string>
-    <string name="device_info_instructions">把下面的內容截圖、複製、分享或點「掃碼」發給開發者；掃碼可在手機上直接得到日誌全文。排查連線問題時，可把日誌檔案（存放在下方 logDir 路徑）一併發送。</string>
+    <string name="device_info_instructions">回報只接受日誌、不接受截圖：點「複製全部」「分享」或「掃碼」把下面的日誌發給開發者（掃碼可在手機上直接得到日誌全文）。排查連線問題時，可把日誌檔案（存放在下方 logDir 路徑）一併發送。</string>
+    <string name="device_info_qq_group">回報 QQ 群：1135896563（只接受日誌，不接受截圖）</string>
     <string name="device_info_copy">複製全部</string>
     <string name="device_info_share">分享</string>
     <string name="device_info_refresh">重新整理</string>

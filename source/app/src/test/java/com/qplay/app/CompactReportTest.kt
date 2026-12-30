@@ -8,7 +8,8 @@ import org.junit.Test
 /**
  * 离线二维码精简报告（[CompactReport]）的固定格式钉死：
  * 1. 只保留有效字段，教程类文案（bleHint / wifiHint / hint / next / logDir / note）全部丢掉；
- * 2. 崩溃只留异常行 + 最多 3 帧；连接日志按「同一句」去重标 xN，只留最近 5 条；
+ * 2. 崩溃只留异常行 + 最多 3 帧；CarLink 全进程连接日志按「同一句」去重标 xN，只留最近 5 条；
+ *    按协议分区的「最近日志」只去重、最多留 40 条（分区本身已隔离，不再裁到 5 条）；
  * 3. 真实规模报告精简后压成 <= 2 张二维码，且编解码往返一致；
  * 4. 未知文本原样返回，不把内容压没。
  */
@@ -215,6 +216,35 @@ hint            : 完整日志（含后台线程栈）看 logcat 标签 CarPlayR
         assertTrue(out.contains("CarPlayAudio: underrun 3"))
         assertFalse(out.contains("logDir"))
         assertFalse(out.contains("hint"))
+    }
+
+    @Test
+    fun protocol_partition_keeps_full_recent_logs_not_five_lines() {
+        val sb = StringBuilder("""
+QPlay device info [HiCar]  |  generated 2026-12-29 19:42:00
+================================================
+QUICK           : 0.9.14 (153) | Android 7.1.2 API 25 | 64-bit | libs=OK
+System          : 7.1.2 (API 25) | 2.0.0-rfp-rc6 release-keys
+Hardware        : SABRESD-MX6DQ / tamago_3T_uart
+
+[HiCar 会话]
+phase           : REPLUG_REQUIRED
+notice          : Ended(cause=Session(投屏结束（PEER_TEARDOWN）))
+
+[HiCar 最近日志]
+""".trimIndent() + "\n")
+        repeat(20) { i -> sb.append("19:41:%02d [I] OpenHC-Session: step %d\n".format(i, i)) }
+        sb.append("source          : logcat(本进程) + 进程内日志环\n")
+        sb.append("\n--- end of device info ---\n")
+
+        val out = CompactReport.compact(sb.toString())
+        val logStart = out.lines().indexOfFirst { it.startsWith("log: src=") }
+        assertTrue(logStart > 0)
+        val logLines = out.lines().drop(logStart + 1).takeWhile { it.startsWith("  ") }
+        assertEquals("分区日志不应再被裁到 5 行", 20, logLines.size)
+        assertTrue(out.contains("step 0"))
+        assertTrue(out.contains("step 19"))
+        assertTrue(out.contains("PEER_TEARDOWN"))
     }
 
     @Test

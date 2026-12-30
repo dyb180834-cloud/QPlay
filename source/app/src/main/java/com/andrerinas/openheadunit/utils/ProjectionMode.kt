@@ -20,7 +20,7 @@ enum class ProjectionMode(val label: String, val description: String) {
         private const val PREFS_KEY = "projection_mode"
 
         fun fromName(name: String?): ProjectionMode =
-            values().firstOrNull { it.name == name } ?: CARLINK
+            values().firstOrNull { it.name == name } ?: CARLIFE
 
         fun current(context: Context): ProjectionMode =
             fromName(Settings(context).projectionMode)

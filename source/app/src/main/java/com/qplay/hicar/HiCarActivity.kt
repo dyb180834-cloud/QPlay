@@ -85,6 +85,7 @@ class HiCarActivity : ComponentActivity() {
     private lateinit var hintText: TextView
     private lateinit var addressButton: Button
     private lateinit var carHotspotCheck: CheckBox
+    private lateinit var externalBtCheck: CheckBox
     private lateinit var bandButton: Button
     private lateinit var hotspotConfigLayout: LinearLayout
     private lateinit var hotspotSsidInput: EditText
@@ -282,7 +283,13 @@ class HiCarActivity : ComponentActivity() {
         addressButton = Button(this).apply {
             text = "填写车机蓝牙地址"
             visibility = View.GONE
-            setOnClickListener { editBluetoothAddress() }
+            setOnClickListener {
+                if (com.qplay.hicar.AppSettings(this@HiCarActivity).externalBluetooth) {
+                    showExternalBluetoothInfo()
+                } else {
+                    editBluetoothAddress()
+                }
+            }
         }
         overlay.addView(
             addressButton,
@@ -300,6 +307,15 @@ class HiCarActivity : ComponentActivity() {
             setOnCheckedChangeListener { _, checked -> applyCarHotspotChoice(checked) }
         }
         overlay.addView(carHotspotCheck)
+
+        externalBtCheck = CheckBox(this).apply {
+            setTextColor(Color.parseColor("#BDBDBD"))
+            text = "使用外置 USB 蓝牙（CSR8510 等接收器）"
+            visibility = View.GONE
+            isChecked = com.qplay.hicar.AppSettings(this@HiCarActivity).externalBluetooth
+            setOnCheckedChangeListener { _, checked -> applyExternalBluetoothChoice(checked) }
+        }
+        overlay.addView(externalBtCheck)
 
         // 内联热点配置（选「车机自带热点」时显示，回车/失焦即保存）
         hotspotConfigLayout = LinearLayout(this).apply {
@@ -792,8 +808,40 @@ class HiCarActivity : ComponentActivity() {
         // 无线模式下始终显示蓝牙地址按钮，方便用户查看/修改
         addressButton.visibility = if (wireless) View.VISIBLE else View.GONE
         carHotspotCheck.visibility = if (wireless) View.VISIBLE else View.GONE
+        externalBtCheck.visibility = if (wireless) View.VISIBLE else View.GONE
+        val external = com.qplay.hicar.AppSettings(this).externalBluetooth
+        addressButton.text = if (external) {
+            "外置蓝牙：${com.qplay.hicar.usb.UsbBluetooth.status}"
+        } else {
+            "填写车机蓝牙地址"
+        }
         refreshBandButton()
         updateHotspotConfigVisibility()
+    }
+
+    /**
+     * 切换「使用外置 USB 蓝牙」：内置和外置是两颗不同的蓝牙控制器，地址与配对链路密钥都不同，
+     * 所以切换时清掉旧通道保存的已连手机/手填地址/链路密钥（信任库按手机身份保留，不动）。
+     */
+    private fun applyExternalBluetoothChoice(checked: Boolean) {
+        val settings = com.qplay.hicar.AppSettings(this)
+        if (settings.externalBluetooth == checked) return
+        com.qplay.hicar.usb.UsbBluetooth.forgetSavedConnections(this)
+        settings.externalBluetooth = checked
+        if (checked) {
+            com.qplay.hicar.usb.UsbBluetooth.enable(this) { ok ->
+                Toast.makeText(
+                    this,
+                    if (ok) "外置 USB 蓝牙已就绪" else "外置蓝牙未就绪：${com.qplay.hicar.usb.UsbBluetooth.status}",
+                    Toast.LENGTH_LONG,
+                ).show()
+                updateAddressButton()
+            }
+        } else {
+            com.qplay.hicar.usb.UsbBluetooth.stop()
+        }
+        if (::hintText.isInitialized && mode == Mode.WIRELESS) hintText.text = wirelessHint()
+        updateAddressButton()
     }
 
     private fun updateHotspotConfigVisibility() {
@@ -854,6 +902,30 @@ class HiCarActivity : ComponentActivity() {
             wireless.stop()
             startWireless()
         }
+    }
+
+    /** 外置 USB 蓝牙状态与 dongle 信息（外置模式下手填地址不生效）。 */
+    private fun showExternalBluetoothInfo() {
+        val usb = com.qplay.hicar.usb.UsbBluetooth
+        val detail = usb.info
+        val message = buildString {
+            append("状态：").append(usb.status).append('\n')
+            append("接收器：").append(usb.dongleText ?: "未找到").append('\n')
+            append("蓝牙地址：").append(usb.bdAddress ?: "-").append('\n')
+            if (detail != null) {
+                append("HCI：").append(usb.hciVersionText(detail.hciVersion))
+                    .append("，厂商：").append(usb.manufacturerText(detail.manufacturer))
+                    .append("，ACL MTU：").append(detail.aclMtu).append('\n')
+            }
+            append("已配对手机：").append(usb.pairedAddresses(this@HiCarActivity).size).append(" 台\n\n")
+            append("外置模式下车机身份就是 dongle 的地址，手填地址不生效。")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("外置 USB 蓝牙")
+            .setMessage(message)
+            .setPositiveButton("关闭", null)
+            .setNeutralButton("重新初始化") { _, _ -> usb.enable(this) { updateAddressButton() } }
+            .show()
     }
 
     /** 无线要车机本机蓝牙地址；系统里读不到时让车主手填（手机扫码后按这个地址回连）。 */
@@ -1014,6 +1086,8 @@ class HiCarActivity : ComponentActivity() {
         WirelessNotice.BluetoothAddressMissing -> "读不到车机蓝牙地址：请在设置里手动填写"
         WirelessNotice.BluetoothUnsupported -> "这台车机不支持蓝牙，无法无线连接"
         WirelessNotice.BluetoothOff -> "请打开车机蓝牙"
+        WirelessNotice.ExternalBluetoothStarting -> "外置 USB 蓝牙正在初始化，地址会自动出现，无需手填"
+        is WirelessNotice.ExternalBluetoothFailed -> "外置 USB 蓝牙未就绪：${notice.reason}"
         WirelessNotice.HotspotUnsupported -> "这台车机是安卓 5.0 以下，用不了无线连接"
         WirelessNotice.WriteSettingsRequired -> "安卓 6～7 开热点要「修改系统设置」权限：已拉起系统设置页，打开后回来重试"
         is WirelessNotice.PermissionsDenied -> "缺少权限：${notice.missing.joinToString("、")}"

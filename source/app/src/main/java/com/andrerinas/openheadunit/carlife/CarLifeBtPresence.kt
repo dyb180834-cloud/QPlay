@@ -50,6 +50,21 @@ internal object CarLifeBtPresence {
     @Volatile
     private var connectedName: String? = null
 
+    /** 最近一轮识别到的已配对手机候选（诊断报告用）。 */
+    @Volatile
+    private var candidatesText: String = ""
+
+    /** 设备信息页 CarLife 分页用：蓝牙唤醒当前状态一行摘要。 */
+    fun statusText(): String {
+        if (!running.get()) return "off"
+        val name = connectedName
+        return when {
+            name != null -> "on (HFP 已连接: $name)"
+            candidatesText.isNotEmpty() -> "on (等待 HFP 握手，候选: $candidatesText)"
+            else -> "on (等待已配对手机)"
+        }
+    }
+
     fun start(ctx: Context?) {
         if (ctx == null) {
             CpLog.w(TAG, "start: context 为空，跳过蓝牙唤醒")
@@ -106,7 +121,8 @@ internal object CarLifeBtPresence {
                     sleep(5000)
                     continue
                 }
-                CpLog.i(TAG, "已配对手机候选: " + phones.joinToString { nameOf(it) })
+                candidatesText = phones.joinToString { nameOf(it) }
+                CpLog.i(TAG, "已配对手机候选: " + candidatesText)
                 var sessionRan = false
                 for (dev in phones) {
                     if (!running.get()) {

@@ -59,7 +59,7 @@ class Settings(private val context: Context) {
 
     /** 首页投屏模式（CarLink / CarLife / CarPlay），持久化跨重启保留。 */
     var projectionMode: String
-        get() = prefs.getString("projection_mode", ProjectionMode.CARLINK.name)!!
+        get() = prefs.getString("projection_mode", ProjectionMode.CARLIFE.name)!!
         set(value) {
             prefs.edit().putString("projection_mode", value).apply()
         }

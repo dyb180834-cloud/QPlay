@@ -98,6 +98,19 @@ class WirelessPreferences(context: Context) {
         return CarHotspotSettings(name, password, if (carHotspotFiveGhz) WifiBand.GHZ_5 else WifiBand.GHZ_2)
     }
 
+    /**
+     * 外置 USB 蓝牙开关（默认关）：开时车机身份、BLE 广播、RFCOMM 控制通道全部走 USB dongle，
+     * 不再依赖车机自带蓝牙的状态与开关。切换时由调用方清掉旧通道的连接记录。
+     */
+    var usbBluetooth: Boolean
+        get() = prefs.getBoolean(KEY_USB_BLUETOOTH, false)
+        set(value) = prefs.edit { putBoolean(KEY_USB_BLUETOOTH, value) }
+
+    /** 清掉「连成功过的手机」列表（切换蓝牙通道时调用；信任库按手机身份保留，不动）。 */
+    fun forgetKnownPhones() {
+        prefs.edit { remove(KEY_KNOWN_PHONES) }
+    }
+
     /** 用无线连成功过（投屏开始过）的手机的蓝牙地址（大写），最近连成功的在最后。「自动连接手机」只拨这些手机。 */
     val knownPhoneList: List<String>
         get() = prefs.getString(KEY_KNOWN_PHONES, null)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
@@ -188,6 +201,7 @@ class WirelessPreferences(context: Context) {
         private const val KEY_AUTO_RECONNECT = "auto_reconnect"
         private const val KEY_KNOWN_PHONES = "known_phones"
         private const val KEY_CHANNEL_PREFIX = "rfcomm_channel_"
+        private const val KEY_USB_BLUETOOTH = "usb_bluetooth"
 
         /** RFCOMM 通道号上限（1～30 是协议范围，取头是防写坏）。 */
         private const val MAX_REMEMBERED_CHANNEL = 30

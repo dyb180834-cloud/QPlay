@@ -89,7 +89,7 @@ class HomeFragment : Fragment() {
     private lateinit var updateController: UpdatePromptController
 
     /** 当前投屏模式；[render] 据此决定哪些控件有意义。 */
-    private var currentMode: ProjectionMode = ProjectionMode.CARLINK
+    private var currentMode: ProjectionMode = ProjectionMode.CARLIFE
 
     /** WLAN 直连连续 10003（P2P 建链失败）计数，达到阈值后建议切换车载热点（见 [onCarLinkConnectFailed]）。 */
     private var p2pBringupFailStreak = 0
@@ -425,7 +425,7 @@ class HomeFragment : Fragment() {
             applyModeVisibility(currentMode)
         }
         // 必须重画一次：onCreateView 之后的第一次 render 发生在 onResume 之前，那时 currentMode
-        // 还是默认值 CARLINK —— 只改高亮不重画的话，重启后会出现「模式按钮选的是 CarLife、
+        // 还是默认值 CARLIFE —— 只改高亮不重画的话，重启后会出现「模式按钮选的是 CarLife、
         // 状态和按钮却是 CarLink 的」，看起来就是「选中的模式没保存」。
         render(app.icocaBridge.state.value)
 
@@ -1350,6 +1350,8 @@ class HomeFragment : Fragment() {
         WirelessNotice.BluetoothAddressMissing -> "缺少车机蓝牙地址，请先填写"
         WirelessNotice.BluetoothUnsupported -> "这台车机不支持蓝牙"
         WirelessNotice.BluetoothOff -> "请打开车机蓝牙"
+        WirelessNotice.ExternalBluetoothStarting -> "外置 USB 蓝牙正在初始化，地址会自动出现，无需手填"
+        is WirelessNotice.ExternalBluetoothFailed -> "外置 USB 蓝牙未就绪：${notice.reason}"
         WirelessNotice.HotspotUnsupported -> "这台车机是安卓 5.0 以下，用不了无线连接"
         WirelessNotice.WriteSettingsRequired -> "安卓 6～7 开热点要「修改系统设置」权限：已拉起系统设置页，打开后回来重试"
         WirelessNotice.WiredActive -> "有线连接正在进行，先停止有线再用无线"
@@ -1404,8 +1406,11 @@ class HomeFragment : Fragment() {
                 applyModeVisibility(mode)
                 // 从 HiCar 切回 CarLink：进 HiCar 时已 disconnectSession() 停掉 ICCOA，
                 // 这里必须重新起链，否则模式按钮亮着却永远连不上（2026-12-10）。
-                if (mode == ProjectionMode.CARLINK && !app.icocaBridge.isStarted) {
-                    MainActivityBridge.startLink(requireActivity() as MainActivity)
+                if (mode == ProjectionMode.CARLINK) {
+                    CarLinkSupportNotice.showOnce(requireContext())
+                    if (!app.icocaBridge.isStarted) {
+                        MainActivityBridge.startLink(requireActivity() as MainActivity)
+                    }
                 }
                 // 从 HiCar 面板切回同一个 Tab 时，link_action_row 是被 applyHiCarVisibility() 收起的；
                 // 这里不多画一次，「打开投屏 / 断开连接」就会一直不出现（用户 2026-12-05 反馈）。
@@ -1421,6 +1426,7 @@ class HomeFragment : Fragment() {
         }
         val previous = currentMode
         currentMode = mode
+        if (mode == ProjectionMode.CARLINK) CarLinkSupportNotice.showOnce(requireContext())
         ProjectionMode.save(requireContext(), mode)
         AppLog.i("HomeFragment: mode $previous -> $mode")
         // 离开 CarLife（或切到无线）就注销插线自动连接接收器。

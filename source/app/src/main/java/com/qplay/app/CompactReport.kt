@@ -33,16 +33,28 @@ import java.util.LinkedHashMap
  * → Base32 1983 字符 = 2 张码（每张约 992 字符，ECC M 下 V26）。
  *
  * <p>解码页 [qr.html] 按这个固定格式渲染成字段行 + 代码块，不再需要通用文本浏览器。
- * 只做纯文本变换（不依赖 Android API），方便单测；遇到不认识的分页（CarPlay / HiCar）
- * 退化为 `session:` / `log:` 两类行。
+ * 只做纯文本变换（不依赖 Android API），方便单测；遇到不认识的分页（CarPlay / HiCar / CarLife）
+ * 退化为 `session:` / `log:` 两类行，其中该分区的「最近日志」保留最多 [PROTOCOL_LOG_LINES] 行
+ * （只去重、不截到 5 行），保证扫码拿到的就是所选分区的完整排障现场。
  */
 object CompactReport {
 
     /** 崩溃堆栈最多保留几帧 `at ...`。 */
     private const val CRASH_FRAMES = 3
 
-    /** 连接日志去重后最多保留几条。 */
+    /** CarLink 全进程 journal 去重后最多保留几条（量大、重复多，只留尾段速览）。 */
     private const val LOG_LINES = 5
+
+    /**
+     * 按协议分区的「最近日志」去重后最多保留几条（2026-12-29 调整）。
+     *
+     * <p>原来所有分页都压到 5 行，是 0.9.10 还没有协议分区、且离线码只有 1~2 张时的取舍。
+     * 现在诊断页已经按 CarLink / CarLife / HiCar / CarPlay 分区，点哪个分区就只收哪一路日志，
+     * 40 行早已不是噪声而是排障现场（例如 HiCar 的 PEER_TEARDOWN，前 35 行全被裁掉就无法定位）；
+     * 离线码也支持最多 8 张、约 16~20KB，`DeviceInfoReport.LOG_TAIL_LINES` 本身就是 40 行，
+     * 所以分区日志不再截断到 5 行，只做相同正文去重（重复标 xN）。
+     */
+    private const val PROTOCOL_LOG_LINES = 40
 
     /** SDK init 日志去重后最多保留几条。 */
     private const val SDK_LINES = 5
@@ -278,7 +290,7 @@ object CompactReport {
             if (sec.title in KNOWN_SECTIONS) continue
             if (sec.title.contains("最近日志")) {
                 val src = sec.kv["source"] ?: "-"
-                val lines = compactLogLines(sec.raw, LOG_LINES)
+                val lines = compactLogLines(sec.raw, PROTOCOL_LOG_LINES)
                 if (lines.isEmpty()) {
                     out.append("log: none | src=").append(src).append('\n')
                 } else {

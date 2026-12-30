@@ -15,7 +15,7 @@
         app:navigationIcon="@drawable/ic_arrow_back_white"
         app:navigationIconTint="@color/da_text" />
 
-    <!-- 协议分页（2026-12-24）：CarLink / CarPlay / HiCar 各一页，报障时切到对应协议截图即可。 -->
+    <!-- 协议分页（2026-12-24；2026-12-29 补 CarLife）：CarLink / CarLife / CarPlay / HiCar 各一页，报障时切到对应协议复制日志即可。 -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/device_info_tabs"
         android:layout_width="match_parent"
@@ -38,6 +38,21 @@
         android:paddingStart="24dp"
         android:paddingEnd="24dp"
         android:paddingTop="8dp"
+        android:paddingBottom="4dp" />
+
+    <!-- 反馈群号（2026-12-29 用户要求）：放在操作按钮上方，避免有人不知道往哪里反馈 -->
+    <TextView
+        android:id="@+id/device_info_qq_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/device_info_qq_group"
+        android:textColor="@color/da_accent"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:paddingLeft="24dp"
+        android:paddingRight="24dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
         android:paddingBottom="12dp" />
 
     <!-- 五个操作按钮固定等高 56dp + 单行：避免窄屏上长文案换行导致按钮一高一低 -->

@@ -25,4 +25,14 @@
     <usb-device class="255" />
     <usb-device vendor-id="6353" product-id="11520" />
     <usb-device vendor-id="6353" product-id="11521" />
+
+    <!--
+        外置 USB 蓝牙适配器（HiCar 外置蓝牙，CSR8510 等）：插上就把应用拉起来，
+        由 ExternalBluetoothBootstrap 在开关打开时自动拉起自建 HCI 协议栈。
+        0x0A12=2578 CSR、0x0BDA=3034 Realtek、0x0A5C=2652 Broadcom、0x0489=1161 Foxconn/MTK。
+    -->
+    <usb-device vendor-id="2578" />
+    <usb-device vendor-id="3034" />
+    <usb-device vendor-id="2652" />
+    <usb-device vendor-id="1161" />
 </resources>

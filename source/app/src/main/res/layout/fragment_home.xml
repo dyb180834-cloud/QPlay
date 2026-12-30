@@ -141,16 +141,17 @@
                     android:baselineAligned="false"
                     android:orientation="horizontal">
 
+                    <!-- 2026-12-29 顺序调整：CarLife 放左上第一个，其次 CarLink；下一行 CarPlay、HiCar。
+                         CarLife 无线 + 有线都已打通，默认引导到 CarLife，减少 CarLink 无效报障。 -->
                     <include
-                        android:id="@+id/mode_carlink"
+                        android:id="@+id/mode_carlife"
                         layout="@layout/item_mode_card"
                         android:layout_width="0dp"
                         android:layout_height="62dp"
                         android:layout_weight="1" />
 
-                    <!-- CarLife 本轮恢复为 USB 有线（AOA）独立 Tab；无线入口不在首页开放。 -->
                     <include
-                        android:id="@+id/mode_carlife"
+                        android:id="@+id/mode_carlink"
                         layout="@layout/item_mode_card"
                         android:layout_width="0dp"
                         android:layout_height="62dp"
@@ -165,16 +166,16 @@
                     android:baselineAligned="false"
                     android:orientation="horizontal">
 
-                    <!-- HiCar 与 CarLink/CarLife 并排做 Tab；连接设置直接展开在首页。 -->
                     <include
-                        android:id="@+id/mode_hicar"
+                        android:id="@+id/mode_carplay"
                         layout="@layout/item_mode_card"
                         android:layout_width="0dp"
                         android:layout_height="62dp"
                         android:layout_weight="1" />
 
+                    <!-- HiCar 与 CarLink/CarLife 并排做 Tab；连接设置直接展开在首页。 -->
                     <include
-                        android:id="@+id/mode_carplay"
+                        android:id="@+id/mode_hicar"
                         layout="@layout/item_mode_card"
                         android:layout_width="0dp"
                         android:layout_height="62dp"
@@ -189,7 +190,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:lineSpacingExtra="3dp"
-                android:text="@string/mode_carlink_desc"
+                android:text="@string/mode_carlife_desc"
                 android:textColor="@color/da_muted"
                 android:textSize="13sp" />
 

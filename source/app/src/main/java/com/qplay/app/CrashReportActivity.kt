@@ -1,6 +1,8 @@
 package com.qplay.app
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -13,13 +15,15 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 
 /**
  * 崩溃报告页 —— 跑在 :crash 独立进程。
  *
  * 车机「打开就闪退」时用户进不了 App、也不会 adb；本页把崩溃堆栈直接显示在屏幕上，
- * 用户截图即可反馈。纯代码构建 UI，不依赖任何 XML 资源/主题，避免二次崩溃。
+ * 用户点「复制日志」发到 QQ 群即可反馈（2026-12-29 起只接受日志，不接受截图）。
+ * 纯代码构建 UI，不依赖任何 XML 资源/主题，避免二次崩溃。
  */
 class CrashReportActivity : Activity() {
 
@@ -33,7 +37,7 @@ class CrashReportActivity : Activity() {
         }
 
         val title = TextView(this).apply {
-            text = "QPlay 崩溃报告\n（请对整个屏幕截图发给开发者）"
+            text = "QPlay 崩溃报告\n请点「复制日志」发到 QQ 群 1135896563\n（只接受日志，不接受截图）"
             textSize = 22f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
@@ -66,6 +70,20 @@ class CrashReportActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 0)
         }
+        val copy = Button(this).apply {
+            text = "复制日志"
+            isAllCaps = false
+            setOnClickListener {
+                try {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("QPlay crash report", body.text))
+                    Toast.makeText(this@CrashReportActivity,
+                        "已复制，发到 QQ 群 1135896563（不要发截图）", Toast.LENGTH_LONG).show()
+                } catch (t: Throwable) {
+                    Toast.makeText(this@CrashReportActivity, "复制失败：$t", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         val restart = Button(this).apply {
             text = "重启 QPlay"
             isAllCaps = false
@@ -76,8 +94,10 @@ class CrashReportActivity : Activity() {
             isAllCaps = false
             setOnClickListener { finish() }
         }
+        actions.addView(copy, LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 12 })
         actions.addView(restart, LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 16 })
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 12 })
         actions.addView(close, LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(actions, LinearLayout.LayoutParams(
@@ -118,7 +138,7 @@ class CrashReportActivity : Activity() {
                 startActivity(i)
             }
         } catch (t: Throwable) {
-            // 起不来就留在报告页，用户可截图
+            // 起不来就留在报告页，用户可复制日志反馈
         }
         CrashCollector.clearCrashCount(this)
     }

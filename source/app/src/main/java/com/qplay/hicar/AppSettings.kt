@@ -9,6 +9,24 @@ import com.qplay.hicar.DisplayPlan
  */
 class AppSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+
+    /** 外置 USB 蓝牙开关：与「蓝牙适配器：本机 / 外置 USB」共用 [WirelessPreferences.usbBluetooth]。 */
+    var externalBluetooth: Boolean
+        get() = WirelessPreferences(appContext).usbBluetooth
+        set(value) {
+            WirelessPreferences(appContext).usbBluetooth = value
+        }
+
+    /** 外置 dongle 的蓝牙名称（二维码/广播里用）。 */
+    var usbBluetoothName: String
+        get() = prefs.getString(KEY_USB_BT_NAME, "QPlay") ?: "QPlay"
+        set(value) = prefs.edit { putString(KEY_USB_BT_NAME, value) }
+
+    /** 外置 dongle 是否可被发现/可连接。 */
+    var usbBluetoothDiscoverable: Boolean
+        get() = prefs.getBoolean(KEY_USB_BT_DISCOVERABLE, true)
+        set(value) = prefs.edit { putBoolean(KEY_USB_BT_DISCOVERABLE, value) }
 
     /** 声明给手机的帧率；0 表示按屏幕刷新率。 */
     var fps: Int
@@ -63,5 +81,7 @@ class AppSettings(context: Context) {
         const val KEY_NOTIFICATION_ASKED = "notification_permission_asked"
         const val KEY_FULL_SCREEN = "full_screen"
         const val KEY_DARK_THEME = "dark_theme"
+        const val KEY_USB_BT_NAME = "usb_bluetooth_name"
+        const val KEY_USB_BT_DISCOVERABLE = "usb_bluetooth_discoverable"
     }
 }

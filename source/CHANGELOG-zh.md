@@ -1,3 +1,38 @@
+# QPlay 0.9.20（iCAR03 fork）— 2026-12-29
+
+- **「设备信息和日志 → CarLink」页签也弹提示**：点 CarLink 日志页签时独立弹一次「无线 CarLink 已验证正常、无需反馈，无法使用请升级车机或更换手机，目前只接收 CarLife / CarPlay / HiCar 日志」，与首页切档的提示各记一次、互不顶掉；报告顶部的 `carLinkFeedback` 行同步保留。
+
+# QPlay 0.9.19（iCAR03 fork）— 2026-12-29
+
+- **设备信息页签顺序与首页一致**：`DeviceInfoReport.Page` 改为 `CarLife / CarLink / CarPlay / HiCar`，默认页同步改为 CarLife。
+- **切到 CarLink 时一次性提示不再接收 CarLink 报障**：说明无线 CarLink 已验证正常、无需反馈，无法使用请升级车机或更换手机，目前只接收 CarLife / CarPlay / HiCar 日志；同时 CarLink 报告顶部与页头带上 `carLinkFeedback` 一行结论，便于群内直接按日志分流。
+
+# QPlay 0.9.18（iCAR03 fork）— 2026-12-29
+
+- **首页模式卡顺序与默认档调整**：2×2 模式卡改为第一行「CarLife+ / CarLink」、第二行「CarPlay / HiCar」，CarLife 放到左上第一个；新装/未选过模式的默认档从 CarLink 改为 CarLife+（已保存过选择的车机不受影响）。CarLife+ 无线与有线都已打通，把用户默认引导到 CarLife，减少 CarLink 的无效报障。
+
+# QPlay 0.9.17（iCAR03 fork）— 2026-12-29
+
+- **HiCar 外置 USB 蓝牙（第一版，默认关）**：`third_party/openhc` submodule 升到 `6ff5a11`（0.4.0-android6），引入上游 `platform/usbbt` 用户态 HCI/L2CAP/SDP/RFCOMM/ATT 协议栈（支持 CSR8510 / Realtek / Broadcom / MTK dongle）。移植 app 层 `UsbBluetooth`、`ExternalBluetoothBootstrap`、`BluetoothChannel`、`UsbBtLinkKeys` 到 `com.qplay.hicar`；`ReconnectBeacon` 支持 dongle 发 BLE 广播，`WirelessController` 的 RFCOMM 监听/主动拨号、车机身份地址、手机连接事件按通道切换；`usb_device_filter.xml` 合并 4 个 dongle VID；HiCar 无线页新增「使用外置 USB 蓝牙」开关与 dongle 状态/地址/配对信息弹窗。外置模式下系统蓝牙开关与手填地址不再生效，切换通道时清掉旧通道的已连手机/手填地址/链路密钥（信任库保留）。此版需插 USB 蓝牙 dongle 实机验证，默认不影响原有内置蓝牙路径。
+
+# QPlay 0.9.16（iCAR03 fork）— 2026-12-29
+
+- **离线二维码精简报告不再把分区日志裁到 5 行**：诊断页已按 CarLink / CarLife / HiCar / CarPlay 分区，点哪个分区就只收哪一路日志，因此 `CompactReport` 对「最近日志」改为最多保留 40 行（与 `DeviceInfoReport.LOG_TAIL_LINES` 一致，只做相同正文去重标 xN），彻底解决 HiCar `PEER_TEARDOWN` 这类排障现场被裁掉前 35 行的问题；CarLink 全进程 journal 仍保留 5 行速览，二维码容量上限 8 张不变。补单测钉死分区日志行数。
+
+# QPlay 0.9.15（iCAR03 fork）— 2026-12-29
+
+- **修 Android 5.1 / API 21~22 诊断报告进程位数误判**：`ProcessBitness` 原先只靠读 `/proc/self/maps` 判断 `/lib64/libc.so`，在 E01 / Android 5.1 上读不到便回落 32 位，导致 64 位进程 + arm64 库被误报 `process64=false` / `bitnessMatch: MISMATCH`（同一份日志的 `usbioLoad` 却从 `lib/arm64/libusbio.so` 加载，自相矛盾）。现改为优先反射 `dalvik.system.VMRuntime.is64Bit()`，再以 `/proc/self/maps` 与 `applicationInfo.nativeLibraryDir` 兜底，诊断与崩溃报告两处统一传入 `nativeDir`。
+- **设备信息报告新增 `wirelessVerdict` 一行结论**：把「API<23 低于无线最低要求 / Wi-Fi 射频关闭 / 蓝牙关闭」三个硬前提合成一眼可读的判定，便于 QQ 群按日志直接分诊 10003 失败，不再对着反复重试的无线错误码排错。
+
+# QPlay 0.9.14（iCAR03 fork）— 2026-12-29
+
+- **修 0.9.13 回归：arm64 车机 `libusbio.so` 节头损坏导致 USB 有线不可用**（Android 10 报 `dlopen failed: libusbio.so has invalid shdr offset/size: 22`，报告里 `usbio=FAIL` → 有线档降级不可用）：
+  - 根因：`tools/patch_libusbio_hash.py` 给 ELF64 补 SysV `DT_HASH` 后平移节头表时，把 `sh_offset` 按 4 字节写到了错误字段（写进 `sh_addr`、`sh_offset` 未更新），Android 10+ 链接器校验节头直接拒绝加载；5.1 及更早的 bionic 不校验节头所以当时未暴露。
+  - 修复：按 ELF64 8 字节字段与正确偏移（节头 +24）更新 `sh_offset` / `e_shoff`，从 v0.9.12 原始库重新生成 `arm64-v8a/libusbio.so`；`tools/check_native_libs.py` 增加节名表可解、非 NOBITS 节在文件内、非 ALLOC 节 `sh_addr==0` 校验，可拦住同类回归。
+- **设备信息和日志页补齐「CarLife」分页**：显示当前通道（无线 / USB 有线）、会话状态（active / connected / waitingVideo / progress / status）、蓝牙 HFP 唤醒状态与候选手机、本机 Wi-Fi 地址、无线前提提示，以及最近 CarLife 日志（`CarLifeManager / CarLife+ / CarLifeBt`）。
+- **反馈方式明确为只接受日志**：设备信息页说明改为「复制全部 / 分享 / 扫码」发日志、不接受截图；崩溃报告页标题同步说明，并新增「复制日志」按钮（原来只让用户截图）。
+- **设备信息和日志页增加反馈 QQ 群号**：页面顶部醒目显示「反馈 QQ 群：1135896563（只接受日志，不接受截图）」，CarLink 页报告与其它分页页头也带上群号，避免用户不知道往哪里反馈。
+
 # QPlay 0.9.13（iCAR03 fork）— 2026-12-29
 
 - **CarLife+ 无线投屏打通（实车验证：Redmi K20 Pro 车机 + 一加 15 ColorOS 17 / Car+ 17.33.2）**：

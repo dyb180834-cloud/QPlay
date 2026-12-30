@@ -201,14 +201,19 @@ def patch(src_path: str, out_path: str):
     shift = zero_block + len(hash_bytes)
 
     # 节头表后移：更新 e_shoff 与每个节的 sh_offset（NOBITS 除外）。
+    # 注意 ELF64 的 sh_offset / e_shoff 都是 8 字节（以前按 4 字节写，把偏移写进了 sh_addr
+    # 且 sh_offset 没更新 → Android 10 链接器报 invalid shdr offset/size 直接拒绝 dlopen）。
     e_shoff_old = elf['e_shoff']
     e_shentsize = elf['e_shentsize']
     sh_off_idx = elf['sh_off_idx']
+    word = '<Q' if elf['is64'] else '<I'
+    # sh_offset 在节头里的字节偏移：ELF64 = 4+4+8+8 = 24；ELF32 = 4+4+4+4 = 16。
+    sh_off_field = 24 if elf['is64'] else 16
     for i, s in enumerate(secs):
         so = e_shoff_old + i * e_shentsize
         if s[1] != SHT_NOBITS and s[sh_off_idx] >= insert_at:
-            struct.pack_into('<I', data, so + sh_off_idx * 4, s[sh_off_idx] + shift)
-    struct.pack_into('<I', data, elf['e_shoff_off'], e_shoff_old + shift)
+            struct.pack_into(word, data, so + sh_off_field, s[sh_off_idx] + shift)
+    struct.pack_into(word, data, elf['e_shoff_off'], e_shoff_old + shift)
 
     tail = bytes(data[insert_at:])
     data[insert_at:] = b'\x00' * zero_block + hash_bytes + tail

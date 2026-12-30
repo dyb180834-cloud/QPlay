@@ -17,7 +17,9 @@ import com.qplay.hicar.IdentityLoader
 import com.qplay.hicar.HiCarApp
 import com.qplay.hicar.AudioOutput
 import com.qplay.hicar.BluetoothAddressPolicy
+import com.qplay.hicar.BluetoothChannel
 import com.qplay.hicar.BluetoothSource
+import com.qplay.hicar.usb.UsbBluetooth
 import com.qplay.hicar.CarHome
 import com.qplay.hicar.DeviceInfo
 import com.qplay.hicar.DisplayPlan
@@ -222,6 +224,18 @@ class WirelessController(
     /** 广播序列号：进程起来时随机取初值，每发布一次加 1。 */
     private var beaconSequence = SecureRandom().nextInt(SEQUENCE_RANGE)
 
+    /** 外置 USB 蓝牙的手机连接事件（dongle 自己驱动，系统不会发 ACTION_ACL_CONNECTED）。 */
+    private val usbLinkListener = object : UsbBluetooth.LinkListener {
+        override fun onPhoneConnected(address: String) {
+            Log.i(TAG, "dongle 上报手机连上：$address")
+            post { onPhoneBluetoothConnected(address) }
+        }
+
+        override fun onPhoneDisconnected(address: String) {
+            Log.i(TAG, "dongle 上报手机断开：$address")
+        }
+    }
+
     init {
         // 蓝牙打开时看看要不要进入等待（车机开机时蓝牙常常比应用晚就绪）。这是只有系统能发的广播，导出也无妨。
         val bluetoothState = object : BroadcastReceiver() {
@@ -239,7 +253,19 @@ class WirelessController(
         }
         // 清单里「手机蓝牙连上」的入口按设置启停（安装后第一次启动、设置在别处被改过时对齐）。
         handler.post { syncBluetoothReceiver() }
+        // 外置 USB 蓝牙：手机连的是 dongle，系统不会发 ACL_CONNECTED，改由这里驱动自动连接。
+        UsbBluetooth.linkListener = usbLinkListener
+        UsbBluetooth.readyListener = { onExternalBluetoothReady() }
     }
+
+    /** 外置 dongle 就绪了：清掉启动期暂态提示，并在空闲时补一次「首次启动自动快速回连」。 */
+    fun onExternalBluetoothReady() = post {
+        refreshIdleStatus("外置蓝牙就绪")
+        if (attempt == null && !waitingForUi) dialFromUi("外置蓝牙就绪")
+    }
+
+    /** 给界面用：现在蓝牙这一段是不是 dongle 在接管。 */
+    fun isUsingExternalBluetooth(): Boolean = settings.externalBluetooth && UsbBluetooth.isReady()
 
     /** 发触摸用，主线程读。 */
     @Volatile
@@ -484,11 +510,20 @@ class WirelessController(
             is IdentityLoader.Result.Invalid ->
                 return blocked(kind, WirelessNotice.IdentityInvalid(loaded.reason), AutoHold.IDENTITY_MISSING)
         }
-        // 二维码、握手、认证里的车机身份都由它推出，必须是真实地址：读不到就只能让车主填。
-        val systemAddress = DeviceInfo.systemBluetoothAddress(app)
-        val bluetooth = BluetoothAddressPolicy.chooseForWireless(systemAddress, settings.manualBluetoothAddress)
-        val address = bluetooth.address
-            ?: return blocked(kind, WirelessNotice.BluetoothAddressMissing, AutoHold.BLUETOOTH_ADDRESS_MISSING)
+        // 二维码、握手、认证里的车机身份都由通道抽象推出：外置模式下就是 dongle 的真实地址，
+        // 手填地址一律不采纳（填错地址手机会去连一台不存在的设备，车机只停在「等扫码」还不报错）。
+        val bluetooth = BluetoothChannel.choice(app)
+        val address = bluetooth.address ?: if (settings.externalBluetooth) {
+            val status = UsbBluetooth.status
+            if (status == UsbBluetooth.STATUS_STARTING || status == UsbBluetooth.STATUS_ASKING ||
+                status == UsbBluetooth.STATUS_IDLE
+            ) {
+                return blocked(kind, WirelessNotice.ExternalBluetoothStarting, AutoHold.EXTERNAL_BT_STARTING)
+            }
+            return blocked(kind, WirelessNotice.ExternalBluetoothFailed(status), AutoHold.EXTERNAL_BT_STARTING)
+        } else {
+            return blocked(kind, WirelessNotice.BluetoothAddressMissing, AutoHold.BLUETOOTH_ADDRESS_MISSING)
+        }
         // 无线用系统里读到的真实地址；手填的只在读不到时用。手填的像编出来的地址时，界面提醒一句。
         val manual = BluetoothAddressPolicy.normalize(settings.manualBluetoothAddress)
         if (bluetooth.source == BluetoothSource.SYSTEM_PROPERTY && manual != null && manual != address) {
@@ -498,11 +533,12 @@ class WirelessController(
         if (addressMismatch) {
             Log.w(TAG, "读不到系统里的蓝牙地址，用的是手填的；它像是编出来的地址，不是车机真实地址时扫码后不会有反应")
         }
-        val adapter = BluetoothStatus.adapter(app)
-            ?: return blocked(kind, WirelessNotice.BluetoothUnsupported, AutoHold.BLUETOOTH_OFF)
-        if (BluetoothStatus.state(adapter) != BluetoothStatus.State.ON) {
+        Log.i(TAG, "二维码里的车机蓝牙地址 $address（${if (settings.externalBluetooth) "外置 dongle" else "车机系统"}）")
+        // 外置 dongle 是另一颗控制器，系统蓝牙开不开与这条链路无关；只有内置模式才要求系统蓝牙开着。
+        if (!BluetoothChannel.systemBluetoothUsable(app)) {
             return blocked(kind, WirelessNotice.BluetoothOff, AutoHold.BLUETOOTH_OFF)
         }
+        val adapter = BluetoothChannel.systemAdapter(app)
         val wifi = WifiStatus.read(app)
         val missing = WirelessPermissions.missing(Build.VERSION.SDK_INT) { granted(it) }
         if (missing.isNotEmpty()) {
@@ -537,7 +573,7 @@ class WirelessController(
         // 通话时只能用手机自己的麦克风，车机扬声器的声音被手机收进去再送回来，成了回音。
         val micGranted = MicPermission.granted(app)
         val mic = AudioPreferences(app).micSettings(micGranted)
-        val beacon = if (kind == Kind.RECONNECT) null else beaconPlan(kind, adapter)
+        val beacon = beaconPlan(kind, adapter)
         if (kind == Kind.AUTO && beacon == null) {
             return blocked(kind, WirelessNotice.StartFailed("发不了 BLE 广播"), AutoHold.ADVERTISING_UNSUPPORTED)
         }
@@ -569,11 +605,25 @@ class WirelessController(
         val directGroup = carHotspot == null && wirelessPrefs.usesWifiDirect
         // 和其他「下次连接生效」的设置一样，开始时读定。
         val carHotspotAutoOpen = carHotspot != null && CarHotspotAutoPreferences(app).enabled
+        val dongleAdvertising = if (settings.externalBluetooth && UsbBluetooth.isReady()) {
+            object : ReconnectBeacon.DongleAdvertising {
+                override fun start(advData: ByteArray): Boolean = UsbBluetooth.startAdvertising(advData)
+                override fun stop() {
+                    UsbBluetooth.stopAdvertising()
+                }
+            }
+        } else null
         val current = Attempt(
             ++attemptCounter, kind, config, adapter, identity.host, beacon, bluetoothTrigger, reconnect, resumeWiredAfter, directGroup,
-            carHotspot, carHotspotAutoOpen, dial,
+            carHotspot, carHotspotAutoOpen, dial, dongleAdvertising,
         )
         attempt = current
+        // 车机主动回连（外置 dongle）：手机端不配合被拨，靠广播唤醒 —— 启动广播的 onListenerReady
+        // 平时由扫码流程触发，这里没有那个事件，需要自己挂上。
+        if (kind == Kind.RECONNECT && current.beacon != null) {
+            current.beacon.onListenerReady()
+            Log.i(TAG, "[${current.id}] 车机主动回连：广播已挂上，等手机自己连回来")
+        }
         // 点「开始」顺带拨的也记进拨号规则：自动拨号不再叠着拨这台手机。
         (reconnect ?: dial)?.let { triggers.commitDial(it.address, SystemClock.elapsedRealtime()) }
         inputTarget = current
@@ -627,18 +677,28 @@ class WirelessController(
     }
 
     /**
-     * 这次连接发不发广播、怎么发：等扫码（用户点开始）和被动等手机回连（已不再自动进入）时发：没配对过、或者删了这辆车的
-     * 手机靠广播弹「发现车机」，点连接、输入屏幕上的连接码就能连，不一定要扫码；配对过的手机也能靠它自己连上来。
-     * 车机主动回连不发。还要有广播权限、车机支持；用户点开始时发不了只是少一条路，照样能扫码。不发返回 null。
+     * 这次连接发不发广播、怎么发。
+     *
+     * [adapter] 是系统蓝牙适配器，外置模式下用不到它（广播由 dongle 发），可能为 null。
+     * 外置蓝牙时广播由 USB dongle 自己发、地址与 FE35 服务同一块芯片，不开系统 GATT；
+     * 内置模式沿用原来的 BLE 权限 / 能力检查。
      */
-    private fun beaconPlan(kind: Kind, adapter: BluetoothAdapter): ReconnectBeacon.Options? {
+    private fun beaconPlan(kind: Kind, adapter: BluetoothAdapter?): ReconnectBeacon.Options? {
+        if (settings.externalBluetooth) {
+            Log.i(TAG, "外置蓝牙模式：广播由 dongle 发（地址与 FE35 服务同一块芯片），不开系统 GATT")
+            return ReconnectBeacon.Options(
+                gatt = false,
+                republishMillis = wirelessPrefs.republishSeconds * 1000L,
+                declareRandomAddress = false,
+            )
+        }
         if (kind == Kind.RECONNECT) return null
         val missing = WirelessPermissions.advertise(Build.VERSION.SDK_INT).filterNot { granted(it) }
         if (missing.isNotEmpty()) {
             Log.i(TAG, "没有蓝牙广播权限，这次不发广播（${if (kind == Kind.AUTO) "不进入等待" else "只能扫码"}）")
             return null
         }
-        val support = BleBeacon.support(adapter)
+        val support = BleBeacon.support(adapter ?: return null)
         if (support !is BleBeacon.Support.Available) {
             Log.w(TAG, "这台车机发不了 BLE 广播：$support，已配对的手机不能自动回连，只能扫码")
             return null
@@ -675,7 +735,7 @@ class WirelessController(
             return
         }
         val last = wirelessPrefs.lastPhone ?: return
-        val connected = BluetoothStatus.adapter(app)?.let { phoneConnected(it, last) }
+        val connected = BluetoothChannel.phoneConnected(app, last)
         if (connected == false) {
             Log.i(TAG, "最近那台手机的蓝牙没连着车机，不拨（$why）")
             return
@@ -754,12 +814,13 @@ class WirelessController(
             Log.i(TAG, "手机插着数据线，有线优先，不拨手机（$why）")
             return giveUp()
         }
-        val adapter = BluetoothStatus.adapter(app)
-        val name = adapter?.let { phoneName(it, address) }
-        if (name == null) {
-            Log.i(TAG, "${if (adapter == null) "车机没有蓝牙" else "读不到这台手机的蓝牙名"}，不拨（$why）")
+        if (BluetoothChannel.systemAdapter(app) == null && !settings.externalBluetooth) {
+            Log.i(TAG, "车机没有蓝牙，不拨（$why）")
             return giveUp()
         }
+        // 外置蓝牙走自己的 dongle，不需要系统的 BluetoothAdapter，也不看它开没开。
+        val name = BluetoothChannel.phoneName(app, address) ?: address
+
         cancelAutoRetry()
         val target = ReconnectTarget(address, name)
         if (!surfaceUi(why)) {
@@ -839,9 +900,13 @@ class WirelessController(
         null
     }
 
-    /** 清单里「手机蓝牙连上」的入口：开关开着、没开只用数据线连接时启用。 */
+    /**
+     * 清单里「手机蓝牙连上」的入口：开关开着、没开只用数据线连接时启用。
+     * 外置模式下系统蓝牙的 ACL 广播与 dongle 链路无关，改由 UsbBluetooth.linkListener 驱动。
+     */
     private fun syncBluetoothReceiver() {
-        BluetoothConnectionReceiver.sync(app, BluetoothTrigger.listens(wirelessPrefs.connectOnBluetooth, wirelessPrefs.wiredOnly))
+        val listens = BluetoothTrigger.listens(wirelessPrefs.connectOnBluetooth, wirelessPrefs.wiredOnly)
+        BluetoothConnectionReceiver.sync(app, listens && !settings.externalBluetooth)
     }
 
     /**
@@ -852,17 +917,18 @@ class WirelessController(
         // 系统死亡时下面每一行 binder 调用都可能抛 DeadSystemException，统一兜住，
         // 让调用方按「条件不满足」走正常收尾，而不是把线程打崩。
         try {
-            val adapter = BluetoothStatus.adapter(app)
+            val adapter = BluetoothChannel.systemAdapter(app)
             val sdk = Build.VERSION.SDK_INT
-            val address = BluetoothAddressPolicy.chooseForWireless(DeviceInfo.systemBluetoothAddress(app), settings.manualBluetoothAddress).address
+            val address = BluetoothChannel.choice(app).address
             return ReconnectPolicy.Conditions(
                 enabled = forDial || wirelessPrefs.connectOnBluetooth,
                 wiredOnly = wirelessPrefs.wiredOnly,
                 wiredActive = !forDial && wiredActive(),
                 hotspotSupported = WirelessNetworkPlan.hotspotSupported(sdk),
                 identityLoaded = IdentityLoader.load(app) is IdentityLoader.Result.Loaded,
+                externalBluetoothStarting = settings.externalBluetooth && !UsbBluetooth.isReady(),
                 bluetoothAddressKnown = address != null,
-                bluetoothOn = BluetoothStatus.state(adapter) == BluetoothStatus.State.ON,
+                bluetoothOn = BluetoothChannel.systemBluetoothUsable(app),
                 permissionsGranted = WirelessPermissions.missing(sdk) { granted(it) }.isEmpty(),
                 knownPhones = if (forDial) 1 else wirelessPrefs.knownPhones.size,
                 overlayGranted = forDial || overlayGranted(),
@@ -958,7 +1024,7 @@ class WirelessController(
         val id: Int,
         val kind: Kind,
         config: WirelessReceiverConfig,
-        adapter: BluetoothAdapter,
+        adapter: BluetoothAdapter?,
         host: HostIdentity,
         beaconOptions: ReconnectBeacon.Options?,
         /** 这次等待是这台手机的经典蓝牙连上才开始的（地址），其他为 null。 */
@@ -975,6 +1041,8 @@ class WirelessController(
         val carHotspotAutoOpen: Boolean = false,
         /** 扫码等待时同时由车机去拨的手机（[Kind.MANUAL] 点「开始」时），其他为 null。 */
         val dial: ReconnectTarget? = null,
+        /** 外置 USB 蓝牙广播出口（开关开着且 dongle 已就绪时非 null）。 */
+        val dongleAdvertising: ReconnectBeacon.DongleAdvertising? = null,
     ) {
         /** 投屏开始过。 */
         var projected = false
@@ -1019,11 +1087,34 @@ class WirelessController(
         }
         private val results = RunnerResults()
         val executor = WirelessPlatformExecutor(
-            openRfcomm = { name, uuid, events -> RfcommServer(adapter, name, uuid, events, "OpenHC-Rfcomm-$id") },
+            // 外置 USB 蓝牙：开关开着且 dongle 就绪时走自建 HCI/RFCOMM 栈；否则退回系统蓝牙。
+            openRfcomm = { name, uuid, events ->
+                val usb = if (settings.externalBluetooth) UsbBluetooth.ready() else null
+                if (usb != null) {
+                    Log.i(TAG, "[$id] 蓝牙监听走外置 USB dongle")
+                    usb.openRfcomm(name, uuid, events)
+                } else {
+                    RfcommServer(requireNotNull(adapter) { "系统蓝牙适配器不可用" }, name, uuid, events, "OpenHC-Rfcomm-$id")
+                }
+            },
             dialRfcomm = { address, uuid, channel, events ->
                 val byChannel = channel.takeUnless { DebugOverrides.forceRfcommSdp }
                 if (channel != null && byChannel == null) Log.i(TAG, "[$id] 调试开关：认证子通道改按 SDP 查")
-                RfcommClient(adapter, address, uuid, events, "OpenHC-Wireless-$id-dial", byChannel)
+                val usb = if (settings.externalBluetooth) UsbBluetooth.ready() else null
+                if (usb != null) {
+                    // 外置 dongle（CSR8510 自建 HCI 栈）必须走加密链路：手机要求 authenticated + encrypted 才回 UA。
+                    Log.i(TAG, "[$id] 主动回连走外置 USB dongle（加密链路）")
+                    usb.dialRfcomm(address, uuid, byChannel, true, object : io.github.gcbond.openhc.platform.usbbt.UsbBtHost.DialEvents {
+                        override fun onConnected() = events.onConnected(0)
+                        override fun onConnectFailed(message: String) = events.onConnectFailed(message)
+                        override fun onData(data: ByteArray) = events.onData(data)
+                        override fun onClosed() = events.onClosed()
+                        override fun onConnectionError(message: String) = events.onConnectionError(message)
+                        override fun onNote(message: String) = events.onNote(message)
+                    })
+                } else {
+                    RfcommClient(requireNotNull(adapter) { "系统蓝牙适配器不可用" }, address, uuid, events, "OpenHC-Wireless-$id-dial", byChannel)
+                }
             },
             // 会话在手机认证通过后才要热点；无线开着时热点已经先开好留着，这里直接接手。之前排的「恢复车机 WiFi」作废。
             startHotspot = { events ->
@@ -1098,6 +1189,7 @@ class WirelessController(
                 handler = handler,
                 onStatus = { status -> onBeaconStatus(this, status) },
                 log = { Log.i(TAG, "[$id] 广播：$it") },
+                dongle = dongleAdvertising,
             )
         }
 

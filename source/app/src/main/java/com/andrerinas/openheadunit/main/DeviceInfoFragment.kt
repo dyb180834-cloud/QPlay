@@ -53,8 +53,8 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
 
     private var reportText: String = ""
 
-    /** 当前选中的协议页（默认 CarLink，就是原来的全量报告）。 */
-    private var page: DeviceInfoReport.Page = DeviceInfoReport.Page.CARLINK
+    /** 当前选中的协议页（默认 CarLife，与首页模式卡顺序一致）。 */
+    private var page: DeviceInfoReport.Page = DeviceInfoReport.Page.CARLIFE
 
     /** 扫码弹窗期间存活的服务；弹窗关掉就停。 */
     private var shareSession: DiagShareServer.Session? = null
@@ -83,9 +83,13 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
         }
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
-                page = tab.tag as? DeviceInfoReport.Page ?: DeviceInfoReport.Page.CARLINK
+                page = tab.tag as? DeviceInfoReport.Page ?: DeviceInfoReport.Page.CARLIFE
                 refresh()
                 scroll?.scrollTo(0, 0)
+                // 点 CarLink 日志页签也弹一次提示：无线 CarLink 已验证正常、无需反馈。
+                if (page == DeviceInfoReport.Page.CARLINK) {
+                    CarLinkSupportNotice.showOnceOnLogTab(requireContext())
+                }
             }
 
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit

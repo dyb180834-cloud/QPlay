@@ -115,10 +115,25 @@ def check_elf(path: str, data: bytes, expect_arm64: bool):
         if e_shstrndx < len(secs):
             shstr = secs[e_shstrndx]
             assert shstr[4] + shstr[5] <= len(data), 'shstrtab beyond EOF'
-            for s in secs[1:]:
+            shstr_bytes = data[shstr[4]:shstr[4] + shstr[5]]
+            # 0.9.13 回归：ELF64 补 DT_HASH 时把 sh_offset 写进了 sh_addr（且 4 字节写），
+            # 节头表虽在文件内，Android 10 链接器仍报 invalid shdr offset/size 拒绝加载。
+            # 这里校验节名表可解出合法名字、非 NOBITS 节都在文件内、非 ALLOC 节 sh_addr==0。
+            SHF_ALLOC = 0x2
+            for i, s in enumerate(secs[1:], start=1):
                 so, sz = s[4], s[5]
                 if s[1] != 8:  # non-NOBITS
-                    assert so + sz <= len(data), 'section beyond EOF'
+                    assert so + sz <= len(data), 'section %d beyond EOF' % i
+                if s[0] >= len(shstr_bytes):
+                    raise AssertionError('section %d sh_name=%d outside .shstrtab' % (i, s[0]))
+                end = shstr_bytes.find(b'\x00', s[0])
+                assert end > s[0], 'section %d name not NUL-terminated' % i
+                nm = shstr_bytes[s[0]:end]
+                assert nm and all(0x20 <= c < 0x7F for c in nm), 'section %d has bad name %r' % (i, nm)
+                if i == e_shstrndx:
+                    assert nm == b'.shstrtab', 'shstrndx section name is %r' % nm
+                if (s[2] & SHF_ALLOC) == 0 and s[3] != 0 and s[1] != 8:
+                    raise AssertionError('non-alloc section %r has sh_addr=0x%x' % (nm, s[3]))
         dynsym = next((s for s in secs if s[1] == 11), None)  # SHT_DYNSYM
         if dynsym is not None:
             nsym = dynsym[5] // (24 if is64 else 16)

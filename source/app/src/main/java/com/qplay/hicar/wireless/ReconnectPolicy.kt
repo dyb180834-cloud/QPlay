@@ -34,6 +34,9 @@ enum class AutoHold {
 
     BLUETOOTH_OFF,
 
+    /** 外置 USB 蓝牙还没就绪（初始化中或没插 dongle）。 */
+    EXTERNAL_BT_STARTING,
+
     /** 缺运行时权限。 */
     PERMISSIONS_MISSING,
 
@@ -73,6 +76,8 @@ internal object ReconnectPolicy {
         val identityLoaded: Boolean = true,
         val bluetoothAddressKnown: Boolean = true,
         val bluetoothOn: Boolean = true,
+        /** 外置 USB 蓝牙开关已开但 dongle 还没就绪（暂态，提示「外置蓝牙还没就绪」而不是叫车主填地址）。 */
+        val externalBluetoothStarting: Boolean = false,
         val permissionsGranted: Boolean = true,
         /** 用无线连成功过的手机有几台。 */
         val knownPhones: Int,
@@ -86,6 +91,7 @@ internal object ReconnectPolicy {
         c.wiredActive -> AutoHold.WIRED_ACTIVE
         !c.hotspotSupported -> AutoHold.HOTSPOT_UNSUPPORTED
         !c.identityLoaded -> AutoHold.IDENTITY_MISSING
+        c.externalBluetoothStarting -> AutoHold.EXTERNAL_BT_STARTING
         !c.bluetoothAddressKnown -> AutoHold.BLUETOOTH_ADDRESS_MISSING
         !c.bluetoothOn -> AutoHold.BLUETOOTH_OFF
         !c.permissionsGranted -> AutoHold.PERMISSIONS_MISSING

@@ -91,6 +91,14 @@ sealed class WirelessNotice {
         override fun toString() = "BluetoothOff"
     }
 
+    /** 外置 USB 蓝牙正在初始化（地址马上会自动来，不用手填）。 */
+    object ExternalBluetoothStarting : WirelessNotice() {
+        override fun toString() = "ExternalBluetoothStarting"
+    }
+
+    /** 外置 USB 蓝牙没起来（没插 dongle / 没授权 / 被系统蓝牙占用），带人话原因。 */
+    data class ExternalBluetoothFailed(val reason: String) : WirelessNotice()
+
     /** 车机系统是安卓 5.0 以下，没有可用的开热点接口：用不了无线连接。 */
     object HotspotUnsupported : WirelessNotice() {
         override fun toString() = "HotspotUnsupported"

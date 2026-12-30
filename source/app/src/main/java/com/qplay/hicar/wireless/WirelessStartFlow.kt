@@ -143,6 +143,11 @@ internal class WirelessStartFlow(
     // 上面先判断了权限，lint 认不出这种写法。
     @SuppressLint("MissingPermission")
     fun requestEnableBluetooth() {
+        // 外置 USB 蓝牙不经过系统蓝牙，不要弹「打开车机蓝牙」的系统框。
+        if (com.qplay.hicar.AppSettings(activity).externalBluetooth) {
+            Log.i(TAG, "外置蓝牙模式：不请求打开系统蓝牙")
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !granted(WirelessPermissions.BLUETOOTH_CONNECT)) {
             start()
             return

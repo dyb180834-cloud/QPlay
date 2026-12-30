@@ -94,6 +94,8 @@ abstract class HiCarApp : Application() {
         safeInit("WiFi 扫描恢复") { scanPause.recover("应用启动") }
         // 上次自动打开的车机热点没来得及关：现在关掉。
         safeInit("热点恢复") { carHotspotAuto.recover("应用启动") }
+        // 外置 USB 蓝牙：开关开着时插上 dongle / 开机自动拉起自建协议栈（默认关，零副作用）。
+        safeInit("外置蓝牙") { com.qplay.hicar.usb.ExternalBluetoothBootstrap.install(this) }
     }
 
     private fun safeInit(label: String, block: () -> Unit) {
