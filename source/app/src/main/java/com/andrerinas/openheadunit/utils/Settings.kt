@@ -881,10 +881,23 @@ class Settings(private val context: Context) {
      *
      * 键名带 2：初版 0=1080p/1=720p，砍 720p 换 2K 时改语义并换键，避免老安装里
      * 存的 1（=720p）被新语义误读成 1080p。与 IccoaManager.PREF_CAST_RESOLUTION 同字面量。
+     *
+     * 3 = 自定义（用 {@link #castCustomWidth} × {@link #castCustomHeight} 直接当画布，
+     * 只影响投屏画布，不影响应用界面；见 ScreenSizePolicy.customCanvas）。
      */
     var castResolution: Int
         get() = lowendPrefs.getInt("cast_resolution2", 1)
-        set(value) { lowendPrefs.edit().putInt("cast_resolution2", value.coerceIn(0, 2)).apply() }
+        set(value) { lowendPrefs.edit().putInt("cast_resolution2", value.coerceIn(0, 3)).apply() }
+
+    /** 自定义投屏分辨率-宽（仅 castResolution == 3 时生效，默认 1920）。 */
+    var castCustomWidth: Int
+        get() = lowendPrefs.getInt("cast_custom_w", 1920)
+        set(value) { lowendPrefs.edit().putInt("cast_custom_w", value).apply() }
+
+    /** 自定义投屏分辨率-高（仅 castResolution == 3 时生效，默认 720）。 */
+    var castCustomHeight: Int
+        get() = lowendPrefs.getInt("cast_custom_h", 720)
+        set(value) { lowendPrefs.edit().putInt("cast_custom_h", value).apply() }
 
     /**
      * 有线档打断自动恢复（2026-12-17）：微信提示音等把手机音乐暂停后，车机自动补发

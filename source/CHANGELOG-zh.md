@@ -1,3 +1,16 @@
+# QPlay 0.9.26（iCAR03 fork）— 2026-12-30
+
+- **CarLink（ICCOA）多声道分离默认开启**：音乐、导航、通知、电话在协议线上本就按 `AudioType` 分开推流（57229 端口 20 字节帧头 `methodIndex` 携带类型），SDK 也按类型各建一条 `AudioTrack`。本版把各音源的**播放用途**真正拆开：音乐 `USAGE_MEDIA`（保持不变）、导航 `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE(12)`、通知由媒体用途改为 `USAGE_NOTIFICATION(5)`、铃声改为 `USAGE_NOTIFICATION_RINGTONE(6)`、电话改为 `USAGE_VOICE_COMMUNICATION(2)` 并用独立焦点键 `"2_2_1"`（旧版通话返回 null 与音乐共用 `"1_1_2"` 焦点键；`focusGain` 避开音乐一次性闩）、语音助手固定 `USAGE_ASSISTANT(16)` 且不再跟随 `miauto_nav_usage` 覆盖。
+- **「导航播报时压低音乐」应用侧软压低（默认开）**：ICCOA SDK 对 `-3`（允许压低）只打日志不降音量，本版在 SDK 音频线程上每 200ms 检测导航 TTS 轨播放头是否推进，确认真的在发声时直接把音乐 `AudioTrack.setVolume` 降到 **0.3**（句间停顿 0.45s 内保持，播完恢复 1.0），不动系统音量、不依赖车机 `audio_policy`（手机当车机也能直接听出压低）。
+- **设置根页新增「声道设置」页**：CarLink 可开关多声道分离（关闭即完全退回旧逻辑）、为音乐/导航/通知/电话各选「自动」或 **1～20 号**老式流类型声道（编号同 HiCar / DiPlay；选号后用老接口 `new AudioTrack(N, ...)` 在 SDK `play()` 前无竞争换入 `mTrack`，无需新增 dex 补丁，系统拒绝时回退原轨）；HiCar 区集中展示音乐/导航声道与多总线开关（与首页 HiCar Tab 同一偏好）；CarLife / CarPlay 默认已分轨，页面附说明。
+- **OPPO / 一加 Car+ 前置条件与实机验收**：Car+ 侧必须把投屏设置里「声音与小布助手 → 声音音量调节方式」设为「**单独调节**」（并允许播报时压低音乐），否则 Car+ 在手机上就把地图导航混进 `STREAM_CAST_MUSIC`。已在 Redmi K20 Pro（车机端）+ 一加 15（Car+ 17.33.2）实机验证：音乐(`usage=1`)/导航(`usage=12`)/铃声(`usage=6`)/通话(`usage=2`) 四声道独立分轨、播报自动压低与恢复、手选 3 号声道老接口换轨均通过；普通消息弹出通知留在手机端不干扰车机。完整协议与 Car+ 反编译分析见新增文档 `docs/CarLink多声道分离与Car+协议分析.md`。
+- **包含未单独发版的 0.9.22 首页建网提示**：首页 CarLink 建网 Tab 下方按选中方式显示前提提示（WLAN 直连：开手机/车机 WiFi、关两端热点、车机与手机蓝牙配对；车载热点：完整热点使用指南），下方 `hotspot_notice` 只保留状态句不再重复拼接。
+
+# QPlay 0.9.21（iCAR03 fork）— 2026-12-30
+
+- **CarLink 投屏分辨率新增「自定义」档（宽 × 高）**：首页分辨率分段与 CarLink 模式设置都可切到「自定义」，弹窗填宽/高（默认 1920×720，范围 320–3840，自动向下取偶），例如 1920×720 可对齐 8:3 车机屏；只影响报给 ICCOA SDK 的投屏画布，不影响 QPlay 应用界面（启动页/首页），解决竖屏画布被铺到横屏导致的拉伸；改档走 `reinitForResolution()` 重建 SDK，下次连接生效；取消/非法输入回退原档位。
+- **设备信息报告新增 `castRes` 一行**：显示当前投屏分辨率档（2K / 1080p / 720p / 自定义 宽x高），分诊画面拉伸时先看这行。
+
 # QPlay 0.9.20（iCAR03 fork）— 2026-12-29
 
 - **「设备信息和日志 → CarLink」页签也弹提示**：点 CarLink 日志页签时独立弹一次「无线 CarLink 已验证正常、无需反馈，无法使用请升级车机或更换手机，目前只接收 CarLife / CarPlay / HiCar 日志」，与首页切档的提示各记一次、互不顶掉；报告顶部的 `carLinkFeedback` 行同步保留。

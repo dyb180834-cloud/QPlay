@@ -123,4 +123,37 @@ class ScreenSizePolicyTest {
         // init 时尺寸无效（config 用了 Math.max(1, …) 的残缺值，没记下基准）→ 不能信，重谈。
         assertTrue(ScreenSizePolicy.needsRenegotiation(2880, 1800, 0, 0))
     }
+
+    // ---- 自定义投屏分辨率（宽 × 高） ----
+
+    @Test
+    fun `custom canvas keeps the entered order and rounds down to even`() {
+        // 1920x720 就是横屏画布，不走方向归一；奇数向下取偶（编码器不吃奇数）。
+        assertArrayEquals(intArrayOf(1920, 720), ScreenSizePolicy.customCanvas(1920, 720))
+        assertArrayEquals(intArrayOf(1280, 478), ScreenSizePolicy.customCanvas(1281, 479))
+        // 竖屏同理，顺序原样保留。
+        assertArrayEquals(intArrayOf(720, 1920), ScreenSizePolicy.customCanvas(720, 1920))
+    }
+
+    @Test
+    fun `custom canvas rejects out-of-range values`() {
+        // 任一边越界 / 非法 → {0,0}，调用方回退到档位逻辑（不把画布留成残缺值）。
+        assertArrayEquals(intArrayOf(0, 0), ScreenSizePolicy.customCanvas(0, 720))
+        assertArrayEquals(intArrayOf(0, 0), ScreenSizePolicy.customCanvas(1920, 0))
+        assertArrayEquals(intArrayOf(0, 0), ScreenSizePolicy.customCanvas(319, 720))
+        assertArrayEquals(intArrayOf(0, 0), ScreenSizePolicy.customCanvas(1920, 3841))
+        assertArrayEquals(intArrayOf(0, 0), ScreenSizePolicy.customCanvas(-1920, 720))
+    }
+
+    @Test
+    fun `custom canvas boundaries are inclusive`() {
+        assertArrayEquals(
+            intArrayOf(ScreenSizePolicy.CUSTOM_MIN, ScreenSizePolicy.CUSTOM_MIN),
+            ScreenSizePolicy.customCanvas(ScreenSizePolicy.CUSTOM_MIN, ScreenSizePolicy.CUSTOM_MIN)
+        )
+        assertArrayEquals(
+            intArrayOf(ScreenSizePolicy.CUSTOM_MAX, ScreenSizePolicy.CUSTOM_MAX),
+            ScreenSizePolicy.customCanvas(ScreenSizePolicy.CUSTOM_MAX, ScreenSizePolicy.CUSTOM_MAX)
+        )
+    }
 }

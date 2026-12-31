@@ -565,6 +565,28 @@ public class IccoaManager {
      * 拿全局最后一个事件做判断，这两种情况都会误判。
      */
     private volatile int musicFocus = AudioFocusPolicy.NO_EVENT;
+
+    /** CarLink 多声道分离运行时（声道号替换 + 导航播报软压低音乐）。默认开启，可在「设置 → 声道设置」改。 */
+    private final CarLinkAudioChannelController carLinkAudioChannels = new CarLinkAudioChannelController();
+    private volatile boolean carLinkAudioAttachLogged;
+
+    private void attachCarLinkAudioChannels() {
+        UCarAdapter a = adapter;
+        Context ctx = appCtx;
+        if (a == null || ctx == null) return;
+        CarLinkAudioPreferences prefs = new CarLinkAudioPreferences(ctx);
+        if (!prefs.separationEnabled()) {
+            carLinkAudioChannels.release();
+            return;
+        }
+        carLinkAudioChannels.attach(a, ctx, new CarLinkAudioChannelController.Logger() {
+            @Override public void log(String message) { IccoaManager.this.log(message); }
+        });
+        if (!carLinkAudioAttachLogged) {
+            carLinkAudioAttachLogged = true;
+            log("CarLink 多声道分离默认开启（音乐/导航/通知/电话分路；声道号与软压低可在设置 → 声道设置调整）");
+        }
+    }
     private volatile long musicFocusAt = 0L;
     /** 本轮已经补过几次「允许抢焦点」。 */
     private volatile int audioFocusStrikes = 0;
@@ -673,6 +695,7 @@ public class IccoaManager {
     private void primeBufferingFloors() {
         UCarAdapter a = adapter;
         if (a == null) return;
+        attachCarLinkAudioChannels();
         bufferingFloorAnnounced = new int[0];   // 新会话：每个音源都要重新报一次，便于上车逐条核对
         for (int typeValue : NonMusicBufferingPolicy.typesToPrime()) {
             UCarCommon.AudioType t = UCarCommon.AudioType.fromInt(typeValue);
@@ -2065,6 +2088,8 @@ public class IccoaManager {
      * 「有数据但没有焦点」这个静音分支上。
      */
     private void releaseAudio() {
+        carLinkAudioChannels.release();
+        carLinkAudioAttachLogged = false;
         cancelAudioFocusGuard();
         releaseRecoveryFocus();
         // 自持焦点同步归还：会话结束焦点还给系统（爱趣听档不会再被本应用压着，用户想切回随意）。
@@ -3802,7 +3827,10 @@ public class IccoaManager {
             // PRE_REQUEST(0) 是 SDK 真的去申请焦点的那一刻，也就是一句话对应的播放器刚刚存在。
             // 在这里补一次水位：万一手机中途下发过更小的值把它盖回去，下一句就又被抬起来。
             // 表里没有的音源（音乐、通话）在 applyBufferingFloor 里直接返回，不会被碰。
-            if (focus == 0) applyBufferingFloor(type);
+            if (focus == 0) {
+                attachCarLinkAudioChannels();
+                applyBufferingFloor(type);
+            }
         }
 
         @Override
@@ -3840,6 +3868,32 @@ public class IccoaManager {
             // android.media.AudioAttributes 是 API 21 才有的类；老设备上保持既有行为（交回 SDK 默认）。
             if (android.os.Build.VERSION.SDK_INT < 21) return null;
             int t = type.getValue();
+            CarLinkAudioPreferences prefs = new CarLinkAudioPreferences(appCtx);
+            if (prefs.separationEnabled()) {
+                attachCarLinkAudioChannels();
+                CarLinkAudioChannelPolicy.Spec spec =
+                        CarLinkAudioChannelPolicy.specFor(t, prefs.toPolicyConfig(guidanceUsageOverride()));
+                if (spec == null) return null;
+                try {
+                    android.media.AudioAttributes playback = new android.media.AudioAttributes.Builder()
+                            .setUsage(spec.playbackUsage)
+                            .setContentType(spec.playbackContentType)
+                            .build();
+                    android.media.AudioAttributes focus = new android.media.AudioAttributes.Builder()
+                            .setUsage(spec.focusUsage)
+                            .setContentType(spec.focusContentType)
+                            .build();
+                    log("音源身份 " + type + "（分声道）：焦点(" + spec.focusGain + "," + spec.focusUsage + ","
+                            + spec.focusContentType + ") 键=" + spec.focusKey() + "，播放("
+                            + spec.playbackUsage + "," + spec.playbackContentType + ") 声道号="
+                            + (spec.isCustomChannel() ? spec.channelNumber + "号" : "自动"));
+                    return new UCarCommon.AudioAttributes(
+                            playback, focus, spec.focusGain, spec.streamType);
+                } catch (Throwable t2) {
+                    log("! 构造分声道音频属性失败（退回 SDK 默认）: " + t2);
+                    return null;
+                }
+            }
             AudioFocusAttributionPolicy.Spec spec =
                     AudioFocusAttributionPolicy.specFor(t, guidanceUsageOverride());
             if (spec == null) return null;
@@ -4099,7 +4153,21 @@ public class IccoaManager {
         } catch (Throwable t) {
             log("! 读 cast_resolution2 失败，按 1080p 档处理: " + t);
         }
-        return mode == 0 ? 2560 : (mode == 2 ? 1280 : 1920);   // 0 = 2K；1 = 1080p（默认）；2 = 720p
+        return mode == 0 ? 2560 : (mode == 2 ? 1280 : 1920);   // 0 = 2K；1 = 1080p（默认）；2 = 720p；3 = 自定义（走 applyResolutionCap 专支）
+    }
+
+    /** 自定义投屏分辨率档（3）下用户填的 宽 × 高；非自定义档 / 读失败返回 {0,0}。 */
+    private int[] castCustomCanvas() {
+        try {
+            android.content.SharedPreferences p = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE);
+            int mode = p.getInt(PREF_CAST_RESOLUTION, 1);
+            if (mode != 3) return new int[]{0, 0};
+            return ScreenSizePolicy.customCanvas(
+                    p.getInt(PREF_CAST_CUSTOM_W, 1920), p.getInt(PREF_CAST_CUSTOM_H, 720));
+        } catch (Throwable t) {
+            log("! 读自定义分辨率失败: " + t);
+            return new int[]{0, 0};
+        }
     }
 
     /**
@@ -4115,8 +4183,20 @@ public class IccoaManager {
      * <p>public：调用点跨包（MainActivity.startIcocaLink 在 com.andrerinas.openheadunit.main）。
      */
     public void applyResolutionCap() {
-        int target = castResolutionCap();
         if (screenW <= 0 || screenH <= 0) return;
+        // 自定义档（3）：用户填的宽×高直接当协商画布（只报给 SDK，不动应用界面）。
+        // 非法/越界值回退到 1080p 档逻辑，不至于把画布留成 0。
+        int[] custom = castCustomCanvas();
+        if (custom[0] > 0 && custom[1] > 0) {
+            if (screenW == custom[0] && screenH == custom[1]) return;
+            int oldW = screenW, oldH = screenH;
+            setScreenSize(custom[0], custom[1]);
+            log("投屏分辨率档 = 自定义 " + custom[0] + "x" + custom[1]
+                    + "：画布 " + oldW + "x" + oldH + " → " + screenW + "x" + screenH
+                    + "（仅投屏画布，不影响应用界面；改档需重连生效）");
+            return;
+        }
+        int target = castResolutionCap();
         int longSide = Math.max(screenW, screenH);
         if (longSide == target) return;
         if (longSide < target && com.qplay.app.DeviceProfiles.resolve(appCtx).getResolutionNoUpscale()) {
@@ -4190,6 +4270,9 @@ public class IccoaManager {
      * 与 Settings.castResolution 同字面量。
      */
     private static final String PREF_CAST_RESOLUTION = "cast_resolution2";
+    /** 自定义投屏分辨率的宽/高偏好键（与 Settings.castCustomWidth/Height 同键同文件，仅档位 3 生效）。 */
+    private static final String PREF_CAST_CUSTOM_W = "cast_custom_w";
+    private static final String PREF_CAST_CUSTOM_H = "cast_custom_h";
 
     /**
      * 建链方式：{@code p2p}（默认）/ {@code ap}。

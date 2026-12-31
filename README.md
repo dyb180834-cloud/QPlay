@@ -44,7 +44,7 @@ QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 Car
 
 | 链路 | 面向手机 | 连接方式 | 状态 |
 |------|----------|----------|------|
-| **CarLink**（ICCOA） | 小米 CarWith、OPPO Car+、vivo Jovi InCar 等 | 无线（Wi-Fi Direct / 车载热点）、USB 有线 | 稳定可用 |
+| **CarLink**（ICCOA） | 小米 CarWith、OPPO Car+、vivo Jovi InCar 等 | 无线（Wi-Fi Direct / 车载热点）、USB 有线 | 稳定可用；多声道分离（导航 / 音乐 / 铃声 / 电话分轨与播报软压低）已实机验收 |
 | **CarLife** | 百度 CarLife+、OPPO Car+ 等 | USB 有线（AOA）；无线（蓝牙配对 + 同一局域网） | 稳定可用：有线 2026-12-18、无线 2026-12-29 均实车跑通（视频、音频、触控、方向盘按键、自动连接与旋转重连） |
 | **HiCar** | 华为 / 荣耀手机 | 无线（车机热点 / 本机热点）、USB 有线 | 稳定可用（无线已在 Mate 60 Pro 鸿蒙 4.2 真机跑通） |
 | **CarPlay** | iPhone | 无线（Wi-Fi Direct + AirPlay + MFi / 复用车机热点）、USB | 稳定可用 |
@@ -93,6 +93,13 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 - OPPO 的 Car+ 只支持 Wi-Fi Direct。
 - 车载热点模式适合支持「配对后自动加入热点」的手机（如 CarWith）。热点由你在车机系统设置里手动打开，QPlay 只负责把热点名称/密码转告手机；这两项请在「连接设置」里手填（填写即保存）。名称或密码与车机不一致时手机端会提示密码不正确；不填则手机无法自动连上。
 - USB 有线最稳、延迟最低，插线即连、拔线回待机。
+
+#### CarLink 多声道分离（默认开启，0.9.26 起实机验收）
+
+- **默认分轨与软压低**：按 ICCOA 协议 `AudioType` 把音乐、导航播报、铃声、电话各自建成独立 `AudioTrack`，并分别赋予播放用途 `USAGE_MEDIA` / `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` / `USAGE_NOTIFICATION_RINGTONE` / `USAGE_VOICE_COMMUNICATION`；导航播报真正发声时由应用直接把音乐音轨音量压到 **0.3**，结束约 0.45s 恢复 **1.0**（不依赖车机 `audio_policy` 也能压低，不会打断音乐）。普通消息弹出通知不被混入车机声道。
+- **OPPO / 一加 Car+ 用户前置条件（重要）**：手机端 Car+ 会按「音量调节方式」决定要不要单独推送地图导航流。请在投屏页 Car+ 设置里打开「**声音与小布助手 → 声音音量调节方式 → 单独调节**」（并允许播报时压低音乐），然后断开重连一次；若保持「统一调节」，Car+ 在手机上就把导航混进音乐流推下来，车机端无法拆开。小米 CarWith / vivo Jovi InCar 是否有同类开关待真机确认。
+- **自定义声道**：「**设置 → 声道设置**」里可为音乐 / 导航 / 通知 / 电话各自改选 **1～20 号**老式流类型声道（编号同 HiCar / DiPlay，适配使用私有声道号的车机），也可关闭「启用多声道分离」退回旧行为。
+- 协议帧格式、`AudioPlayerMgr` 焦点行为与 Car+ 发送端 `AudioPolicy` 多路抓音逆向分析见 [docs/CarLink多声道分离与Car+协议分析.md](docs/CarLink多声道分离与Car+协议分析.md)。
 
 ### CarLife（有线 + 无线均已实车跑通）
 
@@ -154,6 +161,7 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 ### 有画面没声音
 
 - 音乐流需要系统音频焦点；若焦点被其他应用占用，可先暂停其他音源再重连。
+- **CarLink 导航和音乐分不开 / 播报不压低**：OPPO / 一加 Car+ 先检查手机投屏设置「声音与小布助手 → 声音音量调节方式」是否为「单独调节」（改后需断开重连），并看 QPlay CarLink 日志有没有 `声轨就绪 type=STREAM_TTS` 与 `软压低` 行；详见上方「CarLink 多声道分离」与 `docs/CarLink多声道分离与Car+协议分析.md`。
 - CarLife 三路音频（音乐 / 导航播报 / 语音助手）与蓝牙输出的关系见 [docs/CarLife连接说明.md](docs/CarLife连接说明.md)。
 
 ### CarLife 连上后很快断开 / 方向盘按键没反应
@@ -179,6 +187,7 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 - [更新日志](CHANGELOG.md) · [逐版完整变更](source/CHANGELOG-zh.md) · [早期版本说明](docs/releases/)
 - [参与贡献与 README 维护约定](CONTRIBUTING.md)
 - [低端车机适配说明](docs/低端车机适配说明.md) · [CarLife 连接说明](docs/CarLife连接说明.md) · [HiCar 集成方案](docs/HiCar集成方案.md)
+- [CarLink 多声道分离与 Car+ 协议分析](docs/CarLink多声道分离与Car+协议分析.md)
 - [编译约定](docs/编译约定.md) · [发版流程](docs/发版流程.md) · [项目交接](HANDOFF.md)
 
 ---
@@ -204,6 +213,7 @@ QPlay 的目标是「一台 Android 6.0 以上的车机，装一个 APK 就能�
 - HiCar 二维码与连接码内嵌首页，车机热点 / 频段 / 蓝牙地址在「设置 → HiCar」里配置并持久化。
 - CarPlay 可复用车机热点，没有 Wi-Fi Direct 的老车机也能连 iPhone。
 - 分辨率 2K / 1080p / 720p、帧率 30 / 60、编码 H.264 / H.265 快捷切换；无线默认 2.4G 优先（可按需开 5 GHz）。
+- CarLink 默认多声道分离：音乐 / 导航 / 铃声 / 电话分轨播放，导航播报自动压低音乐音轨，声道号可在「设置 → 声道设置」按车机自定义（1～20 号）。
 - 反向触控（UIBC）、方向盘按键转发、音频回传（含抖动缓冲）；针对 CAN 方控车型（如奇瑞微车流 ROM）内置 CAN 桥，系统层吞掉方控键时也能转发到投屏协议。
 - 车载热点与 Wi-Fi 直连严格互斥：AP 档只按热点广播，不再发起任何 Wi-Fi Direct 动作。
 - 旋转跟随协商画布：竖屏内容竖屏显示、横屏内容横屏显示，不再挤压变形；转屏自动重建会话让手机按新方向编码。

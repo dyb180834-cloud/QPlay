@@ -372,6 +372,16 @@
                         android:textSize="14.5sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
+                <!-- 建网方式前提提示（2026-12-30 用户要求）：WLAN 直连给前提条件，车载热点给热点使用指南。 -->
+                <TextView
+                    android:id="@+id/carlink_mode_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/da_muted"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
                 <!-- 部分车机 Wi-Fi Direct 建不起数据链路（10008）：直连连不上时引导改车载热点。 -->
                 <TextView
                     android:id="@+id/carlink_p2p_fail_notice"
@@ -475,6 +485,16 @@
                         android:layout_height="42dp"
                         android:layout_weight="1"
                         android:text="@string/cast_res_720"
+                        android:textAllCaps="false"
+                        android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/cast_resolution_custom"
+                        style="@style/QpSegButton"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:text="@string/cast_res_custom"
                         android:textAllCaps="false"
                         android:textSize="15sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>

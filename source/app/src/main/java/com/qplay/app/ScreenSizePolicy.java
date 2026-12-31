@@ -51,6 +51,30 @@ public final class ScreenSizePolicy {
         return new int[]{rawW, rawH};
     }
 
+    /** 自定义投屏画布的最小边长（再小手机端编码器/UI 都没法用）。 */
+    public static final int CUSTOM_MIN = 320;
+    /** 自定义投屏画布的最大边长（与 2K/4K 档同量级，避免误填超大值把手机编码器压垮）。 */
+    public static final int CUSTOM_MAX = 3840;
+
+    /**
+     * 「自定义投屏分辨率」的校验与归一（宽 × 高）。
+     *
+     * <p>只作用于报给 ICCOA SDK 的协商画布（{@code UCarConfig}），<b>不影响应用自身界面</b>
+     * （QPlay 的启动页/首页按系统窗口尺寸渲染，与本值无关）。
+     *
+     * <p>规则：宽高都必须在 {@link #CUSTOM_MIN}..{@link #CUSTOM_MAX} 之间；编码器不吃奇数，
+     * 向下取偶（至少 2）。顺序原样保留 —— 用户填 1920×720 就是横屏画布 1920×720，填 720×1920
+     * 就是竖屏画布，不再走 {@link #reported} 的方向归一（自定义就是显式指定）。
+     *
+     * @return {@code int[]{w, h}}；任一边不在范围内返回 {@code {0, 0}}（调用方回退到档位逻辑）
+     */
+    public static int[] customCanvas(int w, int h) {
+        if (w < CUSTOM_MIN || w > CUSTOM_MAX || h < CUSTOM_MIN || h > CUSTOM_MAX) {
+            return new int[]{0, 0};
+        }
+        return new int[]{(w / 2) * 2, (h / 2) * 2};
+    }
+
     /**
      * 「这次连接要不要重新协商画布」的纯判定 —— 重连时拿「现在量到的画布」与「SDK 初始化时
      * 灌进 {@code UCarConfig} 的那份」比一比。

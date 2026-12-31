@@ -51,6 +51,7 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
         }
         mapOf(
             R.id.da_connection_setup to R.id.connectionSetupFragment,
+            R.id.da_audio_channels to R.id.audioChannelSettingsFragment,
             // 设备信息单独拎出来放在「连接设置」正下方（2026-12-02 用户要求），
             // 不再藏在「显示与性能」→ 完整列表 → 滚到底部的「信息」分类里。
             R.id.da_device_info to R.id.deviceInfoFragment,

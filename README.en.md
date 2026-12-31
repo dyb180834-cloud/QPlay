@@ -45,7 +45,7 @@ The home screen order is **CarLink / CarLife / HiCar / CarPlay**, with only the 
 
 | Link | Phone side | Transport | Status |
 |------|------------|-----------|--------|
-| **CarLink** (ICCOA) | Xiaomi CarWith, OPPO Car+, vivo Jovi InCar, … | Wireless (Wi-Fi Direct / car hotspot), USB wired | Stable |
+| **CarLink** (ICCOA) | Xiaomi CarWith, OPPO Car+, vivo Jovi InCar, … | Wireless (Wi-Fi Direct / car hotspot), USB wired | Stable; multi-channel audio separation (music / navigation / ring / call tracks and ducking) verified on a real phone-head-unit setup |
 | **CarLife** | Baidu CarLife+, OPPO Car+, … | USB wired (AOA); wireless (Bluetooth paired + same LAN) | Stable: wired verified on a real car (2026-12-18) and wireless verified on a real car (2026-12-29) — video, audio, touch, steering-wheel keys, auto-connect and rotation reconnect |
 | **HiCar** | Huawei / Honor phones | Wireless (car hotspot / local hotspot), USB wired | Stable (wireless validated on a Mate 60 Pro, HarmonyOS 4.2) |
 | **CarPlay** | iPhone | Wireless (Wi-Fi Direct + AirPlay + MFi / reuse car hotspot), USB | Stable |
@@ -94,6 +94,13 @@ QPlay is released under **AGPL-3.0**. Derivatives must keep the license, keep at
 - OPPO Car+ supports Wi-Fi Direct only.
 - The car-hotspot mode suits phones that join it automatically after pairing. You turn the hotspot on in the car's system settings; QPlay only passes the hotspot name/password to the phone. Enter both under Connection setup (saved on confirm). A mismatch shows "incorrect password" on the phone; leaving them empty means the phone cannot join automatically.
 - USB is the most stable and lowest-latency path: plug in to connect, unplug to return to standby.
+
+#### CarLink multi-channel audio separation (on by default, verified in 0.9.26)
+
+- **Separate tracks and software ducking by default**: QPlay creates independent `AudioTrack` instances per ICCOA `AudioType` with distinct playback usages — music `USAGE_MEDIA`, navigation `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`, ringtone `USAGE_NOTIFICATION_RINGTONE`, calls `USAGE_VOICE_COMMUNICATION` (and notification `USAGE_NOTIFICATION`, assistant `USAGE_ASSISTANT`). While navigation speech is actually playing, QPlay directly scales the music track's volume down to **0.3** and restores **1.0** about 0.45s after speech ends — no dependency on the head unit's `audio_policy` and no music interruption. Ordinary toast/notification sounds are not mixed into the head-unit streams.
+- **Prerequisite for OPPO / OnePlus Car+**: Car+ decides on the phone whether to stream navigation separately. On the phone's Car+ projection settings open **Sound & XiaoBu Assistant → Volume adjustment mode** and choose **Separate adjustment** (and allow music ducking during navigation), then disconnect and reconnect once. With "Unified adjustment", Car+ mixes navigation into the music stream on the phone before sending, which cannot be un-mixed on the head unit. Equivalent switches for Xiaomi CarWith / vivo Jovi InCar are still to be verified.
+- **Custom channel numbers**: under **Settings → Audio channels** you can override each music / navigation / notification / call track to a specific legacy stream number **1–20** (same numbering as HiCar / DiPlay, for head units with vendor-private channels), or turn "Separate audio channels" off to fall back to the legacy behavior.
+- Protocol framing, `AudioPlayerMgr` focus behavior and Car+ sender-side `AudioPolicy` multi-track capture analysis (in Chinese): [docs/CarLink多声道分离与Car+协议分析.md](docs/CarLink多声道分离与Car+协议分析.md).
 
 ### CarLife (both wired and wireless verified on a real car)
 
@@ -178,6 +185,7 @@ Troubleshoot by symptom, starting with the most likely causes:
 - [Changelog](CHANGELOG.md) · [Full version-by-version history](source/CHANGELOG-zh.md) · [Earlier release notes](docs/releases/)
 - [Contributing & README maintenance policy](CONTRIBUTING.md)
 - [Low-end head-unit adaptation](docs/低端车机适配说明.md) · [CarLife connection guide](docs/CarLife连接说明.md) · [HiCar integration](docs/HiCar集成方案.md) (Chinese)
+- [CarLink multi-channel audio separation and Car+ protocol analysis](docs/CarLink多声道分离与Car+协议分析.md) (Chinese)
 - [Build conventions](docs/编译约定.md) · [Release process](docs/发版流程.md) · [Handoff notes](HANDOFF.md) (Chinese)
 
 ---
@@ -203,6 +211,7 @@ Using an Android phone or tablet as a head unit works the same way. **A minimal 
 - HiCar QR code and PIN embedded in the home panel; car hotspot, band and head-unit Bluetooth address configured and persisted under Settings → HiCar.
 - CarPlay can reuse the car hotspot, so older head units without Wi-Fi Direct can still connect an iPhone.
 - 2K / 1080p / 720p, 30 / 60 fps and H.264 / H.265 quick toggles; wireless defaults to 2.4 GHz first (5 GHz opt-in).
+- CarLink multi-channel audio separation by default: music / navigation / ringtone / call tracks with software ducking on navigation prompts; custom channel numbers (1–20) under Settings → Audio channels.
 - Reverse touch (UIBC), steering-wheel key forwarding, audio return with a jitter buffer; for CAN-based steering wheels (e.g. Chery "wecarflow" ROMs) a built-in CAN bridge forwards keys even when the system consumes them before Android.
 - Car hotspot and Wi-Fi Direct are strictly exclusive: AP mode never issues any Wi-Fi Direct action.
 - Rotation follows the negotiated canvas: portrait stays portrait, landscape stays landscape, no stretching; rotating restarts the session so the phone re-encodes.

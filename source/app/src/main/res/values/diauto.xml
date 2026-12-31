@@ -97,8 +97,69 @@
     <string name="cast_res_2k">2K</string>
     <string name="cast_res_1080">1080p</string>
     <string name="cast_res_720">720p</string>
+    <string name="cast_res_custom">Custom</string>
+    <string name="cast_res_custom_title">Custom cast resolution</string>
+    <string name="cast_res_custom_hint">Width × height (320–3840, even). Affects the cast canvas only, not the QPlay UI; takes effect on reconnect.</string>
+    <string name="cast_res_custom_width">Width</string>
+    <string name="cast_res_custom_height">Height</string>
+    <string name="cast_res_custom_ok">OK</string>
+    <string name="cast_res_custom_invalid">Enter width and height between %1$d and %2$d (even values)</string>
+    <string name="cast_res_custom_changed">Custom resolution saved — reconnect to apply.</string>
+    <string name="cast_res_custom_value">Custom (%1$d×%2$d)</string>
+
+    <!-- Audio channel separation settings (default separated per protocol, 1-20 legacy stream numbers) -->
+    <string name="audio_channel_settings">Audio channels</string>
+    <string name="audio_ch_card_desc">Navigation, music, notification and call channels separated by default; configurable per car</string>
+    <string name="audio_ch_top_hint">By default each protocol already routes navigation and music to separate audio tracks and usages. In Auto mode QPlay creates tracks with standard Android usages (media / navigation guidance / notification / voice call). If your head unit maps audio to vendor-specific stream numbers, pick 1–20 here (same numbering as HiCar / DiPlay: 3=media, 5=notification, 2=ring). Channel numbers apply on next connection; the ducking toggle takes effect immediately.</string>
+    <string name="audio_ch_carlink_header">CarLink (ICCOA)</string>
+    <string name="audio_ch_sep_enable">Separate audio channels</string>
+    <string name="audio_ch_sep_enable_desc">On by default: music, navigation, notification and calls get separate AudioTracks and playback usages. Turning off restores the legacy behavior.</string>
+    <string name="audio_ch_music_stream">Music channel</string>
+    <string name="audio_ch_nav_stream">Navigation channel</string>
+    <string name="audio_ch_notice_stream">Notification channel</string>
+    <string name="audio_ch_call_stream">Call channel</string>
+    <string name="audio_ch_stream_auto_media">Auto (media usage)</string>
+    <string name="audio_ch_stream_auto_nav">Auto (navigation guidance usage)</string>
+    <string name="audio_ch_stream_auto_notice">Auto (notification usage)</string>
+    <string name="audio_ch_stream_auto_call">Auto (voice call usage)</string>
+    <string name="audio_ch_stream_item">Channel %1$d (%2$s)</string>
+    <string name="audio_ch_custom_num_desc">Channels 1–20 use legacy stream numbers and take effect on next connection.</string>
+    <string name="carlink_channels_saved_next_connect">Saved: channel numbers apply on next connection; ducking toggle applies immediately.</string>
+    <string name="audio_ch_duck_enable">Duck music during navigation prompts (software)</string>
+    <string name="audio_ch_duck_enable_desc">On by default: while navigation TTS audio is actually playing, the music AudioTrack volume is set to 0.3 (restored to 1.0 after 0.45s of silence). Works even if the car\'s audio policy does not duck.</string>
+    <string name="audio_ch_hicar_header">HiCar</string>
+    <string name="audio_ch_hicar_multibus">HiCar multi-bus declaration</string>
+    <string name="audio_ch_hicar_multibus_desc">On by default: declares a separate navigation audio bus to the phone; turn off to mix everything into media. Synced with the Home → HiCar tab.</string>
+    <string name="audio_ch_carlife_header">CarLife (CarLife+)</string>
+    <string name="audio_ch_carlife_note">CarLife pushes three separate audio channels over separate sockets. QPlay already plays them on three independent AudioTracks by default: music (USAGE_MEDIA), navigation TTS (USAGE_ASSISTANCE_NAVIGATION_GUIDANCE), and voice assistant (USAGE_ASSISTANT, falling back to media below Android 8.0). They are separated out of the box.</string>
+    <string name="audio_ch_carplay_header">CarPlay</string>
+    <string name="audio_ch_carplay_note">CarPlay creates separate AudioTracks by stream role and maps them to USAGE_MEDIA (music), USAGE_ASSISTANCE_NAVIGATION_GUIDANCE (navigation/alerts), USAGE_VOICE_COMMUNICATION (calls) and USAGE_ASSISTANT (Siri). Separated by default.</string>
+    <string-array name="audio_ch_stream_names">
+        <item>Auto</item>
+        <item>system</item>
+        <item>ring</item>
+        <item>media</item>
+        <item>alarm</item>
+        <item>notification</item>
+        <item>BT call</item>
+        <item>system enforced</item>
+        <item>DTMF</item>
+        <item>TTS</item>
+        <item>accessibility</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+        <item>vendor custom</item>
+    </string-array>
     <!-- 部分车机 Wi-Fi Direct 建不起数据链路（10008）：直连失败引导改车载热点（2026-12-17 用户要求）。 -->
     <string name="carlink_p2p_fail_notice">If WLAN Direct fails to connect, switch to Car Hotspot mode.</string>
+    <string name="carlink_p2p_hint">Turn on the head unit Wi-Fi and turn off the car hotspot; turn on phone Wi-Fi and turn off the phone hotspot; pair the head unit and phone over Bluetooth.</string>
     <string name="cast_res_changed">Resolution changed — reconnect to apply.</string>
     <!-- 热点控制工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
 

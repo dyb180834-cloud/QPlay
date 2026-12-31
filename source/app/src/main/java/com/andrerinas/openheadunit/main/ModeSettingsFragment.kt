@@ -66,12 +66,25 @@ class ModeSettingsFragment : Fragment(R.layout.fragment_mode_settings) {
             }
             refreshCarLinkSettings(root)
         }
-        // 分辨率（2K / 1080p / 720p）：点击循环切档，改档需重连生效。
+        // 分辨率（2K / 1080p / 720p / 自定义）：点击循环切档，改档需重连生效。
         root.findViewById<View>(R.id.mode_carlink_resolution).setOnClickListener {
             val next = when (app.settings.castResolution) {
                 0 -> 1
                 1 -> 2
+                2 -> 3
                 else -> 0
+            }
+            if (next == 3) {
+                // 自定义档：弹宽高输入，保存成功才切档（只影响投屏画布，不影响应用界面）。
+                CastResolutionCustomDialog.show(
+                    requireContext(), app.settings,
+                    onApplied = { _, _ ->
+                        runCatching { app.icocaBridge.reinitForResolution() }
+                        refreshCarLinkSettings(root)
+                    },
+                    onDismiss = { refreshCarLinkSettings(root) }
+                )
+                return@setOnClickListener
             }
             if (app.settings.castResolution == next) return@setOnClickListener
             app.settings.castResolution = next
@@ -103,11 +116,12 @@ class ModeSettingsFragment : Fragment(R.layout.fragment_mode_settings) {
         root.findViewById<TextView>(R.id.mode_carlink_transport_value).text =
             getString(if (settings.usbLinkPreferred) R.string.link_mode_usb else R.string.link_mode_wireless)
         root.findViewById<TextView>(R.id.mode_carlink_resolution_value).text =
-            getString(when (settings.castResolution) {
-                1 -> R.string.cast_res_1080
-                2 -> R.string.cast_res_720
-                else -> R.string.cast_res_2k
-            })
+            when (settings.castResolution) {
+                1 -> getString(R.string.cast_res_1080)
+                2 -> getString(R.string.cast_res_720)
+                3 -> getString(R.string.cast_res_custom_value, settings.castCustomWidth, settings.castCustomHeight)
+                else -> getString(R.string.cast_res_2k)
+            }
         root.findViewById<TextView>(R.id.mode_carlink_fps_value).text =
             getString(if (settings.castFps == 60) R.string.cast_fps_60 else R.string.cast_fps_30)
         root.findViewById<TextView>(R.id.mode_carlink_auto_resume_value).text =

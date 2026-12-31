@@ -141,6 +141,16 @@ object DeviceInfoReport {
         line("package", app.packageName)
         line("buildType", if (com.andrerinas.openheadunit.BuildConfig.DEBUG) "debug" else "release")
         line("profile", DeviceProfiles.currentLabel(app))
+        // 投屏画布档（只影响报给 SDK 的协商画布，不影响应用界面）：分诊「画面被拉伸」先看这行。
+        line("castRes", try {
+            val s = Settings(app)
+            when (s.castResolution) {
+                1 -> "1080p（长边 1920）"
+                2 -> "720p（长边 1280）"
+                3 -> "自定义 ${s.castCustomWidth}x${s.castCustomHeight}（仅投屏画布）"
+                else -> "2K（长边 2560）"
+            }
+        } catch (t: Throwable) { "? ($t)" })
         line(
             "adbPort",
             AdbPort.resolveOrNull()?.toString()
