@@ -45,7 +45,7 @@ class GiteeHtmlSourceTest {
             release?.apkUrl
         )
         assertEquals(
-            "https://gitee.com/deku772/QPlay/raw/master/releases/MiAuto-0.1.10.1.apk.sha256",
+            "https://gitee.com/deku772/QPlay/releases/download/v0.1.10.1/MiAuto-0.1.10.1.apk.sha256",
             release?.sha256Url
         )
     }

@@ -32,7 +32,7 @@ public class CarLinkAudioChannelPolicyTest {
         assertEquals("1_1_2", music);
         assertEquals("3_12_1", spec(6).focusKey());
         assertEquals("3_5_4", spec(5).focusKey());
-        assertEquals("2_2_1", spec(2).focusKey());
+        assertEquals("2_2_4", spec(2).focusKey());
     }
 
     @Test
@@ -93,9 +93,14 @@ public class CarLinkAudioChannelPolicyTest {
             assertEquals(6, s.channelNumber);
             assertFalse(s.playbackUsage == 2 && s.playbackContentType == 1);
         }
-        // 电话槽位则允许
-        CarLinkAudioChannelPolicy.Spec call = CarLinkAudioChannelPolicy.specFor(2, cfg);
-        assertTrue(call.playbackUsage == 2 && call.playbackContentType == 1);
+        // 电话槽位为保 AEC 共享会话，忽略自定义 1～20 号换轨：恒播放 (2,1)、channelNumber=0、焦点 (2,2,4)
+        for (int ct : new int[]{1, 2}) {
+            CarLinkAudioChannelPolicy.Spec call = CarLinkAudioChannelPolicy.specFor(ct, cfg);
+            assertTrue(call.playbackUsage == 2 && call.playbackContentType == 1);
+            assertEquals(0, call.channelNumber);
+            assertFalse(call.isCustomChannel());
+            assertEquals("2_2_4", call.focusKey());
+        }
     }
 
     @Test

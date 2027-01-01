@@ -283,6 +283,8 @@ If QPlay helped you, you can support it from the About screen. Every donor's nam
 - 2024 (2026-12-11)
 - 深蓝 (2026-12-18, 30 元)
 - 稀饭.exe (2026-12-19, 10 元)
+- Xxiner (2026-12-25, 5 元)
+- 鑫森 (2026-12-26, 3 元)
 - 眼里没水 (2026-12-27, 1 元)
 - KK（休假版） (2026-12-29, 1 元)
 

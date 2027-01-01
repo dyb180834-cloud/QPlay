@@ -59,10 +59,16 @@ public final class CarLinkAudioChannelController {
     private Field mHandlerField;
     private Field pcmThreadField;   // AudioPlayerV2.mPcmPlayThread
     private Field trackField;       // AudioPlayerV2.PlayThread.mTrack
+    private Field maxBufLenField;   // AudioPlayerV2.PlayThread.mMaxBufferingLen
 
     private AudioTrack lastMusicTrack;
     private float lastSetVolume = Float.NaN;
     private TrackingMap installedMap;
+
+    private final java.util.List<Runnable> fadeTasks = new java.util.ArrayList<>();
+    private java.lang.reflect.Method queueGetter;
+    private java.lang.reflect.Method remainGetter;
+    private long lastBacklogLogAt;
 
 
     /**
@@ -167,7 +173,10 @@ public final class CarLinkAudioChannelController {
         try {
             if (mgrObj != null && mHandlerField != null) {
                 Object h = mHandlerField.get(mgrObj);
-                if (h instanceof Handler) ((Handler) h).removeCallbacks(duckTask);
+                if (h instanceof Handler) {
+                    ((Handler) h).removeCallbacks(duckTask);
+                    cancelFades((Handler) h);
+                }
             }
         } catch (Throwable ignored) {
         }
@@ -261,20 +270,75 @@ public final class CarLinkAudioChannelController {
             }
             if (target != null) {
                 float v = target.floatValue();
-                if (setTrackVolumeQuiet(musicTrack, v)) {
-                    boolean prevDucked = !Float.isNaN(lastSetVolume) && lastSetVolume < 1.0f;
-                    if (Float.isNaN(lastSetVolume) || lastSetVolume != v) {
-                        lastSetVolume = v;
-                        if (v < 1.0f) {
-                            log("软压低：导航播报发声中，音乐轨音量压至 ×" + v);
-                        } else if (prevDucked) {
-                            log("软压低恢复：播报结束，音乐轨音量恢复 1.0");
-                        }
+                if (Float.isNaN(lastSetVolume) || lastSetVolume != v) {
+                    // 渐变 3 步（60ms/步）：硬切音量在导航播报起止时是可闻的「咯噔」，渐变抹平。
+                    fadeTrackVolume(v);
+                    float prevDucked = Float.isNaN(lastSetVolume) ? 1.0f : lastSetVolume;
+                    lastSetVolume = v;
+                    if (v < 1.0f && prevDucked >= 1.0f) {
+                        log("软压低：导航播报发声中，音乐轨音量渐变至 ×" + v);
+                    } else if (v >= 1.0f && prevDucked < 1.0f) {
+                        log("软压低恢复：播报结束，音乐轨音量渐变回 1.0");
                     }
                 }
             }
+            // 音乐槽积压诊断：>1.2s 每 2s 记一条，贴近 SDK 2s 丢弃线时标注（跳秒预警）
+            logMusicBacklog(musicPlayer, musicTrack);
         } catch (Throwable t) {
             // 轮询自身绝不影响音频线程
+        }
+    }
+
+    /** 目标音量变化时 3 步渐变到目标值；新渐变会取消上一个未完成的。 */
+    private void fadeTrackVolume(float to) {
+        Handler h = currentSdkHandler();
+        if (h == null) {
+            // 拿不到线程就退回硬切
+            AudioTrack t = lastMusicTrack;
+            if (t != null) setTrackVolumeQuiet(t, to);
+            return;
+        }
+        cancelFades(h);
+        float from = Float.isNaN(lastSetVolume) ? 1.0f : lastSetVolume;
+        for (int i = 1; i <= 3; i++) {
+            final float v = from + (to - from) * i / 3f;
+            final AudioTrack t = lastMusicTrack;
+            if (t == null) return;
+            Runnable r = new Runnable() {
+                @Override public void run() { setTrackVolumeQuiet(t, v); }
+            };
+            fadeTasks.add(r);
+            h.postDelayed(r, i * 60L);
+        }
+    }
+
+    private void cancelFades(Handler h) {
+        for (Runnable r : fadeTasks) h.removeCallbacks(r);
+        fadeTasks.clear();
+    }
+
+    /**
+     * 音乐槽 PCM 队列积压诊断：&gt;1.2s 时每 2s 记一条（正常应稳定在缓冲目标附近）。
+     * 贴近 2s 丢弃线时明确标注——SDK 对超 2s 的积压会 clearData() 整段丢弃（跳秒）。
+     */
+    private void logMusicBacklog(Object musicPlayer, AudioTrack track) {
+        long now = SystemClock.uptimeMillis();
+        if (musicPlayer == null || now - lastBacklogLogAt < 2000L) return;
+        try {
+            if (queueGetter == null) queueGetter = musicPlayer.getClass().getMethod("getInputBufferQueue");
+            Object q = queueGetter.invoke(musicPlayer);
+            if (q == null) return;
+            if (remainGetter == null) remainGetter = q.getClass().getMethod("getDataRemaining");
+            int remain = (Integer) remainGetter.invoke(q);
+            if (remain <= 0) return;
+            int bps = track.getSampleRate() * (track.getChannelCount() <= 1 ? 1 : 2) * 2;
+            if (bps <= 0) return;
+            long ms = remain * 1000L / bps;
+            if (ms < 1200L) return;
+            lastBacklogLogAt = now;
+            log("音乐队列积压 " + ms + "ms / " + remain + "B"
+                    + (ms >= 1900L ? " —— 贴近 SDK 2s 丢弃线，可能跳秒" : ""));
+        } catch (Throwable ignored) {
         }
     }
 
@@ -321,6 +385,7 @@ public final class CarLinkAudioChannelController {
                     }
                     // 写回 PlayThread.mTrack（同时 Player 自己持有的 mTrack 字段名一致）
                     trackField.set(pcmThreadField.get(value), legacy);
+                    raiseBufferingCap(pcmThreadField.get(value));
                     if (wasPlaying) {
                         try { legacy.play(); } catch (Throwable ignored) { }
                     }
@@ -339,6 +404,32 @@ public final class CarLinkAudioChannelController {
             }
         } catch (Throwable t) {
             log("! 声轨处理异常（不影响 SDK 播放）: " + t);
+        }
+    }
+
+    /**
+     * 放宽 SDK 缓冲目标上限（{@code PlayThread.mMaxBufferingLen}，默认 600ms）到 2000ms。
+     *
+     * <h3>机理（icar-sdk.dex 字节码已核对）</h3>
+     * SDK 播放线程主循环：积压 &gt; 快放阈值（2×目标缓冲）时以 1.2× 快放并请求手机加大缓冲，
+     * 但该请求被 600ms 上限封顶、永远无效 → 积压追不平，快放永不解除；积压一旦波动超过
+     * 2 秒（{@code bytesPerSecond*2}）即触发 {@code mPcmQueue.clearData()} 整段丢弃
+     * （EasyLog "discard call remain data"）——音乐直接跳秒，即用户感知的「停顿感」。
+     * 放宽上限后缓冲目标可增长吸收积压（每轮 +step），播放回到 1.0×，跳秒消失。
+     * 代价：音乐槽多约 1 秒延迟（连续流可接受；换轨后本就是低延迟敏感度最低的一路）。
+     */
+    private void raiseBufferingCap(Object playThread) {
+        try {
+            if (playThread == null) return;
+            if (maxBufLenField == null) {
+                maxBufLenField = playThread.getClass().getDeclaredField("mMaxBufferingLen");
+                maxBufLenField.setAccessible(true);
+            }
+            int old = maxBufLenField.getInt(playThread);
+            maxBufLenField.setInt(playThread, 2000);
+            log("多声道缓冲上限 " + old + "ms → 2000ms（吸收连接初期积压，消除跳秒）");
+        } catch (Throwable t) {
+            log("! 放宽缓冲上限失败（保留 SDK 默认行为）: " + t);
         }
     }
 

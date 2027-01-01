@@ -11,11 +11,19 @@ package com.qplay.app.update
  *   `https://gitee.com/guo-zhc/MiAuto/releases/download/v0.1.10.1/MiAuto-0.1.10.1.apk`
  * @property sha256Url raw 校验文件链接，形如
  *   `https://gitee.com/guo-zhc/MiAuto/raw/master/releases/MiAuto-0.1.10.1.apk.sha256`
+ * @property sha256 更新清单内联的校验值（64 位 hex）；非空时优先于 [sha256Url]，
+ *   下载后不再额外请求 .sha256 文件（清单渠道 0.9.28 起）
+ * @property certificateSha256 更新清单登记的发布签名证书 SHA-256（小写 hex）；
+ *   只用于清单匹配与日志，安装前仍由 `SignatureCheck` 复核 APK 实际证书
+ * @property versionCode 更新清单登记的 versionCode（仅记录/日志用，比较仍走 versionName）
  */
 data class RemoteRelease(
     val versionName: String,
     val apkUrl: String,
-    val sha256Url: String
+    val sha256Url: String,
+    val sha256: String? = null,
+    val certificateSha256: String? = null,
+    val versionCode: Int? = null
 )
 
 /**

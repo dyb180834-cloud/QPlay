@@ -276,6 +276,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (com.qplay.app.floating.ProjectionExit.backToDesktop(this@IcocaProjectionActivity)) return
+                dismissedByUser = true
                 AppLog.i("ICCOA projection: back pressed — QPlay home (activity kept)")
                 // 本页独占任务（见清单），因此只是被 stop：实例、Surface 与解码器都留着，回来即恢复。
                 OwnScreenStart.start(
@@ -390,6 +391,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
         super.onStart()
         AppLog.i("ICCOA projection: onStart ${Integer.toHexString(System.identityHashCode(this))}")
         isForeground = true
+        dismissedByUser = false
         // 回来先拿最后一帧占位：Surface 重建后内容是空白的，解码器要等手机推来下一个可解码帧才出画。
         val hasPlaceholder = showLastFramePlaceholder()
         // 「手机回桌面」那条路刻意退回文字遮罩：手机停在自己的 launcher 上几乎不出帧，
@@ -610,11 +612,31 @@ class IcocaProjectionActivity : AppCompatActivity() {
 
     override fun onStop() {
         isForeground = false
+        maybeCompleteGestureMinimize()
         // 页面不可见即撤掉占位图并断引用：会话可能在后台结束并 recycle 那张位图。
         hideLastFramePlaceholder(fade = false)
         // 投屏页的透明 system bar 只在本页可见期间有效，回桌面要还原成皮肤色。
         restoreSystemBarColors()
         super.onStop()
+    }
+
+    /**
+     * ROM 的「下滑」= 系统级 moveTaskToBack（最小化当前任务），不经过 BACK 回调——投屏任务
+     * 在独立 affinity 里，最小化后露出的是下面的 QPlay 主任务（启动页）。识别「非用户退出的
+     * 最小化」（会话还连着 + 不是主动返回 + 屏幕亮着）：先置 dismissedByUser 抑制误重开，
+     * 再在「投屏下滑直达桌面」开着时补发 HOME 直接落桌面。灭屏的 onStop 不算。
+     */
+    private fun maybeCompleteGestureMinimize() {
+        val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        val gestureMinimize = !isFinishing &&
+            bridge.state.value.phase == IcocaBridge.Phase.Connected &&
+            !dismissedByUser &&
+            pm.isInteractive
+        if (!gestureMinimize) return
+        dismissedByUser = true
+        AppLog.i("ICCOA projection: ROM 下滑最小化（非用户退出）→ 抑制误重开")
+        if (com.qplay.app.floating.ProjectionExit.backToDesktop(this)) return
+        AppLog.i("ICCOA projection: 直达桌面未开 → 停在 QPlay 首页（原行为）")
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -757,6 +779,13 @@ class IcocaProjectionActivity : AppCompatActivity() {
         @Volatile
         var isForeground: Boolean = false
             private set
+
+        /**
+         * 用户主动退出投屏页（返回键且未直达桌面）置位，onStart 清零。
+         * ROM 下滑最小化不算「用户退出」，据此区分「回启动页」是主动还是被动。
+         */
+        @Volatile
+        var dismissedByUser: Boolean = false
 
         /** surfaceChanged 没来时的兜底绑定延时。 */
         private const val SURFACE_BIND_FALLBACK_MS = 1_500L

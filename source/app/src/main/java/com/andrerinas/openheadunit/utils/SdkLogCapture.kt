@@ -113,7 +113,7 @@ object SdkLogCapture {
             // AOAHostSetup 的 USB 设备计数：没有手机连接时每 1.5 秒一条（实测 40 行/分钟），
             // 是「USB 口上挂着几台设备」的空转日志，对 ICCOA 投屏毫无判读价值。
             // 限定 AOA tag：Wi-Fi P2P 侧的 peer/device count 是建组证据，不能一起抑制。
-            tag.contains("AOAHostSetup") && msg.contains("device count") -> NoiseKind.HOST_SETUP
+            tag.contains("AOAHostSetup") -> NoiseKind.HOST_SETUP
             // CarVerifier 每次重播都读一遍证书（3 条：路径无效提示 + 两个 reader 名），
             // 读成功时这三条毫无信息量；真正该看的「证书校验失败」不含这些字样、会正常入表。
             msg.contains("ccd file path is invalid") || msg.contains("getDataReader") ||
@@ -243,7 +243,8 @@ object SdkLogCapture {
         val p = try {
             // 不带 filterspec：app 只能看到本 UID 的日志，所以「全量」实际上就是「我们自己的进程」，
             // 量级可控；换来的是前缀猜错时依然不会静默（见 isSdkTag 与扫描统计）。
-            ProcessBuilder("logcat", "-v", "threadtime").redirectErrorStream(true).start()
+            // 显式带 *:V：覆盖 ROM persist.log.tag（例如车机默认压成 E）对子进程 logcat 默认级别的影响。
+            ProcessBuilder("logcat", "-v", "threadtime", "*:V").redirectErrorStream(true).start()
         } catch (t: Throwable) {
             AppLog.w("! SDK 日志采集启动失败（报表将只有应用侧日志）: ${t.javaClass.simpleName}: ${t.message}")
             return
@@ -297,6 +298,8 @@ object SdkLogCapture {
         }
     }
 
+    private val fullDebug: Boolean = com.andrerinas.openheadunit.BuildConfig.DEBUG
+
     private fun accept(raw: String) {
         val m = LINE.matchEntire(raw) ?: return
         val tag = m.groupValues[2]
@@ -306,6 +309,20 @@ object SdkLogCapture {
             if (seenTags.size < MAX_SEEN_TAGS || seenTags.containsKey(tag)) {
                 seenTags[tag] = (seenTags[tag] ?: 0) + 1
             }
+        }
+        if (fullDebug) {
+            // debug 版全量模式：不按 isSdkTag 白名单漏 tag、不做 noiseKind 降噪、不聚合不限制每秒行数，
+            // 逐条原文写进 DiagnosticJournal（OPENHU 由 AppLog 自己写，跳过避免一行两遍）。
+            if (tag == AppLog.TAG || tag.contains("AOAHostSetup")) return
+            val fullMsg = m.groupValues[3].trim()
+            if (fullMsg.isEmpty()) return
+            synchronized(lock) { scanHits++ }
+            AppLog.i("SDK $tag: $fullMsg")
+            if (!firstLineSeen) {
+                firstLineSeen = true
+                AppLog.i("✓ SDK 日志采集已接入（debug 全量模式，首个 tag=$tag）")
+            }
+            return
         }
         if (!isSdkTag(tag)) {
             // 我们自己的 OPENHU 行已经在诊断日志里了，再收一遍就是重复；只计数不落库。

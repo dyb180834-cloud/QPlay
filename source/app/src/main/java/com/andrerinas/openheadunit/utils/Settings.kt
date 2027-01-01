@@ -313,7 +313,11 @@ class Settings(private val context: Context) {
         }
 
     var exporterLogLevel: LogExporter.LogLevel
-        get() = LogExporter.LogLevel.entries.getOrElse(prefs.getInt(KEY_LOG_LEVEL, LogExporter.LogLevel.INFO.ordinal)) { LogExporter.LogLevel.INFO }
+        get() {
+            val def = if (com.andrerinas.openheadunit.BuildConfig.DEBUG) LogExporter.LogLevel.VERBOSE
+                      else LogExporter.LogLevel.INFO
+            return LogExporter.LogLevel.entries.getOrElse(prefs.getInt(KEY_LOG_LEVEL, def.ordinal)) { def }
+        }
         set(value) { prefs.edit().putInt(KEY_LOG_LEVEL, value.ordinal).apply() }
 
     enum class LogSource {
@@ -336,7 +340,7 @@ class Settings(private val context: Context) {
 
     /** Whether log capture should be active across restarts. Default: false (disabled). */
     var exporterCaptureEnabled: Boolean
-        get() = prefs.getBoolean(KEY_LOG_CAPTURE_ENABLED, false)
+        get() = prefs.getBoolean(KEY_LOG_CAPTURE_ENABLED, com.andrerinas.openheadunit.BuildConfig.DEBUG)
         set(value) { prefs.edit().putBoolean(KEY_LOG_CAPTURE_ENABLED, value).apply() }
     val logLevel: Int get() = exporterLogLevel.logLevel
 

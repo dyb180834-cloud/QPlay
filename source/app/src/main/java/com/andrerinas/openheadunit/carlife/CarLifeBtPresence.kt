@@ -65,6 +65,10 @@ internal object CarLifeBtPresence {
         }
     }
 
+    /** 会话建联后停掉假 HFP 用（真车机蓝牙要接管通话音频）。 */
+    @JvmStatic
+    fun isRunning(): Boolean = running.get()
+
     fun start(ctx: Context?) {
         if (ctx == null) {
             CpLog.w(TAG, "start: context 为空，跳过蓝牙唤醒")

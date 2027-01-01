@@ -44,14 +44,14 @@ class GiteeApiSourceTest {
             ]
         """.trimIndent()
         val logs = logs()
-        val releases = GiteeApiSource { logs.add(it) }.parseReleases(JSONArray(json))
+        val releases = GiteeApiSource(log = { logs.add(it) }).parseReleases(JSONArray(json))
         assertEquals(2, releases.size)
         val max = VersionComparator.max(releases)
         assertEquals("0.1.10.1", max?.versionName)
         assertEquals("https://gitee.com/attachments/QPlay-0.1.10.1.apk", max?.apkUrl)
-        // sha256 一律按 fork 基址拼（GiteeApiSource.RAW_BASE_URL，0.2.1 起为 deku772/QPlay）。
+        // 0.9.29：sha256 随 Release 资产走，不再用 raw/master/releases/（该目录已不放 .sha256）。
         assertEquals(
-            "https://gitee.com/deku772/QPlay/raw/master/releases/QPlay-0.1.10.1.apk.sha256",
+            "https://gitee.com/deku772/QPlay/releases/download/v0.1.10.1/QPlay-0.1.10.1.apk.sha256",
             max?.sha256Url
         )
     }
@@ -69,7 +69,7 @@ class GiteeApiSourceTest {
             ]
         """.trimIndent()
         val logs = logs()
-        val releases = GiteeApiSource { logs.add(it) }.parseReleases(JSONArray(json))
+        val releases = GiteeApiSource(log = { logs.add(it) }).parseReleases(JSONArray(json))
         assertTrue(releases.isEmpty())
         assertTrue(logs.any { it.contains("无精确资产") })
         assertNull(VersionComparator.max(releases))
@@ -85,6 +85,6 @@ class GiteeApiSourceTest {
             ]
         """.trimIndent()
         val logs = logs()
-        assertTrue(GiteeApiSource { logs.add(it) }.parseReleases(JSONArray(json)).isEmpty())
+        assertTrue(GiteeApiSource(log = { logs.add(it) }).parseReleases(JSONArray(json)).isEmpty())
     }
 }

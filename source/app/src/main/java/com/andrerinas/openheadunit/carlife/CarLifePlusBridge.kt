@@ -189,6 +189,13 @@ object CarLifePlusBridge {
             override fun onState(text: String, connected: Int, total: Int) {
                 Log.e(TAG, "state: $text ($connected/$total)")
                 onState?.invoke(text, connected, total)
+                // 会话建联后蓝牙唤醒使命完成，立刻停掉假 HFP：它只做了 SLC、没有 SCO 音频能力，
+                // 留着会让手机把通话音频路由给这个出不了声的免提端点 → 掉听筒/扬声器，
+                // 等真车机蓝牙连上才接管（用户实测：CarLife 打电话先出手机听筒，后自动连车机蓝牙）。
+                if (connected > 0 && CarLifeBtPresence.isRunning()) {
+                    CarLifeBtPresence.stop()
+                    Log.e(TAG, "link up: stopped BT presence (fake HFP would steal call audio)")
+                }
             }
 
             override fun onRoundEnd(round: Int, why: String) {
@@ -267,8 +274,14 @@ object CarLifePlusBridge {
         //   （手机端 BluetoothConnectionReceiver → auto_connect_data → 拉起 CarLife+ 引擎监听 7240）。
         //   之前这里只做局域网发现、完全不动蓝牙：手机永远看不到车机，Car+ 引擎不会启动，
         //   扫 /24 自然永远是 nothing。这里补一条 HFP 免提握手，让手机自己把 7240 开起来。
-        CarLifeBtPresence.start(CarLifeContext.get())
-        Log.e(TAG, "CarLife+ session started (discovery listening on 7999/8999, BT presence on)")
+        // ★ 2027-01-01：只在无线模式跑。USB AOA 会话已经建好、唤醒毫无意义，而假 HFP
+        //   只做 SLC 没有 SCO，通话时手机会把话音路由给这个端点再掉回听筒（通话路由 bug）。
+        if (!localAoa) {
+            CarLifeBtPresence.start(CarLifeContext.get())
+            Log.e(TAG, "CarLife+ session started (discovery listening on 7999/8999, BT presence on)")
+        } else {
+            Log.e(TAG, "CarLife+ session started (USB AOA: no BT presence — calls use real car HFP)")
+        }
     }
 
     /**

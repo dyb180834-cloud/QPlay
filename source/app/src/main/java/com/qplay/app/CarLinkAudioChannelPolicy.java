@@ -13,10 +13,13 @@ package com.qplay.app;
  *       miauto_nav_usage 覆盖以便扫通道），焦点 MAY_DUCK(3,12,1)。</li>
  *   <li><b>通知 STREAM_NOTIFICATION(5)</b>：播放 usage 从媒体(1)改为通知用途 USAGE_NOTIFICATION(5)，
  *       与焦点身份对齐 —— 车机音量组/通道路由看的是播放侧 usage，不再混在媒体音量里。</li>
- *   <li><b>电话 STREAM_IP_CALL(1)/STREAM_MODEM_CALL(2)</b>：不再返回 null 跟音乐共用 "1_1_2" 焦点键，
- *       播放 usage = USAGE_VOICE_COMMUNICATION(2) + CONTENT_TYPE_SPEECH(1)，焦点键独立为 "2_2_1"，
- *       focusGain = GAIN_TRANSIENT(2)（避开音乐 focusGain==1 的一次性闩 mEnabledAudioFocusGain）。
- *       注意 SDK 默认 mEnabledSetCallMode=false，不会擅自把 AudioManager.mode 切到 3（手机测试机也不会被卡通话模式）。</li>
+ *   <li><b>电话 STREAM_IP_CALL(1)/STREAM_MODEM_CALL(2)</b>：播放固定 usage=VOICE_COMMUNICATION(2) + CONTENT_TYPE_SPEECH(1)
+ *       （满足 SDK isVoiceCommunication，让下行 AudioTrack 建在 MediaSessionProvider 共享 session 上供 AEC 参考），
+ *       焦点为 (GAIN_TRANSIENT=2, usage=2, contentType=4)，键 "2_2_4"。
+ *       contentType=4 对齐车机 XML 的 {@code wechatcall}（手机互联微信/HiCar 通话专用标签）：它与车机常驻的
+ *       语音唤醒焦点 {@code vr_mic}(usage=15) 在混音矩阵里双向都是 2（共存），而 contentType=1 的 {@code call}
+ *       与 vr_mic 互相 PAUSE(5)/REJECT(4)，通话中会被 vr_mic 重申请打成 LOSS_TRANSIENT，触发 SDK setMode(0)+pause 通话轨。
+ *       电话槽不启用自定义 1～20 号换轨（legacy AudioTrack 新 sessionId 会断开 AEC 参考）。</li>
  *   <li><b>铃声 STREAM_RING(4)</b>：播放 usage 对齐为 USAGE_NOTIFICATION_RINGTONE(6)。</li>
  *   <li><b>语音助手 STREAM_AI_ASSISTANT(3)</b>：播放 USAGE_ASSISTANT(16)，且<b>不再跟随</b> miauto_nav_usage
  *       覆盖值（旧实现里它和 TTS 共用同一个覆盖值，扫导航通道时会把语音助手一起改掉）。</li>
@@ -179,12 +182,11 @@ public final class CarLinkAudioChannelPolicy {
                         play[0], play[1], ch != 0 ? ch : STREAM_MUSIC, ch);
             }
             case TYPE_IP_CALL:
-            case TYPE_MODEM_CALL: {
-                int ch = c.callStream;
-                int[] play = playbackSpec(ch, USAGE_VOICE_COMMUNICATION, CT_SPEECH, true);
-                return new Spec(GAIN_TRANSIENT, USAGE_VOICE_COMMUNICATION, CT_SPEECH,
-                        play[0], play[1], ch != 0 ? ch : STREAM_VOICE_CALL, ch);
-            }
+            case TYPE_MODEM_CALL:
+                // 焦点 ct=4 → 车机 wechatcall（与常驻 vr_mic 共存，不再互相 LOSS_TRANSIENT 打断 mode=3）；
+                // 播放恒 (2,1) 且 channelNumber=0 → SDK 建在 MediaSessionProvider 共享 session 上，保 AEC 参考。
+                return new Spec(GAIN_TRANSIENT, USAGE_VOICE_COMMUNICATION, CT_SONIFICATION,
+                        USAGE_VOICE_COMMUNICATION, CT_SPEECH, STREAM_VOICE_CALL, CHANNEL_AUTO);
             case TYPE_RING:
                 return new Spec(MAY_DUCK, USAGE_NOTIFICATION_RINGTONE, CT_SONIFICATION,
                         USAGE_NOTIFICATION_RINGTONE, CT_SONIFICATION, STREAM_MUSIC, 0);

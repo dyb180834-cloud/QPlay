@@ -568,6 +568,19 @@ public class IccoaManager {
 
     /** CarLink 多声道分离运行时（声道号替换 + 导航播报软压低音乐）。默认开启，可在「设置 → 声道设置」改。 */
     private final CarLinkAudioChannelController carLinkAudioChannels = new CarLinkAudioChannelController();
+    /** 自研通话/麦克风采集：替代 SDK 反复重开、旧线程退出误拆新 AEC 的 CarAudioRecorder。 */
+    private CarLinkCallAudioRecorder carLinkCallAudioRecorder;
+    /** SDK 电话/微信电话流是否持有焦点（配合 callActive() 与 AudioManager.mode 做通话守卫）。 */
+    private volatile boolean sdkCallFocusActive = false;
+    /** 录音监听心跳守卫：每 3s 复核一次 SDK 当前 UCarAudioManager 上的监听引用，防重 init 换实例后 NPE。 */
+    private final Runnable micListenerGuardRunnable = new Runnable() {
+        @Override public void run() {
+            CarLinkCallAudioRecorder r = carLinkCallAudioRecorder;
+            UCarAdapter a = adapter;
+            if (r != null && a != null) r.attach(a);
+            main.postDelayed(this, 3_000L);
+        }
+    };
     private volatile boolean carLinkAudioAttachLogged;
 
     private void attachCarLinkAudioChannels() {
@@ -611,8 +624,13 @@ public class IccoaManager {
      * —— 那是正确的让位顺序；反击会造成焦点乒乓（投屏音频断续），比静默期爱趣听播几秒更伤。
      */
     private final AudioManager.OnAudioFocusChangeListener silentFocusListener = focus -> {
-        silentFocusHeld = false;
-        log("静默期焦点：被挤下（focus=" + focus + ")——让位不反击，SDK/手机发声时正常");
+        boolean held = (focus == AudioManager.AUDIOFOCUS_GAIN);
+        silentFocusHeld = held;
+        if (!held) {
+            log("静默期焦点：被挤下（focus=" + focus + ")——让位不反击，SDK/手机发声时正常");
+        } else {
+            log("静默期焦点：已获得（AUDIOFOCUS_GAIN）");
+        }
     };
 
     /** 音频看门狗的轮询周期。比 {@link AudioFocusPolicy#RETRY_INTERVAL_MS} 小，保证到点就能补。 */
@@ -909,6 +927,19 @@ public class IccoaManager {
 
     private boolean callActive() { return modemCallActive || voipCallActive; }
 
+    /** 通话或电话音频模式生效中：此时绝不允许自持媒体焦点或焦点收回把 mode/焦点拉偏。 */
+    private boolean callFocusOrModeActive() {
+        if (callActive() || sdkCallFocusActive) return true;
+        try {
+            AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                int mode = am.getMode();
+                return mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_IN_CALL;
+            }
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
     /**
      * 通话开始的暂停补偿（2026-12-19，随 SDK dex 补丁一起生效）。
      *
@@ -921,6 +952,11 @@ public class IccoaManager {
      * 且手机正在放歌时发一次 PAUSE，与原行为等价。
      */
     private void maybePauseForCallStart(boolean wasActive) {
+        if (callActive()) {
+            // 通话期间立即归还自持媒体焦点，防止焦点栈残留 media GAIN 导致车机 DSP 切源。
+            releaseSilentFocus();
+            releaseRecoveryFocus();
+        }
         if (wasActive || !callActive()) return;
         if (!sessionActive || !musicPlaying) return;
         UCarAdapter a = adapter;
@@ -983,7 +1019,7 @@ public class IccoaManager {
 
     /** 丢焦点后安排一次「焦点收回」尝试；stage 越大退避越长，超过轮数本轮放弃。 */
     private void scheduleFocusRecovery(int stage) {
-        if (!sessionActive) { focusRecoveryStage = -1; return; }
+        if (!sessionActive || callFocusOrModeActive()) { focusRecoveryStage = -1; return; }
         if (stage >= FOCUS_RECOVERY_DELAYS_MS.length) {
             focusRecoveryStage = -1;
             log("焦点收回：退避轮数用完，本轮停止介入（等下一次丢焦点或重新放歌再试）");
@@ -997,7 +1033,11 @@ public class IccoaManager {
     }
 
     private void attemptFocusRecovery() {
-        if (!sessionActive) { focusRecoveryStage = -1; return; }
+        if (!sessionActive || callFocusOrModeActive()) {
+            focusRecoveryStage = -1;
+            log("焦点收回：通话中/通话音频模式，跳过媒体焦点收回");
+            return;
+        }
         // 手机没在放歌就不抢焦点：把场子留给车机本地音源（收音机/爱趣听/播报）。
         if (!musicPlaying) {
             focusRecoveryStage = -1;
@@ -1333,6 +1373,7 @@ public class IccoaManager {
      * 「断开后自动刷新链接码」。
      */
     private final Runnable reAdvertiseRunnable = () -> {
+        if (usbLinkPreferred()) return;   // 有线档：断连后也不重播无线广播
         if (sdkReady && adapter != null) {
             log("会话结束 → 重新广播（等待手机再次连接，届时下发新的配对码）");
             reAdvertise();
@@ -1346,6 +1387,7 @@ public class IccoaManager {
     /** 可指定延时的重播排程；{@link ReconnectBackoff} 用它对无线建链失败做指数退避。 */
     private void scheduleReAdvertiseAfter(long delayMs) {
         main.removeCallbacks(reAdvertiseRunnable);
+        if (usbLinkPreferred()) return;   // 有线档：不排无线重播
         main.postDelayed(reAdvertiseRunnable, delayMs);
     }
 
@@ -1355,7 +1397,7 @@ public class IccoaManager {
      */
     private static final long CAST_STOP_RECONSIDER_MS = 3_000L;
     private final Runnable castStopReconsiderRunnable = () -> {
-        if (paused || sessionActive || castGate.isStarted()) return;
+        if (usbLinkPreferred() || paused || sessionActive || castGate.isStarted()) return;
         log("★ 投屏停止(5)后 " + (CAST_STOP_RECONSIDER_MS / 1000)
                 + " 秒仍无 DISCONNECTED(1) → 按异常断连补一次重播");
         scheduleReAdvertise();
@@ -1373,6 +1415,7 @@ public class IccoaManager {
      * 保证用户拿到完整的 30 秒去输入。
      */
     private final Runnable autoRefreshRunnable = () -> {
+        if (usbLinkPreferred()) { cancelAutoRefresh(); return; }   // 有线档不跑配对码看门狗
         if (!sdkReady || adapter == null) return;
         if (!advertisingArmed) {
             // 从没广播过（或已被热点闸/停机收回）：热点模式下这代表用户还没点「连接」。
@@ -1416,7 +1459,7 @@ public class IccoaManager {
     private void scheduleAutoRefresh() {
         // 有线档没有广播可刷新：不排看门狗。否则它每 30 秒打一条「重播被拒」的日志，
         // 还会在状态机里制造「本该广播」的假象。
-        if (usbLinkActive()) return;
+        if (usbLinkPreferred()) return;
         main.removeCallbacks(autoRefreshRunnable);
         main.postDelayed(autoRefreshRunnable, AUTO_REFRESH_INTERVAL_MS);
     }
@@ -1618,6 +1661,7 @@ public class IccoaManager {
     public IccoaManager(Context ctx, Listener listener) {
         this.appCtx = ctx.getApplicationContext();
         this.listener = listener;
+        this.carLinkCallAudioRecorder = new CarLinkCallAudioRecorder(this.appCtx, this::log);
         this.keepAlive = new SessionKeepAlive(this.appCtx, this::log);
         this.fallback = new FallbackBleAdvertiser(this.appCtx, this::log);
         this.dayNight = new DayNightProbe(this.appCtx, this::log, this::sendDayNightForProbe);
@@ -2088,6 +2132,8 @@ public class IccoaManager {
      * 「有数据但没有焦点」这个静音分支上。
      */
     private void releaseAudio() {
+        sdkCallFocusActive = false;
+        if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.releaseSessionAudio();
         carLinkAudioChannels.release();
         carLinkAudioAttachLogged = false;
         cancelAudioFocusGuard();
@@ -2141,6 +2187,10 @@ public class IccoaManager {
      * （{@link #releaseAudio()}）时 abandon，焦点还给系统。
      */
     private void holdMediaFocusForSilence() {
+        if (callFocusOrModeActive()) {
+            releaseSilentFocus();
+            return;
+        }
         if (silentFocusHeld || recoveryFocusHeld) return;
         AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
         if (am == null) {
@@ -2309,6 +2359,8 @@ public class IccoaManager {
         //   OPENHU。车上没有 adb，这是唯一能把「no focus, drop data」「WfdSinkStopped」
         //   这类判死因的行带回实验室的通道。幂等，重复调用无害。
         SdkLogCapture.start();
+        main.removeCallbacks(micListenerGuardRunnable);
+        main.post(micListenerGuardRunnable);
         // ★ AP 复用（G4）：注册热点状态广播并做一次建链前注入。全部动作在维护层自己的
         //   后台线程串行执行；flag 关闭时 isArmed 不过，连 bindService 都不发生（零副作用）。
         apReuse.onManagerStart();
@@ -2325,12 +2377,23 @@ public class IccoaManager {
         dayNight.startStandaloneIfRequested();
         startLocationFeed();
         if (sdkInitialized && adapter != null) {
+            if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.attach(adapter);
             // 画布过期（停机期间转过屏幕 / 改过方向设置）时，helper 会拆 SDK 并完整重init。
             if (renegotiateIfStale("start() 画布变化")) return;
             // 有线档：冷启动/重启后保持静默，只留 USB 检测 —— 否则 BLE 广播一恢复，
             // 小米 CarWith 又会把无线会话连回来，用户手动选的「有线」等于白选。
-            if (usbLinkActive()) {
+            if (usbLinkPreferred()) {
                 log("启动：有线档 → 不广播，只开 USB 检测（等插入数据线）");
+                try { adapter.stopAdvertise(); } catch (Throwable ignored) { }
+                fallback.stop();
+                main.removeCallbacks(fallbackStartRunnable);
+                main.removeCallbacks(earlyFallbackRunnable);
+                cancelAutoRefresh();
+                if (usbioBroken) {
+                    logWiredBrokenSilence("start()");
+                    warnWiredBrokenToast();
+                    return;
+                }
                 enableUsbTransport();
                 // 0.8.1：车机杀进程 / 返回桌面再回来时，手机往往还插着 —— 不再干等轮询，
                 // 主动补调一次 AOA（restoreAoa 幂等），复现手动「连接」的效果。条件就是记忆里
@@ -2374,6 +2437,9 @@ public class IccoaManager {
             adapter = UCarAdapter.getInstance();
             adapter.registerCarConnectListener(connectListener);
             adapter.registerPhoneDataListener(phoneDataListener);
+            // 注意：mUCarAudioManager 在 init() 里才创建，此处只先保存 adapter 引用，
+            // 真正的监听挂接由 onInitSuccess / 通话与连接状态回调 / 心跳守卫完成。
+            if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.attach(adapter);
         } catch (Throwable t) {
             log("✗ getInstance/register 异常: " + t);
             return;
@@ -2473,6 +2539,7 @@ public class IccoaManager {
             posted = adapter.init(appCtx, config, new ICarInitCallback() {
                 @Override
                 public void onInitSuccess() {
+                    if (carLinkCallAudioRecorder != null && adapter != null) carLinkCallAudioRecorder.attach(adapter);
                     log("★ onInitSuccess()");
                     sdkInitResult = 1;
                     sdkReady = true;
@@ -2486,14 +2553,28 @@ public class IccoaManager {
                     //   这里先同步探测，可加载才在专用线程恢复 AOA 并开 USB 检测。
                     usbioBroken = !aoaGuard.probeUsbio();
                     if (usbioBroken) {
-                        log("✗ libusbio 本机不可用 → USB 有线（AOA）降级为不可用；无线 CarLink 不受影响");
+                        log("✗ libusbio 本机不可用 → USB 有线（AOA）本机不可用"
+                                + (usbLinkPreferred() ? "；当前为有线档，保持无线静默不回退"
+                                                      : "；当前为无线档，无线 CarLink 不受影响"));
                     } else {
                         startAoaGuardThread();
                     }
-                    if (usbLinkActive()) {
+                    if (usbLinkPreferred()) {
                         // 有线档：SDK 就绪后不广播、不排看门狗，也不让 5 秒兜底广播把它拉起来。
-                        log("有线档：SDK 就绪 → 只开 USB 检测，不广播（等插入数据线）");
+                        // 即便 libusbio 损坏也绝不回退无线广播（严格互斥：UI 选有线就只能静默等线）。
                         main.removeCallbacks(earlyFallbackRunnable);
+                        main.removeCallbacks(fallbackStartRunnable);
+                        cancelAutoRefresh();
+                        fallback.stop();
+                        try { adapter.stopAdvertise(); } catch (Throwable t) {
+                            log("有线档 stopAdvertise 异常: " + t);
+                        }
+                        if (usbioBroken) {
+                            logWiredBrokenSilence("onInitSuccess");
+                            warnWiredBrokenToast();
+                        } else {
+                            log("有线档：SDK 就绪 → 只开 USB 检测，不广播（等插入数据线）");
+                        }
                         return;
                     }
                     main.post(() -> safe("doAdvertise", IccoaManager.this::doAdvertise));
@@ -2576,8 +2657,8 @@ public class IccoaManager {
      */
     private void startFallbackRescue(String reason) {
         // 有线档：兜底广播同样是无线入口，必须一起挡住 —— 它绕开 SDK，不受 doAdvertise 门禁约束。
-        if (usbLinkActive()) {
-            log("有线档：跳过兜底广播（" + reason + "）—— 保持静默，等插入数据线");
+        if (usbLinkPreferred()) {
+            log("有线档：跳过兜底广播（" + reason + "）—— 保持无线静默，等插入数据线");
             return;
         }
         FallbackRescueDecision decision = FallbackRescuePolicy.INSTANCE.decide(
@@ -2621,14 +2702,17 @@ public class IccoaManager {
         // 有线档：任何重播路径（启动 / 手动刷新 / 看门狗 / 异常断连回补）一律不广播。
         // 冷启动路径也要挡住 —— 0.2.8 的严格互斥只对「本次手动切 Tab」有效，重启后
         // init 成功仍会无条件 doAdvertise，手机端（尤其小米 CarWith）就会继续走无线。
-        if (usbLinkActive()) {
-            log("有线档：跳过重播 —— 车机保持静默，等插入数据线");
-            enableUsbTransport();
+        if (usbLinkPreferred()) {
+            log("有线档：跳过重播 —— 车机保持无线静默，等插入数据线");
+            if (!usbioBroken) enableUsbTransport();
             return false;
         }
         try {
             adapter.registerCarConnectListener(connectListener);
             adapter.registerPhoneDataListener(phoneDataListener);
+            // 注意：mUCarAudioManager 在 init() 里才创建，此处只先保存 adapter 引用，
+            // 真正的监听挂接由 onInitSuccess / 通话与连接状态回调 / 心跳守卫完成。
+            if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.attach(adapter);
         } catch (Throwable t) {
             log("reAdvertise 重新注册异常: " + t);
         }
@@ -2656,6 +2740,10 @@ public class IccoaManager {
      */
     public void refreshPairing() {
         log("=== 手动刷新配对码 ===");
+        if (usbLinkPreferred()) {
+            log("有线档：不刷新配对码（无线广播保持静默）");
+            return;
+        }
         if (!sdkReady || adapter == null) {
             log("刷新失败：SDK 尚未就绪");
             return;
@@ -2686,7 +2774,7 @@ public class IccoaManager {
             BleAdvertiseStatus.selfTest("会话进行中：广播本就已停止，无需自检");
             return;
         }
-        if (usbLinkActive()) {
+        if (usbLinkPreferred()) {
             BleAdvertiseStatus.selfTest("有线档：无线广播保持静默，自检跳过");
             return;
         }
@@ -2767,6 +2855,7 @@ public class IccoaManager {
             } catch (Throwable ignored) { }
         }
         main.removeCallbacks(reAdvertiseRunnable);
+        main.removeCallbacks(micListenerGuardRunnable);
         cancelAutoRefresh();
         cancelRescue();
         sessionActive = false;
@@ -2777,6 +2866,8 @@ public class IccoaManager {
         sdkReady = false;
         lastPinCode = null;
         paused = false;
+        sdkCallFocusActive = false;
+        if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.detach();
         releaseAudio();
         keepAlive.release();
         dayNight.stop();
@@ -2963,9 +3054,14 @@ public class IccoaManager {
         // 重 init 不换身份、不需要重新配对。
         remeasureScreenSize();
         if (renegotiateIfStale("resumeLink 画布重谈")) return true;
-        if (usbLinkActive()) {
+        if (usbLinkPreferred()) {
             // 有线档：没有广播可恢复。USB 检测刚在方法开头重新打开，插线就能连。
-            log("有线档：不广播 —— USB 检测已开启，插线即连");
+            if (usbioBroken) {
+                logWiredBrokenSilence("resumeLink");
+                warnWiredBrokenToast();
+            } else {
+                log("有线档：不广播 —— USB 检测已开启，插线即连");
+            }
             return true;
         }
         if (!reAdvertise()) {
@@ -3000,10 +3096,6 @@ public class IccoaManager {
      * @param wantUsb true = 切到 USB 有线；false = 切回无线
      */
     public void switchLinkChannel(boolean wantUsb) {
-        if (wantUsb && usbioBroken) {
-            log("✗ libusbio 本机不可用，USB 有线物理不可行 → 本次切换回退无线");
-            wantUsb = false;
-        }
         log("=== 通道切换 → " + (wantUsb ? "USB 有线（停广播，只开 USB 检测）"
                 : "无线（关 USB 检测，恢复广播）") + " ===");
         // ① 结束任何在途会话（严格互斥：另一条通道的连接立即断掉，不打扰新通道）
@@ -3011,7 +3103,12 @@ public class IccoaManager {
         paused = false;   // pauseLink 是「等用户点连接」语义；通道切换后是主动选择，立即按下述续走
         if (wantUsb) {
             // ② 有线：只开 USB 检测；广播保持停（pauseLink 已停）。
+            //    libusbio 不可用时也不回退无线广播 —— 回退会让「选了有线却搜到无线」重演。
             enableUsbTransport();
+            if (usbioBroken) {
+                logWiredBrokenSilence("switchLinkChannel");
+                warnWiredBrokenToast();
+            }
             usbSuspendAwaitingReplug = true;   // 有线档的常态就是「等插线」
             return;
         }
@@ -3129,7 +3226,7 @@ public class IccoaManager {
         // 有线档：车机全程静默（2026-11-26）。这是所有广播路径的唯一出口（init 成功、
         // reAdvertise、看门狗、手动刷新、兜底自救都汇到这里），一道门就能挡住「重启后
         // 又广播」。USB 检测由 enableUsbTransport() 保持开启，插线仍能建立有线会话。
-        if (usbLinkActive()) {
+        if (usbLinkPreferred()) {
             log("有线档：不广播 —— 只等插入数据线（USB 检测已开启）");
             return false;
         }
@@ -3234,6 +3331,15 @@ public class IccoaManager {
     private final Runnable fallbackStartRunnable = this::startFallback;
 
     private void startFallback() {
+        // 严格互斥：只要用户选了有线档，任何延时/自救任务到达这里都不得发兜底 BLE 广播。
+        if (usbLinkPreferred()) {
+            log("有线档：兜底 BLE 广播不启动（保持无线静默）");
+            return;
+        }
+        if (paused) {
+            log("已停机：兜底广播不启动");
+            return;
+        }
         // 会话一旦建立就必须停止广播：SDK 在建链完成时会自己 stopAdvertise()，我们这条并行广播
         // 若继续发，手机端会把「已连接的车机」重新当成可连接设备扫描，甚至反复重置配对会话。
         // 这里再挡一道：延后 800ms 的启动任务可能在连接成功之后才跑（见 FALLBACK_START_DELAY_MS）。
@@ -3320,11 +3426,30 @@ public class IccoaManager {
     }
 
     /**
-     * 生效的有线档：用户偏好 AND libusbio 本机可加载（issue #1）。
-     * 库坏时有线物理不可行，所有行为门禁回退无线语义，避免车机永久静默；
-     * 偏好本身不改（设置页仍显示用户的选择）。
+     * USB 有线物理通道当前可用：用户选了有线档且 libusbio 本机可加载。
+     *
+     * <p>只用于「能否真正执行 USB 动作」（AOA 重连、USB 插线自动恢复等）。所有
+     * <b>无线静默/禁广播</b>门禁一律判 {@link #usbLinkPreferred()}：libusbio 坏掉时
+     * 也不能把用户选的有线档偷换成无线广播。
      */
     private boolean usbLinkActive() { return usbLinkPreferred() && !usbioBroken; }
+
+    /** 有线档但 libusbio 加载失败时的统一日志（说明车机不会偷跑无线广播）。 */
+    private void logWiredBrokenSilence(String from) {
+        log("✗ [" + from + "] 有线档已选中但 libusbio 不可用 → 车机保持完全无线静默"
+                + "（SDK 广播/兜底 BLE/配对码看门狗全停），非 USB 连入一律拒绝");
+    }
+
+    /** 提示用户：有线原生库坏了，车机不会偷发无线广播；想用无线请手动切「无线」档。 */
+    private void warnWiredBrokenToast() {
+        main.post(() -> {
+            try {
+                android.widget.Toast.makeText(appCtx,
+                        "USB 有线驱动（libusbio）加载失败，车机保持无线静默；如需无线连接请切到「无线」档",
+                        android.widget.Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) { }
+        });
+    }
 
     /** 手机此刻是否插在车机上（UsbManager 设备列表非空）；纯读取、无副作用。 */
     private boolean usbDeviceAttached() {
@@ -3340,8 +3465,8 @@ public class IccoaManager {
     /** 供界面判断「有线档拔线后等插回」这一态（对应界面 Phase.AwaitingUsb）。 */
     public boolean isUsbAwaitingPlug() { return usbSuspendAwaitingReplug; }
 
-    /** 供界面在启动/连接按钮处预置相位：生效的有线档（偏好 AND libusbio 可用，库坏时按无线预置）。 */
-    public boolean isUsbLinkPreferred() { return usbLinkActive(); }
+    /** 供界面预置相位/判断有线档：直接反映用户偏好（库坏时也不把相位写成「无线广播中」）。 */
+    public boolean isUsbLinkPreferred() { return usbLinkPreferred(); }
 
     /**
      * 尝试起投。
@@ -3451,12 +3576,29 @@ public class IccoaManager {
         @Override
         public void onConnectStateChanged(String deviceID, int state, int param) {
             lastDeviceId = deviceID;
+            if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.attach(adapter);
             // 换了手机：上一台手机的最后画面绝不能给这一台当占位图。
             lastFrame.dropIfDeviceChanged(deviceID);
             log("onConnectStateChanged state=" + stateName(state) + " param=" + param + peerInfo());
             switch (state) {
                 case ST_CONNECTED:
                 case ST_CAST_CONNECTED:
+                    // 有线档严格互斥兜底：即便手机残留 BLE GATT 缓存/后台自连把无线会话建起来，
+                    // 也直接拒掉并断开，绝不进入投屏态（USB 通道 getConnectType == 2 放行）。
+                    if (usbLinkPreferred()) {
+                        int ct = -1;
+                        try {
+                            String dev = deviceID != null ? deviceID : (lastDeviceId == null ? "" : lastDeviceId);
+                            ct = adapter != null ? adapter.getConnectType(dev) : -1;
+                        } catch (Throwable ignored) { }
+                        if (ct != 2) {
+                            log("✗ 有线档拒绝非 USB 通道连入（" + connectTypeName(ct) + "）→ 立即断开，保持无线静默");
+                            try { if (adapter != null) adapter.disconnect(); } catch (Throwable t) {
+                                log("拒绝无线连入 disconnect 异常: " + t);
+                            }
+                            break;
+                        }
+                    }
                     // 真连上了：撤销待执行的重新广播，免得刚连上就被重播打断。
                     sessionActive = true;
                     usbSuspendAwaitingReplug = false;   // 连上了，「等插回」到此结束
@@ -3651,6 +3793,7 @@ public class IccoaManager {
 
         @Override
         public void onConnectingProgress(String phoneId, int progress) {
+            if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.attach(adapter);
             long now = SystemClock.uptimeMillis();
             if (progress > 0) {
                 lastPhase = progress;
@@ -3747,6 +3890,8 @@ public class IccoaManager {
             }
         }
         @Override public void onCallInfoReceived(String phoneId, UCarCommon.CallInfo info) {
+            // 通话状态先于开麦克风请求到达：此刻确保监听已挂到 SDK 当前 UCarAudioManager，杜绝 onStartRecorder NPE。
+            if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.attach(adapter);
             // 打断自动恢复的通话守卫：通话中的暂停是应该的，不能去恢复。
             if (info == null) return;
             boolean wasActive = callActive();
@@ -3757,6 +3902,7 @@ public class IccoaManager {
             maybePauseForCallStart(wasActive);
         }
         @Override public void onPhoneStateInfoReceived(String phoneId, UCarCommon.PhoneStateInfo info) {
+            if (carLinkCallAudioRecorder != null) carLinkCallAudioRecorder.attach(adapter);
             // isVoipCall = 微信/QQ 语音通话（SDK toString 里就叫 isWechatQq）。
             if (info == null) return;
             boolean wasActive = callActive();
@@ -3783,6 +3929,19 @@ public class IccoaManager {
         @Override public void onPOIReceived(String phoneId, UCarCommon.POIAddress poi) { }
         @Override
         public void onAudioFocusChanged(UCarCommon.AudioType type, int focus) {
+            boolean isCallStream = type != null
+                    && CarLinkAudioChannelPolicy.isCallType(type.getValue());
+            if (isCallStream) {
+                if (focus == 1) {
+                    sdkCallFocusActive = true;
+                    releaseSilentFocus();
+                    releaseRecoveryFocus();
+                } else if (focus == -1 || focus == -4 || focus == -5) {
+                    sdkCallFocusActive = false;
+                }
+                log("电话流焦点：type=" + type + " focus=" + focus + " callActive=" + callActive()
+                        + " sdkCallFocus=" + sdkCallFocusActive);
+            }
             // 打断自动恢复：通知类音源的焦点事件是「微信提示音正在响」的取证点，
             // 也用来决定「等提示音播完再恢复」。只在有线档才有意义，但记录本身无副作用。
             if (type != null && WiredAutoResumePolicy.isNoticeStream(type.getValue())) {
@@ -4017,7 +4176,7 @@ public class IccoaManager {
         }
         cfgBuilder = cfgBuilder
                 .setSupportMic(true)
-                .setUseCustomAudioRecord(false)
+                .setUseCustomAudioRecord(true)
                 .setSupportStereoRecord(false)
                 .setSupportLowLatencyDecodingMode(true)   // iCAR03(SA8155P): 声明支持低延迟解码，手机端编码通路不再按"低能车机"限码率
                 .setSupportPOINav(false)
@@ -4153,7 +4312,8 @@ public class IccoaManager {
         } catch (Throwable t) {
             log("! 读 cast_resolution2 失败，按 1080p 档处理: " + t);
         }
-        return mode == 0 ? 2560 : (mode == 2 ? 1280 : 1920);   // 0 = 2K；1 = 1080p（默认）；2 = 720p；3 = 自定义（走 applyResolutionCap 专支）
+        // 0 = 2K；1 = 1080p（默认）；2 = 720p；3 = 自定义（走 applyResolutionCap 专支）。2.5K 档已移除（面板仅 1080p，upscale 无收益）
+        return mode == 0 ? 2560 : (mode == 2 ? 1280 : 1920);
     }
 
     /** 自定义投屏分辨率档（3）下用户填的 宽 × 高；非自定义档 / 读失败返回 {0,0}。 */

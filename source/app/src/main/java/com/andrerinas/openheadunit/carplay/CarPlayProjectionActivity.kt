@@ -128,6 +128,7 @@ class CarPlayProjectionActivity : AppCompatActivity() {
 
     override fun onBackPressed() {
         if (com.qplay.app.floating.ProjectionExit.backToDesktop(this)) return
+        dismissedByUser = true
         // 故意不 stop：CarPlay 会话留在进程里，跟 CarLife/CarLink 一样 ——
         // 用户回首页后 iPhone 不掉线，再点「打开投屏」直接回到镜像画面；
         // 只有首页的「断开 CarPlay」才会真正断开会话（2026-12-03 用户要求）。
@@ -140,7 +141,30 @@ class CarPlayProjectionActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        dismissedByUser = false
         com.qplay.app.floating.ProjectionRegistry.enter(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        maybeCompleteGestureMinimize()
+    }
+
+    /**
+     * ROM 的「下滑」= 系统级 moveTaskToBack（最小化当前任务），不经过 BACK 回调——投屏任务
+     * 在独立 affinity 里，最小化后露出的是下面的 QPlay 主任务（启动页）。识别「非用户退出的
+     * 最小化」（会话还连着 + 不是主动返回 + 屏幕亮着），在「投屏下滑直达桌面」开着时补发
+     * HOME 直接落桌面；灭屏的 onStop 不算。CarPlay 首页没有自动重开收集器，无需抑制标记。
+     */
+    private fun maybeCompleteGestureMinimize() {
+        val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        val gestureMinimize = !isFinishing &&
+            CarPlayRuntime.state.value.connected &&
+            !dismissedByUser &&
+            pm.isInteractive
+        if (!gestureMinimize) return
+        AppLog.i("CarPlayProjection: ROM 下滑最小化（非用户退出）")
+        com.qplay.app.floating.ProjectionExit.backToDesktop(this)
     }
 
     override fun onDestroy() {
@@ -154,5 +178,9 @@ class CarPlayProjectionActivity : AppCompatActivity() {
     companion object {
         fun intent(context: android.app.Activity): Intent =
             Intent(context, CarPlayProjectionActivity::class.java)
+
+        /** 用户主动退出投屏页（返回键且未直达桌面）置位，onResume 清零。 */
+        @Volatile
+        var dismissedByUser: Boolean = false
     }
 }

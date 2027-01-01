@@ -48,6 +48,7 @@ object DeviceInfoReport {
 
     /** CarPlay / HiCar 页尾部带多少行最近日志。 */
     private const val LOG_TAIL_LINES = 40
+    private const val HICAR_LOG_TAIL_LINES = 120
 
     /** 「最近连接会话」段落只读日志文件尾部多少字节。 */
     private const val TAIL_BYTES = 256 * 1024
@@ -615,10 +616,33 @@ object DeviceInfoReport {
             "? ($t)"
         }
         line("transfer", transfer)
+        // 车机 USB 总线上此刻枚举到的设备：一直「请插上手机」时看这行 —— 没设备 = 没插好/充电线；
+        // 有设备但 mode=NCM = 手机停在上一轮的 USB 网卡模式没退回；mode=UNSUPPORTED = PID 不是华为/荣耀的普通态。
+        line("usbDevices", try {
+            val usb = app.getSystemService(Context.USB_SERVICE) as? android.hardware.usb.UsbManager
+            val list = usb?.deviceList?.values?.toList().orEmpty()
+            if (list.isEmpty()) {
+                "none"
+            } else {
+                list.joinToString("; ") { d ->
+                    val mode = io.github.gcbond.openhc.platform.usb.UsbDescriber.phoneMode(d)
+                    val ifs = (0 until d.interfaceCount).joinToString(",") { i ->
+                        val f = d.getInterface(i)
+                        "${f.interfaceClass}/${f.interfaceSubclass}"
+                    }
+                    val prod = try { d.productName ?: "?" } catch (t: Throwable) { "?" }
+                    "%04x:%04x(%s)@%s class=%d if=[%s] mode=%s".format(
+                        java.util.Locale.ROOT, d.vendorId, d.productId, prod, d.deviceName, d.deviceClass, ifs, mode
+                    )
+                }
+            }
+        } catch (t: Throwable) {
+            "? ($t)"
+        })
 
         // 最近日志：卡死/没声音这类问题就看这一段（视频统计、音频包数、USB 读超时都在里面）。
         section("HiCar 最近日志")
-        val entries = ProtocolLog.snapshot(ProtocolLog.Proto.HICAR, LOG_TAIL_LINES)
+        val entries = ProtocolLog.snapshot(ProtocolLog.Proto.HICAR, HICAR_LOG_TAIL_LINES)
         if (entries.isEmpty()) {
             line("note", "本进程还没有 HiCar 日志（没连接过，或这一路日志读不到）")
         } else {

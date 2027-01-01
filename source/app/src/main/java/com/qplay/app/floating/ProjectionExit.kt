@@ -18,15 +18,29 @@ object ProjectionExit {
 
     /** @return true 表示已经回桌面，调用方不要再执行原来的回主页逻辑。 */
     fun backToDesktop(context: Context): Boolean {
-        if (!Settings(context).projectionSwipeToDesktop) return false
+        val on = Settings(context).projectionSwipeToDesktop
+        // 无条件诊断：用户报「下滑回 QPlay 而不是桌面」，需要区分是配置读成 false 还是 HOME 启动失败。
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val resolved = try {
+            context.packageManager.resolveActivity(home, 0)?.activityInfo?.let {
+                android.content.ComponentName(it.packageName, it.name).flattenToString()
+            }
+        } catch (_: Throwable) {
+            null
+        }
+        AppLog.i(
+            "$TAG: backToDesktop setting=$on resolved=$resolved display=${try {
+                (context as? android.app.Activity)?.window?.decorView?.display?.displayId ?: -1
+            } catch (_: Throwable) { -1 }}"
+        )
+        if (!on) return false
         return try {
-            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(home)
             AppLog.i("$TAG: projection back → desktop (skip QPlay home)")
             true
         } catch (e: Throwable) {
-            AppLog.w("$TAG: HOME failed, falling back to QPlay home: ${e.message}")
+            AppLog.w("$TAG: HOME failed (${e.javaClass.simpleName}: ${e.message}), falling back to QPlay home")
             false
         }
     }

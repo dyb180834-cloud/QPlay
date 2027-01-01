@@ -36,3 +36,8 @@ AI 参与开发不改变上述义务——协议约束的是分发行为，不�
 English summary: QPlay is AGPL-3.0. Derivatives must keep the license, keep attribution (QPlay + upstream Headunit Revived), and provide corresponding source code to all users. Closed-source rebrands ("换皮") violate Sections 5 and 13 and will be handled with friendly notice first, then GitHub DMCA takedowns and app-store complaints. AI involvement does not change these obligations.
 
 > AI生成
+
+## 第三方组件许可说明
+
+- **SpeexDSP**（内置通话软件 AEC 使用）：采用 **BSD-3-Clause** 许可证，版权所有 Xiph.org Foundation / Jean-Marc Valin 等；与 AGPL-3.0 兼容。完整许可证文本见 `source/app/src/main/cpp/speexdsp/COPYING`。
+- **JNI 桥接代码**（`source/app/src/main/cpp/qplay_aec_jni.c`）由 QPlay 项目原创编写，与 QPlay 其余部分同为 AGPL-3.0。

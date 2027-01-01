@@ -165,7 +165,9 @@ object AppLog {
         // LOG_VERBOSE/LOG_DEBUG guard, used to reach SharedPreferences.getInt() through
         // Settings.exporterLogLevel — a lock plus a map lookup for lines that are mostly discarded.
         // Every caller of init() is a place the level can change, so the cache cannot go stale.
-        cachedLogLevel = settings?.logLevel ?: Log.INFO
+        // debug 版默认全量：无论 SharedPreferences 里存过什么精简级别，一律放开 V/D（正式包仍按设置精简）。
+        cachedLogLevel = if (com.andrerinas.openheadunit.BuildConfig.DEBUG) Log.VERBOSE
+                         else (settings?.logLevel ?: Log.INFO)
 
         val desiredSource = settings?.logSource ?: Settings.LogSource.LOGCAT
         val captureEnabled = settings?.exporterCaptureEnabled == true

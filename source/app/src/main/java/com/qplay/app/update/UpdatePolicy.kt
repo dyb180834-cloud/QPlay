@@ -19,10 +19,14 @@ class UpdatePolicy(private val localVersionName: String) {
     fun decide(remote: RemoteRelease?): UpdateDecision {
         // 1. 解析失败 / 字段缺失 → 静默放弃，下轮再试
         if (remote == null) return UpdateDecision.InvalidSource
-        if (remote.apkUrl.isBlank() || remote.sha256Url.isBlank()) return UpdateDecision.InvalidSource
+        if (remote.apkUrl.isBlank()) return UpdateDecision.InvalidSource
+        // sha256 来源：清单内联值（优先）或独立 .sha256 文件，至少有一个
+        val inlineSha = Sha256Text.parseHex(remote.sha256)
+        if (inlineSha == null && remote.sha256Url.isBlank()) return UpdateDecision.InvalidSource
         // 2. URL 注入防护：tag 捕获集天然不含 '/'，这里再兜底校验 scheme 与 host
         //    （apkUrl 与 sha256Url 都要过——两者最终都会被 HttpURLConnection 直连）
-        if (!isTrustedUrl(remote.apkUrl) || !isTrustedUrl(remote.sha256Url)) {
+        if (!isTrustedUrl(remote.apkUrl)) return UpdateDecision.InvalidSource
+        if (remote.sha256Url.isNotBlank() && !isTrustedUrl(remote.sha256Url)) {
             return UpdateDecision.InvalidSource
         }
         // 3. 任一侧 versionName 无法归一化 → 无效源（宁可不提示也不误判）
@@ -33,10 +37,9 @@ class UpdatePolicy(private val localVersionName: String) {
     }
 
     /**
-     * apkUrl / sha256Url 必须 https 且 host 以 `gitee.com` 结尾。
-     *
-     * 数据源只从 Gitee 取件，非信任域一律按 InvalidSource 处理。
-     * 两个 URL 都会被 HttpURLConnection 直连，所以在策略边界统一校验。
+     * apkUrl / sha256Url 必须 https 且 host 属于 QPlay 官方发布域：
+     * `gitee.com`、`github.com`、`raw.githubusercontent.com`、`download.9.9studio.fun`（03 商店 R2）、
+     * `cnb.cool`（03 商店 CNB）。非信任域一律按 InvalidSource 处理。
      */
     fun isTrustedUrl(url: String): Boolean {
         val parsed = try {
@@ -45,7 +48,17 @@ class UpdatePolicy(private val localVersionName: String) {
             return false
         }
         if (parsed.protocol != "https") return false
-        val host = parsed.host ?: return false
-        return host == "gitee.com" || host.endsWith(".gitee.com")
+        val host = (parsed.host ?: return false).lowercase()
+        return TRUSTED_HOSTS.any { host == it || host.endsWith(".$it") }
+    }
+
+    private companion object {
+        val TRUSTED_HOSTS = listOf(
+            "gitee.com",
+            "github.com",
+            "raw.githubusercontent.com",
+            "download.9.9studio.fun",
+            "cnb.cool"
+        )
     }
 }

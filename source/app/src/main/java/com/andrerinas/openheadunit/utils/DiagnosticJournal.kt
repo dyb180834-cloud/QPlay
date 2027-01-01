@@ -14,7 +14,8 @@ internal object DiagnosticJournal {
      * 1.5–2MB（SdkLogCapture 已按「tag+文本」聚合，且每秒最多 24 行）。1MB 会在车上就把前一半
      * 轮转掉，正好丢掉断连那一刻的上下文。
      */
-    private const val MAX_FILE_BYTES = 4 * 1024 * 1024L
+    private val MAX_FILE_BYTES: Long
+        get() = (if (com.andrerinas.openheadunit.BuildConfig.DEBUG) 32L else 4L) * 1024 * 1024
 
     /**
      * 内存环形缓冲行数。
@@ -22,7 +23,8 @@ internal object DiagnosticJournal {
      * <p>6000 → 12000：同样的理由。报表优先读内存缓冲，读不到才回落文件，所以这个数直接决定
      * 「导出时还能看到多久之前的事」。12000 行约 1.2MB 字符串，低端车机可接受。
      */
-    private const val MAX_LINES = 12000
+    private val MAX_LINES: Int
+        get() = if (com.andrerinas.openheadunit.BuildConfig.DEBUG) 100000 else 12000
     private val pending = LinkedBlockingDeque<String>(2048)
     private val recent = ArrayDeque<String>()
     private val diskLock = Any()

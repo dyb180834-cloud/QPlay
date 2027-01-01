@@ -22,17 +22,19 @@ import java.util.Locale
  * 2. **openhc 的 [io.github.gcbond.openhc.platform.log.Log.sink]**：HiCar 的日志全部走它，
  *    从源头接一路，就算 logcat 读不出来也照样能看。这条路上不重复记 logcat 里同 tag 的行。
  *
- * <p>只保留内存（每协议 [MAX_LINES] 行），不落盘：这是「刚出问题，马上去看」用的；
+ * <p>只保留内存（每协议上限 release 2000 / debug 20000 行），不落盘：这是「刚出问题，马上去看」用的；
  * 要留证/长历史的仍然走原来的日志文件（DiagnosticJournal / HUR_Log）。
  */
 object ProtocolLog {
 
     enum class Proto { CARLINK, CARPLAY, HICAR, CARLIFE, OTHER }
 
-    private const val MAX_LINES = 2000
+    private val maxLines: Int
+        get() = if (com.andrerinas.openheadunit.BuildConfig.DEBUG) 20000 else 2000
 
     /** 单行最多留多少字符：车机日志里偶有整段 dump，截断避免把内存吃满。 */
-    private const val MAX_LINE_CHARS = 400
+    private val maxLineChars: Int
+        get() = if (com.andrerinas.openheadunit.BuildConfig.DEBUG) 2000 else 400
 
     private val buffers: MutableMap<Proto, ArrayDeque<String>> = HashMap<Proto, ArrayDeque<String>>().also { map ->
         Proto.entries.forEach { p -> map[p] = ArrayDeque() }
@@ -108,6 +110,7 @@ object ProtocolLog {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     cmd += "--pid=${android.os.Process.myPid()}"
                 }
+                cmd += "*:V"
                 val process = ProcessBuilder(cmd).redirectErrorStream(true).start()
                 logcatReading = true
                 try {
@@ -153,11 +156,11 @@ object ProtocolLog {
         } catch (t: Throwable) {
             "--:--:--"
         }
-        val text = "$time [$level] $tag: " + message.replace('\n', ' ').take(MAX_LINE_CHARS)
+        val text = "$time [$level] $tag: " + message.replace('\n', ' ').take(maxLineChars)
         synchronized(lock) {
             val q = buffers[proto] ?: return
             q.addLast(text)
-            while (q.size > MAX_LINES) q.removeFirst()
+            while (q.size > maxLines) q.removeFirst()
         }
     }
 

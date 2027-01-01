@@ -123,13 +123,13 @@ class UpdateDownloader(private val context: Context) {
             }
             AppLog.i("更新下载：$fileName 落盘 $total 字节，开始校验 sha256")
 
-            // sha256：raw 文件同样跟随 302
-            val shaText = HttpSupport.getText(release.sha256Url)
-            val expected = Sha256Text.parseHex(shaText)
+            // sha256：清单内联值优先（不再多一次网络请求）；否则拉 raw 文件（同样跟随 302）
+            val expected = Sha256Text.parseHex(release.sha256)
+                ?: Sha256Text.parseHex(HttpSupport.getText(release.sha256Url))
             if (expected == null) {
                 part.delete()
                 return Result.Failure(
-                    "sha256 校验值缺失或无法解析（${release.sha256Url}）",
+                    "sha256 校验值缺失或无法解析（${release.sha256 ?: release.sha256Url}）",
                     UpdateFailKind.CHECKSUM
                 )
             }
@@ -171,7 +171,7 @@ class UpdateDownloader(private val context: Context) {
             return null
         }
         if (actual.isBlank()) return null
-        val remote = try {
+        val remote = Sha256Text.parseHex(release.sha256) ?: try {
             Sha256Text.parseHex(HttpSupport.getText(release.sha256Url))
         } catch (e: Exception) {
             null

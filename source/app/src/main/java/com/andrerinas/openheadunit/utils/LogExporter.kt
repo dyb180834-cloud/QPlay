@@ -39,7 +39,20 @@ object LogExporter {
      * Ceiling for one capture file. Sits under [LogFilesHelper]'s 50 MB budget for the whole
      * directory, so a single runaway capture cannot consume it.
      */
-    private const val MAX_CAPTURE_BYTES = 16L * 1024 * 1024
+    private val MAX_CAPTURE_BYTES: Long
+        get() = (if (com.andrerinas.openheadunit.BuildConfig.DEBUG) 64L else 16L) * 1024 * 1024
+
+    /** 本进程 logcat 参数：显式带 `*:V` 覆盖 ROM 的 persist.log.tag 压制，并只抓本进程避免 VHAL 刷屏。 */
+    private fun logcatArgs(vararg prefix: String, filter: String): Array<String> {
+        val args = ArrayList<String>()
+        args.addAll(prefix)
+        args.addAll(listOf("-v", "threadtime"))
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            args.add("--pid=${android.os.Process.myPid()}")
+        }
+        if (filter.isNotEmpty()) args.add(filter)
+        return args.toTypedArray()
+    }
 
     val isCapturing: Boolean get() = captureProcess != null
 
@@ -90,7 +103,7 @@ object LogExporter {
     private fun launchLogcatPipe(file: File, verbosity: LogLevel) {
         try {
             val process = Runtime.getRuntime().exec(
-                arrayOf("logcat", "-v", "threadtime", verbosity.filter)
+                logcatArgs(filter = verbosity.filter)
             )
             captureProcess = process
             captureThread = Thread {
@@ -185,7 +198,7 @@ object LogExporter {
             val logFile = LogFilesHelper.createTimestampedLogFile(logDir)
             // Use stdout piping instead of -f flag; -f is unreliable on Android 4.4.
             val process = Runtime.getRuntime().exec(
-                arrayOf("logcat", "-d", "-v", "threadtime", verbosity.filter)
+                logcatArgs("-d", filter = verbosity.filter)
             )
             FileOutputStream(logFile).use { out ->
                 process.inputStream.copyTo(out)

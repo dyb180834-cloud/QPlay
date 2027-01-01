@@ -390,7 +390,17 @@ class CarlifePlusLink {
             }
         }
         val own = if (contradictory) null else remembered
-        val size = if (own != null) intArrayOf(own[0], own[1]) else want
+        var size = if (own != null) intArrayOf(own[0], own[1]) else want
+        // 车机硬解能力预检：画布超 AVC 硬解帧上限（如 1920×1200=9000 宏块 > Level ≤4.1 的 8192；
+        // 1080p=8160 刚好过）时 configure 过但永远不吐帧 → 黑屏死路（16:10 车机用户实测）。
+        // 超限就回落 1920×1080（16:9，letterbox 显示）；连 1080 都不支持（罕见）保持旧行为。
+        if ((size[0] > 1920 || size[1] > 1080)
+                && !DecoderCaps.avcDecodable(size[0], size[1])
+                && DecoderCaps.avcDecodable(1920, 1080)) {
+            CpLog.w("CMD", "canvas " + size[0] + "x" + size[1]
+                    + " exceeds hardware AVC decoder caps -> reporting 1920x1080 instead")
+            size = intArrayOf(1920, 1080)
+        }
         val before = encodeSize
         encodeSize = size
         val aspect = if (w > 0 && h > 0) {

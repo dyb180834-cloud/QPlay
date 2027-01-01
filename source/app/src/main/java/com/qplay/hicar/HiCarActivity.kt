@@ -86,6 +86,9 @@ class HiCarActivity : ComponentActivity() {
     private lateinit var addressButton: Button
     private lateinit var carHotspotCheck: CheckBox
     private lateinit var externalBtCheck: CheckBox
+    private lateinit var usbAutoConnectCheck: CheckBox
+    private lateinit var tunModeCheck: CheckBox
+    private lateinit var clearPairingButton: Button
     private lateinit var bandButton: Button
     private lateinit var hotspotConfigLayout: LinearLayout
     private lateinit var hotspotSsidInput: EditText
@@ -316,6 +319,60 @@ class HiCarActivity : ComponentActivity() {
             setOnCheckedChangeListener { _, checked -> applyExternalBluetoothChoice(checked) }
         }
         overlay.addView(externalBtCheck)
+
+        // 「插线时不再弹窗」（移植自 OpenHC）：开着时系统 USB 授权框带「默认使用」勾选，勾过以后
+        // 同样的设备再插上由系统直接授权并拉起本应用，免掉 HiCar 有线的两次授权框（手机普通状态 +
+        // 切成 USB 网卡后各一次）。机制见 UsbAutoConnect。只影响有线，无线模式下隐藏。
+        usbAutoConnectCheck = CheckBox(this).apply {
+            setTextColor(Color.parseColor("#BDBDBD"))
+            text = "插线时不再弹窗（在系统 USB 授权框勾选「默认使用」后生效）"
+            isChecked = UsbAutoConnect.isEnabled(this@HiCarActivity)
+            setOnCheckedChangeListener { _, checked ->
+                UsbAutoConnect.setEnabled(this@HiCarActivity, checked)
+                Toast.makeText(
+                    this@HiCarActivity,
+                    if (checked) "已开启：插线时系统授权框可勾「默认使用」，勾过后不再弹窗"
+                    else "已关闭：插线仍会弹 USB 授权框",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+        overlay.addView(usbAutoConnectCheck)
+
+        // 诊断开关（168 测试）：切换 TUN 内核协议栈 / 免 VPN 用户态协议栈，下一次开始有线连接生效。
+        tunModeCheck = CheckBox(this).apply {
+            setTextColor(Color.parseColor("#BDBDBD"))
+            text = "走 TUN 内核协议栈（需 VPN 授权；不勾为当前免 VPN 用户态模式）"
+            isChecked = WiredNetworkPreferences(this@HiCarActivity).mode != WiredNetworkMode.USER_STACK
+            setOnCheckedChangeListener { _, checked ->
+                WiredNetworkPreferences(this@HiCarActivity).mode =
+                    if (checked) WiredNetworkMode.TUN else WiredNetworkMode.USER_STACK
+                Toast.makeText(
+                    this@HiCarActivity,
+                    if (checked) "已切到 TUN：请点「停止」再点「开始」，会请求系统 VPN 授权（若提示不可用说明车机无 VPN 授权页）"
+                    else "已切回免 VPN 用户态模式：请点「停止」再点「开始」生效",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+        overlay.addView(tunModeCheck)
+
+        // 手动清除 QPlay 私有目录里的 HiCar 信任库（删蓝牙配对清不到它），并重开连接。
+        clearPairingButton = Button(this).apply {
+            text = "清除 QPlay 配对记录并重连"
+            setOnClickListener {
+                android.app.AlertDialog.Builder(this@HiCarActivity)
+                    .setTitle("清除 HiCar 配对记录")
+                    .setMessage("会删掉 QPlay 自己保存的已配对手机记录并重新开始连接。手机端也请确认已在「华为 HiCar 智行」里删除这台车。")
+                    .setPositiveButton("清除并重连") { _, _ ->
+                        wired.clearPairingAndStart()
+                        Toast.makeText(this@HiCarActivity, "已清除 QPlay 配对记录，正在重新开始连接", Toast.LENGTH_LONG).show()
+                    }
+                    .setNegativeButton("取消", null)
+                    .show()
+            }
+        }
+        overlay.addView(clearPairingButton)
 
         // 内联热点配置（选「车机自带热点」时显示，回车/失焦即保存）
         hotspotConfigLayout = LinearLayout(this).apply {
@@ -809,6 +866,9 @@ class HiCarActivity : ComponentActivity() {
         addressButton.visibility = if (wireless) View.VISIBLE else View.GONE
         carHotspotCheck.visibility = if (wireless) View.VISIBLE else View.GONE
         externalBtCheck.visibility = if (wireless) View.VISIBLE else View.GONE
+        usbAutoConnectCheck.visibility = if (wireless) View.GONE else View.VISIBLE
+        tunModeCheck.visibility = if (wireless) View.GONE else View.VISIBLE
+        clearPairingButton.visibility = if (wireless) View.GONE else View.VISIBLE
         val external = com.qplay.hicar.AppSettings(this).externalBluetooth
         addressButton.text = if (external) {
             "外置蓝牙：${com.qplay.hicar.usb.UsbBluetooth.status}"

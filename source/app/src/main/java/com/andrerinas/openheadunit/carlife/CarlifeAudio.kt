@@ -66,6 +66,13 @@ class CarlifeAudio(
     @Volatile
     private var playing = false
 
+    /** writer 最近一次拿到数据的时刻（ms）；断供守卫的计时基准。 */
+    @Volatile
+    private var lastWriteAt = 0L
+
+    /** 断供多久算「数据没了」：超过就暂停轨道防 underrun 噪声。 */
+    private val STARVE_PAUSE_MS = 500L
+
     private val packets = AtomicLong()
     private val bytes = AtomicLong()
     private val dropped = AtomicLong()
@@ -265,10 +272,13 @@ class CarlifeAudio(
             val chMask = if (ch == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
             val encoding = if (bit == 8) AudioFormat.ENCODING_PCM_8BIT else AudioFormat.ENCODING_PCM_16BIT
             val min = AudioTrack.getMinBufferSize(rate, chMask, encoding)
-            // 缓冲 = max(系统最小 × 4, 0.5 秒音频)。原来只有 3×min（raphael 上 120ms），而手机端
+            // 缓冲 = max(系统最小 × 4, 1 秒音频)（MEDIA）。原来只有 3×min（raphael 上 120ms），而手机端
             // MEDIA 包是突发到达（几包连发再一个 100ms 空档），120ms 一被抽干就 underrun → 咔哒。
-            val halfSecond = rate * ch * (bit / 8) / 2
-            bufferBytes = if (min > 0) maxOf(min * 4, halfSecond) else halfSecond
+            // 2027-01-01 实测（萌驾车机，44.1k 双声道）：重连初期手机端数据迟迟供不上，0.5s 缓冲被
+            // 抽干后混音器持续吐垃圾 = 雪花「滋滋」声（AudioFlinger underruns 25 秒冲到 9 万+），
+            // 加到 1s 吸收重连期的抖动；配合下方断供暂停，噪声窗口归零。
+            val targetBytes = rate * ch * (bit / 8) / (if (channel == CarlifeChannel.MEDIA) 1 else 2)
+            bufferBytes = if (min > 0) maxOf(min * 4, targetBytes) else targetBytes
             val t = try {
                 AudioTrack.Builder()
                     .setAudioAttributes(
@@ -505,18 +515,32 @@ class CarlifeAudio(
                     break
                 }
                 if (data == null) {
-                    if (playing && queue.isEmpty()) {
-                        // 静音时段：保持 track 开着，别频繁 pause/play
-                        continue
+                    if (playing) {
+                        // 断供守卫（2027-01-01）：重连初期手机端数据迟迟不到，AudioTrack 继续处于
+                        // playing 会被混音器抽干吐垃圾 —— 听感是持续的雪花「滋滋」声（实测 underruns
+                        // 25 秒 9 万+）。断供超过 STARVE_PAUSE_MS 就主动暂停：静音远好于噪声，
+                        // 数据恢复后走起播预缓冲再续。
+                        val idle = System.currentTimeMillis() - lastWriteAt
+                        if (idle > STARVE_PAUSE_MS) {
+                            synchronized(lock) {
+                                try { track?.pause() } catch (ignored: Throwable) { }
+                                playing = false
+                            }
+                            fillSince = 0L
+                            stalls.incrementAndGet()
+                            CpLog.w(tag, "数据断供 " + idle + "ms，暂停播放防 underrun 噪声（恢复后重新预缓冲）")
+                        }
                     }
                     continue
                 }
+                lastWriteAt = System.currentTimeMillis()
                 val t = track ?: continue
                 queuedBytes.addAndGet(-data.size.toLong())
                 try {
                     if (!playing) {
                         t.play()
                         playing = true
+                        lastWriteAt = System.currentTimeMillis()
                     }
                     var off = 0
                     var retries = 0
@@ -578,6 +602,7 @@ class CarlifeAudio(
         try {
             t.play()
             playing = true
+            lastWriteAt = System.currentTimeMillis()
         } catch (e: Throwable) {
             CpLog.w(tag, "resume failed: " + e.message)
         }

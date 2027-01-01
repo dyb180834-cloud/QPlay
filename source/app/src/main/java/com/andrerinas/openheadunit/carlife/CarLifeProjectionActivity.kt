@@ -200,7 +200,32 @@ class CarLifeProjectionActivity : AppCompatActivity() {
 
     override fun onStop() {
         CarLifeManager.projectionShown = false
+        maybeCompleteGestureMinimize()
         super.onStop()
+    }
+
+    /**
+     * 萌驾/奇瑞 ROM 的「下滑」是系统级 moveTaskToBack（最小化当前任务），不经过 BACK 回调——
+     * 投屏页在独立 affinity 任务里，被最小化后露出的是下面的 QPlay 主任务（启动页），
+     * 要再滑一下才轮到主任务退后台见桌面。
+     *
+     * 这里识别「非用户退出的最小化」（会话还活着 + 不是主动返回 + 屏幕亮着）：
+     * 1. 先置 projectionDismissedByUser=true，抑制 HomeFragment 收集器的自动重开
+     *    （否则投屏页马上被弹回来，盖掉下面补发的 HOME，形成「下滑→启动页→又回投屏」的反弹）；
+     * 2. 「投屏下滑直达桌面」开着时补发一次 HOME，让用户直接落在桌面。
+     * 灭屏导致的 onStop 不算（车机熄火再点火要自动回到投屏画面）。
+     */
+    private fun maybeCompleteGestureMinimize() {
+        val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        val gestureMinimize = !isFinishing &&
+            CarLifeManager.isSessionActive() &&
+            !CarLifeManager.projectionDismissedByUser &&
+            pm.isInteractive
+        if (!gestureMinimize) return
+        CarLifeManager.projectionDismissedByUser = true
+        AppLog.i("CarLifeProjection: ROM 下滑最小化（非用户退出）→ 抑制自动重开" )
+        if (com.qplay.app.floating.ProjectionExit.backToDesktop(this)) return
+        AppLog.i("CarLifeProjection: 直达桌面未开 → 停在 QPlay 首页（原行为）")
     }
 
     /** 旋转显示 / 界面重建：投屏页声明了 configChanges 不会重建，这里重新按视频尺寸做 letterbox。 */

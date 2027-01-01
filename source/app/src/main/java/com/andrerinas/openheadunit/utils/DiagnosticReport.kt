@@ -13,7 +13,8 @@ object DiagnosticReport {
      * <p>必须与 {@code DiagnosticJournal.MAX_LINES} 对齐，否则导出时又会砍掉一半 ——
      * 加了 SDK 日志之后，6000 行大约只覆盖 8–10 分钟，不够看清「连上→出事」的完整过程。
      */
-    private const val MAX_LINES = 12000
+    private val MAX_LINES: Int
+        get() = if (com.andrerinas.openheadunit.BuildConfig.DEBUG) 100000 else 12000
 
     fun build(context: Context): String {
         val settings = Settings(context)
@@ -38,7 +39,7 @@ object DiagnosticReport {
             // 不带 filterspec —— app 只能看到本 UID 的日志，所以这里拿到的就是「本进程的全部日志」
             // （OPENHU + SDK 的 UCar_*/UCarProtocol）。带 tag 过滤的前提是知道 tag 前缀，
             // 而 0.1.11.2-debug 第一轮正因为把前缀猜成 easylog_ 而捞了个空。
-            val process = ProcessBuilder("logcat", "-d", "-v", "threadtime")
+            val process = ProcessBuilder("logcat", "-d", "-v", "threadtime", "*:V")
                 .redirectErrorStream(true).start()
             try {
                 process.inputStream.bufferedReader().useLines { it.forEach(::accept) }

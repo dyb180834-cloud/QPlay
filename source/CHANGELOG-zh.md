@@ -1,3 +1,93 @@
+# QPlay 0.9.49（iCAR03 fork）— 2027-01-01
+
+> 本条汇总 0.9.42 ~ 0.9.49（0.9.30 起实车迭代批次，GitHub 首发合并推送）。
+
+- **CarLink 多声道停顿修复（0.9.42）**：SDK `AudioPlayerV2.PlayThread` 的 `mMaxBufferingLen=600ms` 封顶使任何「加缓冲」请求永远无效，队列积压超 2s 直接 `clearData()` 整段丢弃——音乐/导航交替播报时的「跳秒」停顿感由此而来。换轨后反射放宽缓冲上限到 2000ms，并用软压低音量 3 步渐变（60ms/步）抹平播报起止的硬切感；音乐槽积压诊断日志（>1.2s 每 2s 记录）便于持续观察。实车验证「完全不卡了」。
+- **CarLink 分辨率档位收敛（0.9.42）**：实测 2.5K 档为纯 upscale（车机面板实为 1920×1080@60Hz / density 141），零收益且发糊，移除。
+- **HiCar 无线「缺少权限」修复（0.9.44）**：安卓 6~7.1 上「修改系统设置」（WRITE_SETTINGS）是 appop 权限，塞进运行时权限启动器必然秒拒——车主 7.1.2 复现「缺少权限，无法开始 HiCar 无线连接」。改为识别该权限后拉起系统设置授权页。
+- **「投屏下滑回桌面」在萌驾/奇灵 ROM 失效修复（0.9.46）**：这类 ROM 的「下滑」是系统级 `moveTaskToBack`（最小化任务）而非 BACK 键，独立任务的投屏页被最小化后露出的是 QPlay 主任务（启动页），需二次下滑才见桌面。三个投屏页（CarLife/ICCOA/CarPlay）onStop 识别「非用户退出的最小化」（会话活着+非主动返回+屏幕亮）：先置 dismissedByUser 抑制首页自动重开（防「下滑→启动页→弹回投屏」反弹），直达桌面开着时补发 HOME 直接落桌面；灭屏的 onStop 不算，熄火再点火仍自动回投屏。
+- **CarLife 音频雪花「滋滋」声修复（0.9.47）**：重连初期数据断供期 AudioTrack 保持 playing 被混音器抽干吐垃圾（实测 underruns 25 秒 9 万+）。断供 >500ms 主动暂停防噪，数据恢复走预缓冲再续；MEDIA 缓冲 0.5s→1s 吸收重连抖动。
+- **CarLife 16:10 车机黑屏修复（0.9.48）**：1920×1200（9000 宏块）等超过 AVC Level≤4.1 硬解上限（8192 宏块）的画布 `configure` 通过但不吐帧——黑屏死路。0x18007 握手前按车机硬解能力预检，超限自动改报 1920×1080 letterbox 显示；查不到能力时放行保持旧行为。
+- **CarLife 通话先听筒/扬声器、后蓝牙修复（0.9.49）**：假 HFP 唤醒端点（CarLifeBtPresence，只做 SLC 无 SCO）在 USB AOA 模式也启动，手机把通话路由给这个「出不了声的免提端点」→ 掉听筒/扬声器，等真车机蓝牙连上才接管。USB 模式不再启动蓝牙唤醒（会话已建，纯有害）；无线模式会话建联即停。实车验证通话直接走车机蓝牙、无回音。
+
+# QPlay 0.9.39（iCAR03 fork）— 2026-12-31
+
+- **修复通话上行回音（对方听到自己说话的回声）**：0.9.38 突发改由队列静默吸收后，实际播放延迟在 200~900ms+ 间动态漂移，而 AEC 参考仍按固定 380ms 滞后对齐——实车日志证实 AEC 近乎空转（说话期间原始均值 132 vs AEC 后均值 120，几乎没压制）。0.9.39 把参考对齐主体移到 Java 侧：用 `AudioTrack.playbackHead` 实测播放延迟（队列剩余 + AudioTrack 积压），参考游标动态锁定「扬声器正在发声的那一帧」并跟随漂移，JNI 固定滞后降为 80ms 硬件残余。
+- **通话延迟从 ~2s 压回**：0.9.38 队列静默吸收把延迟堆到 900ms+。新增**温和变速排水**：按实测播放延迟，超 600ms 用 SDK 自带 `setSpeed(1.05)`、超 850ms 用 `setSpeed(1.10)` 温和排水（拉伸幅度小，无快进感、无丢数据），低于 450ms 自动恢复 1.0 倍速。
+
+# QPlay 0.9.38（iCAR03 fork）— 2026-12-31
+
+- **修复通话「对面声音快进/吞字，每隔几个字跳一段」**：实车日志复盘 0.9.37 那通微信电话发现，手机下行 PCM 平均速率≈实时，但按 **400~600ms 突发**到达（20ms 内涌入 15 块 7680B），队列在 200~900ms 间反复震荡。SDK 通话流缓冲目标被手机远程调到上限 300ms，快放阈值仅 600ms（`mFastBufferingBytes=2×目标`），每次突发必然触发 `AudioTrack.setPlaybackParams(1.2)` **变速播放**（时间压缩，听感即「快进」）；而 0.9.37 的削切水位 550/320ms 低于 SDK 快放阈值，抢先在变速之前**直接砍掉 230~520ms 真实语音**（11 秒内削 5 次、共 2.1 秒音频）——「吞字/跳过」由此而来。0.9.38 两项修正：
+  1. **压制 SDK 1.2 倍速**：监控线程发现 `mFastBufferingBytes` 被手机远程改回（≤600ms）就重新抬到 **900ms** 下限，突发改由队列静默吸收（延迟峰值 ≤900ms，无变速、无丢数据；`updateAudioPlayParams` 每 ~60ms 改回一次，我们就每 15ms 强制一次）。
+  2. **削切退化为纯安全网**：高低水位 550/320ms → **1500/900ms**，只拦截「持续超发导致延迟爆炸」的病态场景，普通突发绝不削、绝不吞字。
+
+# QPlay 0.9.37（iCAR03 fork）— 2026-12-31
+
+- **修复通话上行回声（对方听到自己说话的回音）——AEC 参考对齐重构**：0.9.36 实车日志显示 Speex 线性消除几乎为零（`AEC后峰值≈原始峰值`），根因有三：① 参考游标初始 `REF_LAG_MS=80ms` 远小于「下行队列剩余排队（约 200–350ms）+ AudioTrack/DSP 播放链路延迟」，参考块对应的声音在扬声器上**尚未播出**，回声相对参考呈负延迟（非因果），自适应滤波器根本无法建模；② 麦克风启动时参考环积压为 0，`ref_r` 被钳到 0 后立即以实时速率消费参考，参考积压永远攒不起来，全程慢性欠载（`refUnderruns` 持续攀升）；③ 欠载时游标只前进 `avail` 而非整帧，每欠载一次参考流相对麦克风永久错位一截。0.9.37 重构：**首次采集先预填参考攒够 380ms 目标滞后再启动消费**（预填期间上行发静音，≤0.4s 无人察觉），**游标每帧固定整帧前进**与麦克风物理时钟严格 1:1，环形缓冲扩容至 131072 采样（32k 下 4s）。
+- **启用 Speex preprocess 残余回声抑制（NLP）**：此前只跑纯线性 `speex_echo_cancellation`，车机外部 DSP（压缩器/EQ/功放）引入的非线性残余回声全部漏给对方。现每个麦克风通道挂 `speex_preprocess_run` 并通过 `SPEEX_PREPROCESS_SET_ECHO_STATE` 联动 `speex_echo_get_residual` 泄漏估计：静默期残余回声抑制 **-40dB**、双讲/活跃期 **-22dB**、另加 -12dB 轻降噪；不开 AGC（防静默期放大残余回声）与 VAD。核对过 `mdf.c` `power_spectrum` 写入 `frame_size+1` 个频点与 `preprocess` `residual_echo` 缓冲分配（`frame_size+M`），无越界。
+- **上行 2s 日志增加均值统计**：`通话上行 2s` 除峰值外新增原始/滤波后**平均幅度**，峰值易被近端语音干扰，均值可直接量化回声压制比。
+- **修复 `libqplayaec.so` 16KB 页对齐**：ndk-build 产物 arm64 `p_align=0x1000`，`Android.mk` 链接参数补 `-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384`，`tools/check_native_libs.py` 校验通过（顺带修复历史版本遗留）。
+
+# QPlay 0.9.36（iCAR03 fork）— 2026-12-31
+
+- **修复 0.9.35 通话「每说几个字卡顿」根因（削积压 120ms 阈值低于 SDK 预缓冲 250ms）**：实车日志证实手机下行发送平均速率约 32046B/s（纯实时），但 SDK 通话 `PlayThread` 的 `mBuffingBytes` 为 8000B（250ms），队列一旦空到 0 字节就必须重新等满 8000B 才继续写音轨；0.9.35 把队列上限削到 120ms（3840B，剩 1 块 2048B），导致 26s 通话内播放线程 **23 次**进入 `waitBufferFilled(8000)`、音轨欠载重启 6 次，483KB 语音（占总量 **59%**）被削掉，音轨仅交付 10.43s 声音。0.9.36 改为**高低水位迟滞控制**：排队超过 **550ms** 高水位才从队首削到 **320ms** 低水位（且动态保证不低于 SDK `mBuffingBytes` / `mRestoreBufferingBytes + 2048B`），并设 **2s 冷却期**；每次削切独立打日志（削前/削后毫秒数、本次与累计字节数）。
+- **先采样参考再削积压，修复 Speex AEC 参考欠载**：原实现先 `poll()` 削积压再 `toArray()` 取参考，被削掉的大量 PCM 同时从参考信号中消失（实车 `refUnderruns` 高达 355/1305）。现改为每 15ms 先只读快照差分喂参考，再执行延迟控制。
+- **修复参考对齐数组越界隐患**：原 `onDownlinkPcm` 缓冲数组按 `aligned` 长度分配却拷贝 `length` 字节，当 `srcRate/dstRate` 块大小不能整除时（如 48k→16k 立体声 12 字节块）抛 `ArrayIndexOutOfBoundsException` 并被外层吞掉；现抽出纯函数 `alignWithCarry` 安全分离对齐块与余数并补单测。
+
+# QPlay 0.9.35（iCAR03 fork）— 2026-12-31
+
+- **彻底放弃替换 `PlayThread.mPcmQueue` 字段，改为原队列零改动监控（修复 0.9.34 音轨 `0 frames delivered` 全无声）**：ART JIT 会把常驻循环 `PlayThread.run()` 中 `private final mPcmQueue` 字段引用做循环不变量缓存，反射中途替换字段对运行循环不可见（反射看到已换、循环仍读旧队列），导致新 PCM 积在新队列、播放线程在旧队列空等，通话音轨实测 `stop() called with 0 frames delivered`，连拨号回铃音也一并无声。0.9.35 保留 SDK 原 `AudioQueueManager` 不动，仅反射持有其内部 `mBufferQueue`（`LinkedBlockingQueue`）与 `mTotalRemaining`（`AtomicInteger`）两个实例引用：独立守护线程每 15ms 用非阻塞 `poll()` 削超 120ms 的积压并同步扣减计数，通过只读快照 `toArray()` 前后重叠比对提取新增块喂给 Speex AEC 参考（绝不从播放队列消费任何数据）。配套 JVM 单测更新为 `CarLinkCallAudioBridgeTest`。
+
+# QPlay 0.9.34（iCAR03 fork）— 2026-12-31
+
+- **修复通话麦克风格式与 SDK 原生不一致（含微信电话上行对端无声隐患）**：反编译 SDK 原生 `CarAudioRecorder` 确认：当 `channelConfig=12`（立体声参数）且 `setSupportStereoRecord(false)` 时，SDK 原生并不是录 16kHz 立体声，而是**采样率 ×2（32kHz）、按单声道（`CHANNEL_IN_MONO`）建 `AudioRecord`**——32k 单声道 PCM 的字节流交错后恰好对应手机端 16kHz 立体声 L/R。本版自研录音器建轨参数完全复刻这一规则，让上行 PCM 字节流布局与原生一致，Speex AEC 也支持 16kHz/32kHz 对应处理（帧长与 600ms 滤波窗随采样率自动缩放）。
+- **通话开麦前预置 `AudioManager.mode=MODE_IN_COMMUNICATION(3)`**：0.9.32 普通电话实测开麦时 `mode` 仍为 `0`（比 SDK 设 mode=3 早约 200ms），可能导致高通底层按普通麦路径而非通话语音路径开流；现建 `AudioRecord` 前先切到通话模式。
+- **严格对齐 `sendMicRecordData` 数组长度并增加上行 2 秒电平诊断**：SDK `sendMicRecordData` 内部把整个 `data` 数组 `put` 进 `size*2` 字节缓冲（数组长度必须严格等于 `size`，否则部分读会溢出异常）；现按实际有效样本数截取刚好长度的数组传入并检查返回值。同时上行按 **20ms 小块** 读取发送（避免大块攒包抖动），每 2 秒打印一行 `原始峰值 / AEC后峰值 / 发送OK失败数 / Speex参考统计`，后续一眼可判麦有声无声与 SDK 是否收包。
+
+# QPlay 0.9.33（iCAR03 fork）— 2026-12-31
+
+- **紧急修正 0.9.32 通话下行队列读写断开（听不到对方声音）**：0.9.32 只替换了 `PlayThread.mPcmQueue`（播放读取端），未同步替换 `AudioPlayerV2.mInputDataQueue`（`AudioPlayerV2.write()` 写入端；PCM 模式下二者在构造器里原本指向同一队列），导致数据写进旧队列积压（实测 315 块缓冲）、播放线程在新队列空等。本版把 `mPcmQueue` 与 `mInputDataQueue`（若有解码器还包括 `AudioDecoder.mOutputDataQueue`）统一指向同一个 `CarLinkCallAudioQueue` 实例，并清空旧队列残余。
+- **修正 Speex 参考游标在断流时超前写入位置**：参考不足补零时游标原先按整帧前推，导致长时间无参考后 `ref_r` 远超 `ref_w`（实测 `refBacklogMs` 显示负五万多毫秒），后续新参考到达也会被错读为零。改为只前进实际消费的样本数（保证 `ref_r <= ref_w`），参考一到立即被消费；同时修正参考重采样进位缓存边界拷贝。
+
+# QPlay 0.9.32（iCAR03 fork）— 2026-12-31
+
+- **CarLink 普通电话/微信电话「延迟 + 对方听到回音」根治**：
+  - **下行通话队列积压治理（治延迟）**：实车日志显示 SDK 通话播放器内部 `mPcmQueue` 在普通电话（16k 单声道）和微信电话（48k 立体声）下均长期积压约 **1.4～1.5 秒** PCM（`play faster when remain data: 45056`）。SDK 想用 `AudioTrack.setPlaybackParams(1.2x)` 加速追平，但通话走车机外部 DSP 总线（Phone Bus），硬件时钟恒为 1.0x，积压永远消化不掉。新增 `CarLinkCallAudioQueue`（继承 SDK `AudioQueueManager` 并按运行时虚分派覆盖队列接口），在 SDK 音频线程把通话播放器的 `mPcmQueue` 替换为本队列：队列积压超过 **120ms** 时用非阻塞 `poll()` 丢弃最老片段（绝不卡播放线程），只保留最新实时语音。
+  - **Speex 软件 AEC 取代失效的车机平台 AEC（治回音）**：实车取证发现 Java 层 `AcousticEchoCanceler.create` 恒返回 null（同 session 已被策略层占用 AEC 描述符），而真正采集麦克风的输入线程（与车机 `com.tencent.supercar:speechserver` 共享的 16kHz 6 声道线程）在 AudioFlinger 上为 **`0 Effect Chains`**——上行实际上没有任何回声消除，所以「对方听到自己的回音、我方听着正常」。本版内置 BSD-3-Clause 许可的 **SpeexDSP** 原生库（`libqplayaec.so` + 自研 JNI `CarLinkSpeexAec`），从被接管的下行队列处直接提取 PCM 参考（16k/48k、单/立体声统一转 16kHz 单声道），在麦克风上行用 Speex 双路径 AEC（600ms 滤波尾窗，16kHz）实时消回音；同场会话内手机短暂开关麦只重对齐参考游标、**保留已收敛的滤波权重**。
+  - 补齐 `icar-sdk-stubs.jar` 中 `AudioQueueManager` 的真实构造与方法签名（原来是无参占位构造器且缺 `putData`/`release`，直接继承运行期会 `NoSuchMethodError`）。新增 `CarLinkCallAudioQueueTest` 单元测试。
+
+# QPlay 0.9.31（iCAR03 fork）— 2026-12-31
+
+- **修复 CarLink 无线一打电话就退出投屏（实为应用崩溃闪退重启）**：0.9.30 实车 `dropbox` 抓到 `UCarAudioManager.handleMicRecordRequest` 抛 `NullPointerException`（`mAudioRecordListener.onStartRecorder` 对象为 null）。根因是 SDK 的 `mUCarAudioManager` 在 `adapter.init()` 内部才创建（每次重 init 还会换新实例），`UCarAdapter.registerAudioRecorderListener` 在管理器为空时**静默丢弃**注册；0.9.30 在 init 前注册并把「已注册」标记置真，`onInitSuccess` 时的自愈挂载被幂等判断跳过，导致监听从未真正挂上。本版改为：反射复核 SDK 当前 `UCarAudioManager` 实例及其 `mAudioRecordListener` 字段确实指向本实例才视为已挂接；在 `onInitSuccess`、连接进度/状态回调、电话状态回调以及 3 秒心跳守卫中持续自检重挂，杜绝通话开麦空指针。
+- **压制 `UCar_AOAHostSetup` USB 扫描刷屏污染诊断日志**：实测 SDK USB 检测开启时 `AOAHostSetup` 每 0.5s 打印一轮 USB 枚举详情（约 3300 行/分钟），几分钟内把 `DiagnosticJournal` 4MB 持久化日志与 logcat 里的有效断连/通话记录全部挤掉。本版将其归入 `noiseKind` 计数类（debug 逐条模式也跳过入 `DiagnosticJournal`，原始行仍保留在 `LogExporter` 连续落盘文件中）。
+
+# QPlay 0.9.30（iCAR03 fork）— 2026-12-31
+
+- **修复 CarLink（ICCOA）通话回音（普通电话/微信电话）**：
+  - **电话焦点改为车机 `wechatcall` 标签（`usage=2, contentType=4`）**：车机 `mb_audio_config.xml` 中普通电话 `call`（`contentType=1`）与语音唤醒常驻焦点 `vr_mic`（`usage=15`）在混音矩阵里互相 PAUSE/REJECT，通话中 `vr_mic` 重申请导致 QPlay 电话焦点频繁收到 `LOSS_TRANSIENT`，触发 SDK 把 `AudioManager.mode` 打回 `0` 并暂停通话音轨；`wechatcall` 与 `vr_mic` 双向均为共存。播放侧保持 `(2,1)` 共享 session 供 AEC 参考，电话槽不再换自定义声道（避免新 AudioTrack 换 sessionId 断开 AEC 参考）。
+  - **自研麦克风采集 `CarLinkCallAudioRecorder`（`setUseCustomAudioRecord(true)`）**：替代 SDK `CarAudioRecorder` 只 `interrupt()` 不 `stop()`、旧线程退出异步释放 AEC 误拆新录音 AEC 效果链的实现；同参数重复启动幂等跳过保证 AEC 持续收敛，停止先 `AudioRecord.stop()` 再释放，锁定车机内置麦防漂到蓝牙 SCO，通话挂 `AcousticEchoCanceler` 并记录 AEC/路由/session 诊断日志。
+  - **通话期间禁止自持媒体焦点抢焦点**：修复 `silentFocusListener` 收到 `AUDIOFOCUS_GAIN` 也误清 `silentFocusHeld` 的 bug，自持静默焦点与「焦点收回」逻辑增加通话/`AudioManager.mode` 守卫并在通话焦点获得时立即归还，避免焦点栈残留 media GAIN 引发车机 DSP 在媒体/蓝牙电话间来回切源。
+- **修复 CarLink 有线/无线模式串连 + USB 有线驱动 `libusbio.so` 加载失败**：
+  - **严格互斥**：UI 选「有线」档时，底层所有无线广播门禁（自动重播、配对码看门狗自动刷新、5 秒/30 秒兜底 BLE 广播、`refreshPairing`/`reAdvertise`/`startFallback`/`resumeLink` 及断连补播）一律直接看纯偏好 `usbLinkPreferred()`，不再受 `libusbio` 加载状态影响；有线档拒绝一切非 USB（`getConnectType != 2`）通道连入并主动 `disconnect()`，保持无线静默并弹 Toast 告知驱动状态。
+  - **修复 arm64 `libusbio.so` `invalid shdr offset/size: 224628/1536`**：`patch_libusbio_hash.py` 补 `DT_HASH` 后未把 ELF 节头表偏移 `e_shoff` 按 `Elf64_Shdr`（8 字节）对齐，触发 Android linker 拒绝 `dlopen`；脚本已修复对齐并新增 `--realign-shdr` 原地修复能力，`jniLibs` 中 arm64 库已对齐（`e_shoff=0x36d78`），现在「有线」档可真正走 AOA USB。
+- **debug 版默认全量日志**：`BuildConfig.DEBUG` 下 `AppLog` 强制放开 `VERBOSE`（忽略已保存的精简级别），`exporterLogLevel` 默认 `VERBOSE`、连续采集默认开启；`SdkLogCapture` 与 `ProtocolLog` 显式带 `*:V` 覆盖车机 `persist.log.tag` 压制，且 debug 下 `SdkLogCapture` 不做 `noiseKind` 降噪、不聚合、不限每秒 40 行（除 `OPENHU` 自身日志外逐条入 `DiagnosticJournal`）；`LogExporter` 常驻采集限定 `--pid=本进程` 避免 VHAL/框架噪声并支持无限重启、单文件上限放宽至 64MB，`DiagnosticJournal`/`DiagnosticReport` 容量放宽到 10 万行。正式版精简策略完全不变。
+
+# QPlay 0.9.29（iCAR03 fork）— 2026-12-31
+
+- **「检查更新」改静默，国内优先 + 15 秒总截止**：手动点击不再弹不可取消的「正在检查更新」模态进度框（不挡设置页其他按钮），改为后台静默检测、结束才 Toast/弹升级窗；清单顺序调整为 03 商店 CNB → R2 → GitHub（单请求 3s 连接 / 8s 读取，整轮 15s 收口），冷启动与手动点击撞车时复用同一轮结果，不再误报「检查失败」。
+- **修复旧数据源兜底路径的 sha256 404**：Gitee Releases 的 `.sha256` 文件随 Release 资产上传，仓库已不再落盘 `releases/` 目录；`GiteeHtmlSource` / `GiteeApiSource` 的 `sha256Url` 从 `raw/master/releases/<file>.sha256` 改为同 tag 的 Release 资产直链 `releases/download/<tag>/<file>.sha256`（Gitee 上已验证 200）。0.9.28 清单内联 sha256 不受影响，本版保证在 GitHub + R2 + CNB 全部不可达回退旧 Gitee 网页/API 时也能完成校验升级。
+
+# QPlay 0.9.28（iCAR03 fork）— 2026-12-31
+
+- **更新检测改走官方更新清单（`latest.json`）**：新增 `ManifestSource` + `UpdateManifest`，按顺序读取 GitHub Release 最新清单 → 03 APP 商店 R2 清单 → CNB 清单；清单条目必须同时匹配**当前包名 `com.qplay.app` 与签名证书指纹 `3464200a…`** 才会提示更新。换了包名/证书的 fork（如 DPCar）在官方清单里查不到自己，直接判「未登记客户端」静默放弃，不再回退解析 Gitee Releases 网页拿到 QPlay 官方包；只有清单整体不可达时才回退旧网页/API 数据源。
+- **清单内联 sha256 + 信任域扩展**：清单直接带 64 位 sha256，下载后不再额外请求 `.sha256` 文件；`UpdatePolicy` 信任域新增 `github.com` / `raw.githubusercontent.com` / `download.9.9studio.fun` / `cnb.cool`（仍拒绝仿冒后缀），并保留安装前 `SignatureCheck` 同签名复核。
+- **发布端预检脚本 `tools/make_update_manifest.py`**：只有包名 `com.qplay.app`、官方证书、v2 单签名、非 debuggable 的 APK 才能生成清单；CI 在发版时生成 `latest.json` 并随 GitHub/Gitee Release 一并上传。
+
+# QPlay 0.9.27（iCAR03 fork）— 2026-12-31
+
+- **捐助名单新增两位**：Xxiner（2026-12-25，5 元）、鑫森（2026-12-26，3 元），同步到应用「关于」页、中英文 README 与官网中英文页。
+- **重新上架 03 APP 商店**：在架版本由 0.8.3（versionCode 114）更新为 0.9.27（166），补齐 0.9.4～0.9.26 的全部更新。
+
 # QPlay 0.9.26（iCAR03 fork）— 2026-12-30
 
 - **CarLink（ICCOA）多声道分离默认开启**：音乐、导航、通知、电话在协议线上本就按 `AudioType` 分开推流（57229 端口 20 字节帧头 `methodIndex` 携带类型），SDK 也按类型各建一条 `AudioTrack`。本版把各音源的**播放用途**真正拆开：音乐 `USAGE_MEDIA`（保持不变）、导航 `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE(12)`、通知由媒体用途改为 `USAGE_NOTIFICATION(5)`、铃声改为 `USAGE_NOTIFICATION_RINGTONE(6)`、电话改为 `USAGE_VOICE_COMMUNICATION(2)` 并用独立焦点键 `"2_2_1"`（旧版通话返回 null 与音乐共用 `"1_1_2"` 焦点键；`focusGain` 避开音乐一次性闩）、语音助手固定 `USAGE_ASSISTANT(16)` 且不再跟随 `miauto_nav_usage` 覆盖。

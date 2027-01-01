@@ -29,6 +29,10 @@ internal object HttpSupport {
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 60_000
 
+    /** 清单/兜底检测专用短超时（0.9.29）：国内优先、快速失败，不让「检查更新」卡住 UI。 */
+    internal const val FAST_CONNECT_TIMEOUT_MS = 3_000
+    internal const val FAST_READ_TIMEOUT_MS = 8_000
+
     /** 文本响应（网页 / sha256 文件）大小上限：防劫持响应把进程撑爆。 */
     private const val MAX_TEXT_CHARS = 2 * 1024 * 1024
 
@@ -37,10 +41,25 @@ internal object HttpSupport {
      *
      * @return 响应体；网络错误 / 非 2xx / 超限返回 null（调用方负责记日志）
      */
-    fun getText(url: String): String? {
+    fun getText(url: String): String? = getText(url, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
+
+    /**
+     * 可指定超时与整体截止时间的 GET（0.9.29）。
+     *
+     * 清单/兜底检测传入短超时与 [deadlineMs]，避免车机弱网下单个地址卡满 60s。
+     */
+    fun getText(url: String, connectTimeoutMs: Int, readTimeoutMs: Int, deadlineMs: Long = Long.MAX_VALUE): String? {
+        val now = System.currentTimeMillis()
+        if (now >= deadlineMs) {
+            AppLog.w("更新检测：已达检测截止时间，跳过 $url")
+            return null
+        }
+        val remaining = (deadlineMs - now).coerceAtLeast(1L)
+        val readTimeout = minOf(readTimeoutMs.toLong(), remaining).toInt().coerceAtLeast(1)
+        val connectTimeout = minOf(connectTimeoutMs.toLong(), remaining).toInt().coerceAtLeast(1)
         var conn: HttpURLConnection? = null
         return try {
-            conn = open(url)
+            conn = open(url, connectTimeout, readTimeout)
             val code = conn.responseCode
             if (code !in 200..299) {
                 AppLog.w("更新检测：HTTP $code ← $url")
@@ -73,10 +92,10 @@ internal object HttpSupport {
         }
     }
 
-    private fun open(url: String): HttpURLConnection {
+    private fun open(url: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = CONNECT_TIMEOUT_MS
-        conn.readTimeout = READ_TIMEOUT_MS
+        conn.connectTimeout = connectTimeoutMs
+        conn.readTimeout = readTimeoutMs
         conn.instanceFollowRedirects = true
         conn.setRequestProperty("User-Agent", USER_AGENT)
         conn.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
@@ -100,11 +119,17 @@ internal object HttpSupport {
  */
 class GiteeHtmlSource(
     private val log: (String) -> Unit = { AppLog.i(it) },
-    private val warn: (String) -> Unit = { AppLog.w(it) }
+    private val warn: (String) -> Unit = { AppLog.w(it) },
+    private val deadlineMs: Long = Long.MAX_VALUE
 ) : UpdateSource {
 
     override fun fetchLatest(): RemoteRelease? {
-        val page = HttpSupport.getText(RELEASES_PAGE_URL) ?: run {
+        val page = HttpSupport.getText(
+            RELEASES_PAGE_URL,
+            HttpSupport.FAST_CONNECT_TIMEOUT_MS,
+            HttpSupport.FAST_READ_TIMEOUT_MS,
+            deadlineMs
+        ) ?: run {
             log("更新检测[html]：releases 网页拉取失败（网络或超时），本轮放弃")
             return null
         }
@@ -172,7 +197,9 @@ class GiteeHtmlSource(
         fun toRelease(): RemoteRelease = RemoteRelease(
             versionName = tag.removePrefix("v"),
             apkUrl = url,
-            sha256Url = RAW_BASE_URL + file + ".sha256"
+            // 0.9.29：校验文件随 Release 资产一起上传（仓库 releases/ 目录不再落盘 .sha256），
+            // 旧 raw/master/releases/ 路径已 404，改为同 tag 的 Release 资产直链。
+            sha256Url = REPO_BASE_URL + "releases/download/" + tag + "/" + file + ".sha256"
         )
     }
 
@@ -186,7 +213,6 @@ class GiteeHtmlSource(
     private companion object {
         const val REPO_BASE_URL = "https://gitee.com/deku772/QPlay/"
         const val RELEASES_PAGE_URL = REPO_BASE_URL + "releases"
-        const val RAW_BASE_URL = REPO_BASE_URL + "raw/master/releases/"
 
         /** tag 字符集放宽到 [0-9A-Za-z._-]，兼容未来 `v0.1.11-preview` 式后缀 tag。 */
         val APK_LINK = Regex("""releases/download/(v[0-9A-Za-z._-]+)/([0-9A-Za-z._-]+\.apk)""")
@@ -205,13 +231,19 @@ class GiteeHtmlSource(
  * `name == "QPlay-" + tagName去v前缀 + ".apk"` 的精确匹配项。
  */
 class GiteeApiSource(
-    private val log: (String) -> Unit = { AppLog.i(it) }
+    private val log: (String) -> Unit = { AppLog.i(it) },
+    private val deadlineMs: Long = Long.MAX_VALUE
 ) : UpdateSource {
 
     override fun fetchLatest(): RemoteRelease? {
         val found = mutableListOf<RemoteRelease>()
         for (page in 1..MAX_PAGES) {
-            val body = HttpSupport.getText("$API_RELEASES_URL?page=$page&per_page=$PAGE_SIZE") ?: break
+            val body = HttpSupport.getText(
+                "$API_RELEASES_URL?page=$page&per_page=$PAGE_SIZE",
+                HttpSupport.FAST_CONNECT_TIMEOUT_MS,
+                HttpSupport.FAST_READ_TIMEOUT_MS,
+                deadlineMs
+            ) ?: break
             val arr = try {
                 JSONArray(body)
             } catch (e: Exception) {
@@ -255,7 +287,7 @@ class GiteeApiSource(
             out += RemoteRelease(
                 versionName = tag.removePrefix("v"),
                 apkUrl = url,
-                sha256Url = RAW_BASE_URL + expected + ".sha256"
+                sha256Url = RELEASE_DOWNLOAD_BASE + tag + "/" + expected + ".sha256"
             )
         }
         return out
@@ -263,7 +295,7 @@ class GiteeApiSource(
 
     private companion object {
         const val API_RELEASES_URL = "https://gitee.com/api/v5/repos/deku772/QPlay/releases"
-        const val RAW_BASE_URL = "https://gitee.com/deku772/QPlay/raw/master/releases/"
+        const val RELEASE_DOWNLOAD_BASE = "https://gitee.com/deku772/QPlay/releases/download/"
         const val MAX_PAGES = 2
         const val PAGE_SIZE = 100
     }

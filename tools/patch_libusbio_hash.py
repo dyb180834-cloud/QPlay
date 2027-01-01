@@ -195,10 +195,17 @@ def patch(src_path: str, out_path: str):
     insert_at = last_load['offset'] + last_load['filesz']
     assert insert_at <= len(data)
     bss_size = last_load['memsz'] - last_load['filesz']
-    hash_vaddr = (last_load['vaddr'] + last_load['memsz'] + 3) & ~3
+    shdr_align = 8 if elf['is64'] else 4
+    hash_vaddr = (last_load['vaddr'] + last_load['memsz'] + shdr_align - 1) & ~(shdr_align - 1)
     zero_block = hash_vaddr - (last_load['vaddr'] + last_load['filesz'])
     assert zero_block >= bss_size
-    shift = zero_block + len(hash_bytes)
+    # 插入总字节数必须同时满足 ELF 节头表对齐（ELF64=8）以及所有被后移节的对齐，
+    # 否则 e_shoff 变成 4 mod 8 会被 Android linker 判为 invalid shdr offset/size。
+    tail_aligns = [shdr_align] + [s[8] for s in secs
+                                 if s[1] != SHT_NOBITS and s[4] >= insert_at and s[8]]
+    align_lcm = max(tail_aligns)
+    shift = (zero_block + len(hash_bytes) + align_lcm - 1) & ~(align_lcm - 1)
+    end_pad = shift - zero_block - len(hash_bytes)
 
     # 节头表后移：更新 e_shoff 与每个节的 sh_offset（NOBITS 除外）。
     # 注意 ELF64 的 sh_offset / e_shoff 都是 8 字节（以前按 4 字节写，把偏移写进了 sh_addr
@@ -216,7 +223,7 @@ def patch(src_path: str, out_path: str):
     struct.pack_into(word, data, elf['e_shoff_off'], e_shoff_old + shift)
 
     tail = bytes(data[insert_at:])
-    data[insert_at:] = b'\x00' * zero_block + hash_bytes + tail
+    data[insert_at:] = b'\x00' * zero_block + hash_bytes + b'\x00' * end_pad + tail
     # 扩展最后一个 PT_LOAD：p_filesz 与 p_memsz 同增 shift（原 bss 已补零，无残留 NOBITS）。
     p_filesz_off = 32 if elf['is64'] else 16
     struct.pack_into('<QQ' if elf['is64'] else '<II', data,
@@ -234,10 +241,54 @@ def patch(src_path: str, out_path: str):
              hash_vaddr, insert_at + zero_block, nbucket, nchain))
 
 
+def check_layout(data: bytes, elf):
+    """校验 ELF 节头表与节偏移对齐/越界（模拟 Android linker 的 shdr 检查）。"""
+    e_shoff, e_shentsize, secs = elf['e_shoff'], elf['e_shentsize'], elf['secs']
+    shdr_align = 8 if elf['is64'] else 4
+    assert e_shentsize == elf['sh_size'], 'unexpected e_shentsize %d' % e_shentsize
+    assert e_shoff % shdr_align == 0, 'e_shoff 0x%x not aligned to %d' % (e_shoff, shdr_align)
+    assert e_shoff + len(secs) * e_shentsize <= len(data), 'shdr table beyond EOF'
+    for i, s in enumerate(secs):
+        align = s[8] or 1
+        if s[1] == SHT_NOBITS:
+            continue
+        assert s[4] + s[5] <= len(data), 'section %d beyond EOF' % i
+        assert s[4] % align == 0, 'section %d sh_offset 0x%x unaligned to %d' % (i, s[4], align)
+
+
+def realign_shdr(path: str):
+    """修复已打补丁但 e_shoff 未按 8（ELF64）/4（ELF32）对齐的 so。
+
+    只在节头表前补零填充并改写 ELF 头里的 e_shoff，不改动任何 PT_LOAD 字节、
+    也不改动任何节的相对顺序与 sh_offset。
+    """
+    data = bytearray(open(path, 'rb').read())
+    elf = parse_elf(data)
+    shdr_align = 8 if elf['is64'] else 4
+    e_shoff = elf['e_shoff']
+    new_shoff = (e_shoff + shdr_align - 1) & ~(shdr_align - 1)
+    pad = new_shoff - e_shoff
+    if pad == 0:
+        print('shdr already aligned: %s (e_shoff=0x%x)' % (path, e_shoff))
+        return
+    table_size = len(elf['secs']) * elf['e_shentsize']
+    assert e_shoff + table_size == len(data), \
+        'section header table is not at EOF (tail=%d)' % (len(data) - (e_shoff + table_size))
+    for p_ in elf['phdrs']:
+        if p_['type'] == PT_LOAD:
+            assert p_['offset'] + p_['filesz'] <= e_shoff, 'PT_LOAD overlaps shdr padding'
+    struct.pack_into('<Q' if elf['is64'] else '<I', data, elf['e_shoff_off'], new_shoff)
+    out = bytes(data[:e_shoff]) + b'\x00' * pad + bytes(data[e_shoff:])
+    verify(out)
+    open(path, 'wb').write(out)
+    print('realigned shdr: %s e_shoff 0x%x -> 0x%x (+%d B)' % (path, e_shoff, new_shoff, pad))
+
+
 def verify(data: bytes, nsym=None, names=None, shndx=None, bind=None):
-    """按 bionic soinfo_elf_lookup 的语义做严格校验。"""
+    """按 bionic soinfo_elf_lookup 的语义做严格校验，并检查节头布局合法性。"""
     elf = parse_elf(data)
     phdrs, secs = elf['phdrs'], elf['secs']
+    check_layout(data, elf)
     loads = [p for p in phdrs if p['type'] == PT_LOAD]
     dyn = next(p for p in phdrs if p['type'] == PT_DYNAMIC)
     tags, _ = dynamic_tags(data, dyn, elf['dyn_step'], elf['dyn_fmt'])
@@ -295,7 +346,10 @@ def verify(data: bytes, nsym=None, names=None, shndx=None, bind=None):
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--verify':
         verify(open(sys.argv[2], 'rb').read())
+    elif len(sys.argv) == 3 and sys.argv[1] == '--realign-shdr':
+        realign_shdr(sys.argv[2])
     elif len(sys.argv) == 3:
         patch(sys.argv[1], sys.argv[2])
     else:
-        sys.exit('usage: patch_libusbio_hash.py <orig libusbio.so> <out.so> | --verify <patched.so>')
+        sys.exit('usage: patch_libusbio_hash.py <orig libusbio.so> <out.so> | '
+                 '--verify <patched.so> | --realign-shdr <patched.so>')

@@ -151,6 +151,10 @@ class MainActivity : BaseActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
+        // 插线拉起 = 用户在系统 USB 框里同意过用本应用打开手机（「默认使用」路径）：HiCar 有线据此
+        // 在授权前先等系统自动授权（见 UsbAutoConnectPolicy 的 800ms 宽限），免掉多余的授权框。
+        markUsbAttachAccepted(intent)
+
         // 插线自动拉起（0.7.17）：过滤器别名默认启用后，任何匹配类别的 USB 设备都会把本页拉起。
         // 拉起后的去向按档位分流，不再一律跳 HiCar —— CarLink 有线档被拉起时首页自己就在
         // 「等待插入数据线」，SDK 认线接管；只有 HiCar 档才进 HiCar 页面。忽略列表里的设备
@@ -960,7 +964,22 @@ class MainActivity : BaseActivity() {
                     "launcher=${intent.hasCategory(Intent.CATEGORY_LAUNCHER)} " +
                     "source=${intent.getStringExtra(EXTRA_LAUNCH_SOURCE) ?: "none"}"
         )
+        markUsbAttachAccepted(intent)
         handleLaunchIntent(intent)
+    }
+
+    /**
+     * 被「设备接入」拉起（且不是从最近任务重开）→ 记下「用户同意过用本应用打开手机」。
+     * 从最近任务重开时系统会把当初那次的 Intent 再给一遍，那不是插线，不能算。
+     */
+    private fun markUsbAttachAccepted(intent: Intent?) {
+        if (intent?.action != android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        val settings = com.qplay.hicar.AppSettings(this)
+        if (!settings.usbAttachAccepted) {
+            settings.usbAttachAccepted = true
+            com.andrerinas.openheadunit.utils.AppLog.i("MainActivity: 插线拉起 → 记下 USB 授权已同意（HiCar 自动授权宽限生效）")
+        }
     }
 
     /**

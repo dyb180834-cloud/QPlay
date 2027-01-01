@@ -28,20 +28,20 @@ class UpdatePromptController(private val host: Host) {
 
     private var progressDialog: AlertDialog? = null
 
-    /** 入口点击：会话门禁 → in-flight 守卫 → 检测。 */
+    /**
+     * 入口点击：会话门禁 → 静默检测（0.9.29 起不弹「正在检查更新」模态框）。
+     *
+     * 车机弱网下检测要串行试国内/海外清单，模态进度框会挡住设置页其他按钮；
+     * 现在点击后直接返回、后台静默跑（15s 总截止），只在检测结束时用 Toast 或升级弹窗反馈。
+     */
     fun start() {
         val context = host.contextOrNull() ?: return
         if (UpdateChecker.isCastActive(context)) {
             Toast.makeText(context, context.getString(R.string.update_cast_active), Toast.LENGTH_LONG).show()
             return
         }
-        if (UpdateChecker.isChecking()) {
-            Toast.makeText(context, context.getString(R.string.update_checking), Toast.LENGTH_SHORT).show()
-            return
-        }
         // 注意：手动入口不受 miauto_update_check 总开关限制 —— 该开关只管冷启动自动检测
         // （灰度期默认关，「手动按钮才即时连打」，见技术方案 §6 限流行）。
-        showProgress(context, context.getString(R.string.update_checking))
         UpdateChecker.check(context, manual = true) { decision -> handleDecision(decision) }
     }
 

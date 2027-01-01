@@ -31,9 +31,15 @@ internal object UsbAutoConnect {
     /** 每切换一次加一：界面上依赖这个开关的说明据此重读 [isEnabled]。 */
     val changes: StateFlow<Int> = mutableChanges.asStateFlow()
 
+    /**
+     * 清单里 [MainActivity] 的 UsbAttachAlias 自 0.7.17 起默认 `enabled="true"`，没被显式关过时
+     * 系统返回 [PackageManager.COMPONENT_ENABLED_STATE_DEFAULT]，那也算「开」—— 只有显式停用
+     * （[setEnabled] 传 false 写 DISABLED）才算关。旧判据只认 == ENABLED，默认状态下永远读成
+     * false，导致「插线时不再弹窗」的 800ms 自动授权宽限从不生效。
+     */
     fun isEnabled(context: Context): Boolean = try {
-        context.packageManager.getComponentEnabledSetting(component(context)) ==
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        context.packageManager.getComponentEnabledSetting(component(context)) !=
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     } catch (e: RuntimeException) {
         false
     }

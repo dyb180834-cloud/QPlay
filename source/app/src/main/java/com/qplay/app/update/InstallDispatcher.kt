@@ -215,6 +215,13 @@ object SignatureCheck {
         return archive.all { it in current }
     }
 
+    /**
+     * 当前应用的签名证书指纹集合（小写 hex）。
+     *
+     * 更新清单（[UpdateManifest]）用它匹配条目：证书不在清单登记内 → 视为非官方客户端。
+     */
+    fun fingerprints(context: Context): Set<String> = currentFingerprints(context)
+
     private fun currentFingerprints(context: Context): Set<String> {
         val pm = context.packageManager
         val info = packageInfo(pm, context.packageName)
