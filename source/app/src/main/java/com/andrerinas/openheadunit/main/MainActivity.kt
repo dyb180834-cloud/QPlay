@@ -126,8 +126,8 @@ class MainActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         // 4.4 无 adb 自诊断（0.9.1 临时）：Activity 已创建。诊断完移除。
         runCatching {
-            java.io.File("/sdcard/QPlayBoot").mkdirs()
-            java.io.File("/sdcard/QPlayBoot/4-activity.txt").writeText("ok")
+            java.io.File("/sdcard/DPcarBoot").mkdirs()
+            java.io.File("/sdcard/DPcarBoot/4-activity.txt").writeText("ok")
         }
         com.andrerinas.openheadunit.hud.BydNavigationOutputs.onAppOpened(applicationContext)
 

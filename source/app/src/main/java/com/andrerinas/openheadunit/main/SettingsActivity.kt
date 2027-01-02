@@ -47,9 +47,10 @@ class SettingsActivity : BaseActivity() {
         val navHostFragment = supportFragmentManager.findFragmentById(R.id.settings_nav_host) as NavHostFragment
         val navController = navHostFragment.navController
 
-        // Set the start destination to settingsFragment instead of homeFragment
+        // 0.1.0：设置入口直接进入预览 A+ 版式的设置页（左分类导航 + 基本/高级页签），
+        // 原设置根页（DriveSettingsFragment）的入口已合并进「应用」分类。
         val navGraph = navController.navInflater.inflate(R.navigation.nav_graph)
-        navGraph.startDestination = R.id.driveSettingsFragment
+        navGraph.startDestination = R.id.settingsFragment
         navController.graph = navGraph
 
         // Open a specific sub-screen when requested (e.g. from the onboarding wizard),
@@ -57,7 +58,7 @@ class SettingsActivity : BaseActivity() {
         val requestedDestination = intent?.getIntExtra(EXTRA_DESTINATION, 0) ?: 0
         val restoredDestination = if (requestedDestination != 0) requestedDestination
             else savedInstanceState?.getInt(KEY_CURRENT_DESTINATION, 0) ?: 0
-        if (restoredDestination != 0 && restoredDestination != R.id.driveSettingsFragment) {
+        if (restoredDestination != 0 && restoredDestination != R.id.settingsFragment) {
             try {
                 navController.navigate(restoredDestination)
             } catch (_: Exception) {}

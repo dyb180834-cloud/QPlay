@@ -696,8 +696,18 @@ class H264Decoder(private val listener: Listener?) {
         }
     }
 
+    @Volatile
+    private var ptsStepUs = PTS_STEP_US
+
+    /** 按协商帧率调整 PTS 步长（30fps→33333us，60fps→16667us），避免非低延迟解码器按半速时间轴排帧。 */
+    fun setFrameRate(fps: Int) {
+        if (fps in 10..120) {
+            ptsStepUs = 1_000_000L / fps
+        }
+    }
+
     private fun nextPts(): Long {
-        ptsUs += PTS_STEP_US
+        ptsUs += ptsStepUs
         return ptsUs
     }
 

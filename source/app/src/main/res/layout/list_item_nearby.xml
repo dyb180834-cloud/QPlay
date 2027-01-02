@@ -7,21 +7,21 @@
     android:gravity="center_vertical"
     android:paddingStart="16dp"
     android:paddingEnd="16dp"
-    android:layout_marginBottom="2dp"
-    android:background="@drawable/bg_setting_single">
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/da_item_card">
 
     <ImageView
         android:layout_width="32dp"
         android:layout_height="32dp"
         app:srcCompat="@drawable/ic_phone"
         android:layout_marginEnd="16dp"
-        app:tint="?android:attr/textColorPrimary" />
+        app:tint="@color/da_text" />
 
     <TextView
         android:id="@+id/deviceName"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="?android:attr/textColorPrimary"
+        android:textColor="@color/da_text"
         android:textSize="18sp"
         android:textStyle="bold" />
 

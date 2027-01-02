@@ -1,40 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 投屏模式卡（借鉴 DPcar Bento 版式）：整行只需设 isSelected=true，
-     图标底 / 标题 / 副标题 / 单选圈通过 duplicateParentState 与状态选择器自动联动。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/qp_mode_preview"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:background="@drawable/bg_mode_card"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="10dp"
-    android:paddingEnd="10dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp">
+    android:paddingStart="18dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp">
 
     <FrameLayout
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="@drawable/qp_mode_tile"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:background="@drawable/bg_mode_tile"
         android:duplicateParentState="true">
 
         <ImageView
             android:id="@+id/modeIcon"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:layout_gravity="center"
             android:duplicateParentState="true"
             android:importantForAccessibility="no"
-            app:tint="@color/qp_mode_tile_icon" />
+            app:tint="@color/mode_tile_icon" />
     </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
+        android:layout_marginStart="16dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -44,25 +43,27 @@
             android:layout_height="wrap_content"
             android:duplicateParentState="true"
             android:fontFamily="sans-serif-medium"
-            android:textColor="@color/qp_mode_title_text"
-            android:textSize="15sp"
+            android:lineSpacingExtra="1dp"
+            android:textColor="@color/mode_title_text"
+            android:textSize="20sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/modeSub"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:ellipsize="end"
-            android:maxLines="1"
+            android:layout_marginTop="4dp"
+            android:duplicateParentState="true"
+            android:lineSpacingExtra="2dp"
             android:textColor="@color/da_muted"
-            android:textSize="10.5sp" />
+            android:maxLines="2"
+            android:textSize="14.5sp" />
     </LinearLayout>
 
     <FrameLayout
-        android:layout_width="20dp"
-        android:layout_height="20dp"
-        android:layout_marginStart="6dp"
-        android:background="@drawable/qp_mode_radio"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="10dp"
+        android:background="@drawable/bg_mode_radio"
         android:duplicateParentState="true" />
 </LinearLayout>

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground">
+    android:background="@color/da_background">
 
     <!-- Main content -->
     <LinearLayout
@@ -14,11 +14,12 @@
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="60dp"
             app:title="@string/loading_screen"
             app:navigationIcon="@drawable/ic_arrow_back_white"
-            app:titleTextColor="?android:attr/textColorPrimary"
-            app:navigationIconTint="?android:attr/textColorPrimary" />
+            app:titleTextColor="@color/da_text"
+            app:navigationIconTint="@color/da_text"
+            app:titleTextAppearance="@style/DpToolbarTitle" />
 
         <ScrollView
             android:layout_width="match_parent"
@@ -152,7 +153,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/loading_screen_show_text"
-                            android:textColor="?android:attr/textColorPrimary"
+                            android:textColor="@color/da_text"
                             android:textSize="15sp" />
 
                         <Switch
@@ -175,7 +176,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/loading_screen_keep_aspect_ratio"
-                            android:textColor="?android:attr/textColorPrimary"
+                            android:textColor="@color/da_text"
                             android:textSize="15sp" />
 
                         <Switch
@@ -204,14 +205,14 @@
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/loading_screen_scale"
-                                android:textColor="?android:attr/textColorPrimary"
+                                android:textColor="@color/da_text"
                                 android:textSize="15sp" />
 
                             <TextView
                                 android:id="@+id/txt_scale_value"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textColor="?android:attr/textColorSecondary"
+                                android:textColor="@color/da_muted"
                                 android:textSize="15sp"
                                 android:text="100%" />
                         </LinearLayout>
@@ -241,7 +242,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/loading_screen_loop_video"
-                            android:textColor="?android:attr/textColorPrimary"
+                            android:textColor="@color/da_text"
                             android:textSize="15sp" />
 
                         <Switch

@@ -3,9 +3,9 @@ package com.andrerinas.openheadunit.main
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
@@ -54,10 +54,12 @@ import com.qplay.hicar.DeviceInfo
 import com.qplay.hicar.HiCarActivity
 import com.qplay.hicar.HiCarApp
 import com.qplay.hicar.Phase
+import com.qplay.hicar.QrZoomDialog
 import com.qplay.hicar.WiredNetworkMode
 import com.qplay.hicar.WiredNetworkPreferences
 import com.qplay.hicar.WiredRoutePolicy
 import com.qplay.hicar.WirelessPreferences
+import com.qplay.hicar.wireless.AutoHold
 import com.qplay.hicar.wireless.WirelessNotice
 import com.qplay.hicar.wireless.WirelessPermissions
 import com.qplay.hicar.wireless.WirelessPhase
@@ -68,7 +70,6 @@ import io.github.gcbond.openhc.platform.media.AudioStreamChoice
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import androidx.activity.result.contract.ActivityResultContracts
-import com.qplay.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
 
 /**
@@ -79,14 +80,13 @@ import kotlinx.coroutines.launch
  *    此前的 `layout-port/` 副本长期没跟上，竖屏下模式按钮与全部 Tab 在视图层级里根本不存在 ——
  *    那正是「代码里有、界面上没有」的根因。删掉副本后两者不可能再漂移。
  *  · **三种投屏模式各有自己的档位**：[applyModeVisibility] 决定显示哪些 Tab，
- *    [switchMode] 决定切过去时该起哪条链路（CarLink=ICCOA / CarLife=CarLife+ 无线或 AOA / CarPlay=无 MFi 硬件）。
+ *    [switchMode] 决定切过去时该起哪条链路（CarLink=ICCOA / CarLife=百度 AOA / CarPlay=无 MFi 硬件）。
  *  · 配对码的显隐完全由 [IcocaBridge.State.pinCode] 驱动（含 45 秒保留期），不再随阶段抖动。
  */
 class HomeFragment : Fragment() {
 
     private val app get() = App.provide(requireContext())
 
-    private lateinit var updateController: UpdatePromptController
 
     /** 当前投屏模式；[render] 据此决定哪些控件有意义。 */
     private var currentMode: ProjectionMode = ProjectionMode.CARLIFE
@@ -285,129 +285,804 @@ class HomeFragment : Fragment() {
      * 两者不会误判。因为布局只有一份，这里只调 orientation 与 LayoutParams，
      * 不碰任何 id —— 也就不会出现「某个方向少几个控件」。
      */
-    private fun applyResponsiveLayout(view: View) {
+        private fun applyResponsiveLayout(view: View) {
         val cfg = resources.configuration
-        val narrow = cfg.screenWidthDp < 600
-        // 横屏车机可用高度很小（1080x2340 手机横过来只有 393dp），30sp 的大标题 + 两段
-        // 说明会把整张卡片顶出首屏 —— 横屏时单独走「紧凑」档（2026-12-03）。
-        val short = cfg.screenHeightDp < 520
-        val pad = dp(if (short) 14 else if (narrow) 16 else 24)
-        view.findViewById<View>(R.id.home_root)?.setPadding(pad, pad, pad, pad)
+        val narrow = cfg.screenWidthDp < 600 || cfg.screenHeightDp > cfg.screenWidthDp
+        val padH = dp(if (narrow) 18 else 24)
+        (view as? ViewGroup)?.setPadding(padH, dp(if (narrow) 12 else 16), padH, 0)
+        // ScrollView 填满顶栏以下全部高度
+        val scroll = (view as? ViewGroup)?.let { v ->
+            (0 until v.childCount).map { v.getChildAt(it) }.firstOrNull { it is android.widget.ScrollView } as? android.widget.ScrollView
+        }
+        scroll?.isFillViewport = !narrow
+        scroll?.layoutParams?.let { lp -> lp.height = if (narrow) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT; if (lp is LinearLayout.LayoutParams) { lp.weight = if (narrow) 0f else 1f; scroll.layoutParams = lp } }
 
-        view.findViewById<TextView>(R.id.headline)?.setTextSize(
-            TypedValue.COMPLEX_UNIT_SP,
-            if (short) 21f else if (narrow) 24f else 30f
-        )
-        view.findViewById<TextView>(R.id.description)?.setTextSize(
-            TypedValue.COMPLEX_UNIT_SP,
-            if (short) 13f else if (narrow) 14f else 16f
-        )
-        view.findViewById<TextView>(R.id.pairing_code)?.setTextSize(
-            TypedValue.COMPLEX_UNIT_SP, if (narrow) 44f else 48f
-        )
+        val header = (view as? ViewGroup)?.getChildAt(0) as? LinearLayout
+        header?.layoutParams?.let { lp -> lp.height = dp(if (narrow) 48 else 58) }
 
-        // 横屏（可用高 < 520dp）时把品牌 slogan 整块收起来：393dp 的高度里，标题 + 两段
-        // 说明要吃掉 250dp，剩下的空间连「选择投屏模式」都露不出来。车机横屏是常态，
-        // slogan 没必要常驻；卡片和操作区才是要看的（2026-12-03）。
-        view.findViewById<View>(R.id.headline)?.visibility = if (short) View.GONE else View.VISIBLE
-        view.findViewById<View>(R.id.description)?.visibility = if (short) View.GONE else View.VISIBLE
-
-        // 横屏再把 2×2 操作区压成 1×4：两行按钮在 393dp 高度里要吃掉 160dp，
-        // 压成一行多出的 80dp 正好够卡片露出「状态 + 打开投屏」。
-        view.findViewById<LinearLayout>(R.id.action_row_1)?.let { row1 ->
-            val row2 = view.findViewById<LinearLayout>(R.id.action_row_2)
-            if (short && row2 != null && row2.visibility == View.VISIBLE && row2.childCount > 0) {
-                val moved = (0 until row2.childCount).map { row2.getChildAt(it) }
-                row2.removeAllViews()
-                moved.forEach { child ->
-                    (child.layoutParams as LinearLayout.LayoutParams).apply {
-                        width = 0
-                        weight = 1f
-                        marginStart = dp(8)
-                        topMargin = 0
-                    }
-                    row1.addView(child)
-                }
-                row2.visibility = View.GONE
-            }
+        val homeRoot = view.findViewById<LinearLayout>(R.id.home_root)
+        homeRoot?.layoutParams?.let { lp -> lp.height = if (narrow) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT }
+        val left = view.findViewById<View>(R.id.left_col)
+        val center = view.findViewById<View>(R.id.center_col)
+        val right = view.findViewById<View>(R.id.info_row)
+        val bento = view.findViewById<LinearLayout>(R.id.bento_row)
+        if (bento != null) {
+            bento.layoutParams.height = if (narrow) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT
+            bento.orientation = if (narrow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        }
+        if (narrow) {
+            (left?.layoutParams as? LinearLayout.LayoutParams)?.apply { width = LinearLayout.LayoutParams.MATCH_PARENT; height = LinearLayout.LayoutParams.WRAP_CONTENT; weight = 0f; marginStart = 0; topMargin = 0 }
+            (center?.layoutParams as? LinearLayout.LayoutParams)?.apply { width = LinearLayout.LayoutParams.MATCH_PARENT; height = LinearLayout.LayoutParams.WRAP_CONTENT; weight = 0f; marginStart = 0; topMargin = dp(14) }
+            (right?.layoutParams as? LinearLayout.LayoutParams)?.apply { width = LinearLayout.LayoutParams.MATCH_PARENT; height = LinearLayout.LayoutParams.WRAP_CONTENT; weight = 0f; marginStart = 0; topMargin = dp(14) }
+        } else {
+            (left?.layoutParams as? LinearLayout.LayoutParams)?.apply { width = dp(272); height = LinearLayout.LayoutParams.MATCH_PARENT; weight = 0f; marginStart = 0; topMargin = 0 }
+            (center?.layoutParams as? LinearLayout.LayoutParams)?.apply { width = 0; height = LinearLayout.LayoutParams.MATCH_PARENT; weight = 1f; marginStart = dp(14); topMargin = 0 }
+            (right?.layoutParams as? LinearLayout.LayoutParams)?.apply { width = dp(388); height = LinearLayout.LayoutParams.MATCH_PARENT; weight = 0f; marginStart = dp(14); topMargin = 0 }
         }
 
-        // 状态 / 配对码 / 赞赏码：宽屏左右，窄屏上下。
-        view.findViewById<LinearLayout>(R.id.status_qr_row)?.let { row ->
-            val statusCol = row.findViewById<View>(R.id.status_col)
-            val qrCol = row.findViewById<View>(R.id.qr_col)
-            if (narrow) {
-                row.orientation = LinearLayout.VERTICAL
-                (statusCol.layoutParams as LinearLayout.LayoutParams).apply {
-                    width = LinearLayout.LayoutParams.MATCH_PARENT
-                    weight = 0f
-                }
-                (qrCol.layoutParams as LinearLayout.LayoutParams).apply {
-                    width = LinearLayout.LayoutParams.MATCH_PARENT
-                    weight = 0f
-                    marginStart = 0
-                    topMargin = dp(16)
-                }
-            } else {
-                row.orientation = LinearLayout.HORIZONTAL
-                (statusCol.layoutParams as LinearLayout.LayoutParams).apply {
-                    width = 0
-                    weight = 1f
-                }
-                (qrCol.layoutParams as LinearLayout.LayoutParams).apply {
-                    width = 0
-                    weight = 1f
-                    marginStart = dp(24)
-                    topMargin = 0
-                }
+        // 左栏：外卡满高，4 张模式卡均分，底部状态小结固定 96dp
+        left?.let { col ->
+            val modesCard = (col as? LinearLayout)?.getChildAt(0)
+            modesCard?.layoutParams?.let { lp ->
+                lp.height = if (narrow) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+                (lp as? LinearLayout.LayoutParams)?.weight = if (narrow) 0f else 1f
             }
-        }
-
-        // IP 卡 / 连接指南：宽屏并排，窄屏堆叠。
-        view.findViewById<LinearLayout>(R.id.info_row)?.let { row ->
-            val ip = row.findViewById<View>(R.id.ip_card)
-            val guide = row.findViewById<View>(R.id.guide_card)
-            if (narrow) {
-                row.orientation = LinearLayout.VERTICAL
-                (ip.layoutParams as LinearLayout.LayoutParams).apply {
-                    width = LinearLayout.LayoutParams.MATCH_PARENT
-                    weight = 0f
-                }
-                (guide.layoutParams as LinearLayout.LayoutParams).apply {
-                    width = LinearLayout.LayoutParams.MATCH_PARENT
-                    weight = 0f
-                    marginStart = 0
-                    topMargin = dp(12)
-                }
-            } else {
-                row.orientation = LinearLayout.HORIZONTAL
-                (ip.layoutParams as LinearLayout.LayoutParams).apply {
-                    width = 0
-                    weight = 1f
-                }
-                (guide.layoutParams as LinearLayout.LayoutParams).apply {
-                    width = 0
-                    weight = 1f
-                    marginStart = dp(16)
-                    topMargin = 0
-                }
+            val group = view.findViewById<LinearLayout>(R.id.mode_toggle_group)
+            group?.layoutParams?.let { lp ->
+                lp.height = if (narrow) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+                (lp as? LinearLayout.LayoutParams)?.weight = if (narrow) 0f else 1f
             }
-        }
-
-        // 热点两颗按钮在窄屏上太窄：直接竖排。
-        view.findViewById<LinearLayout>(R.id.hotspot_row)?.let { row ->
-            if (narrow) {
-                row.orientation = LinearLayout.VERTICAL
-                for (i in 0 until row.childCount) {
-                    val lp = row.getChildAt(i).layoutParams as LinearLayout.LayoutParams
+            group?.let { g ->
+                for (i in 0 until g.childCount) {
+                    val lp = g.getChildAt(i).layoutParams as? LinearLayout.LayoutParams ?: continue
                     lp.width = LinearLayout.LayoutParams.MATCH_PARENT
-                    lp.weight = 0f
-                    if (i > 0) {
-                        lp.marginStart = 0
-                        lp.topMargin = dp(8)
+                    if (narrow) { lp.height = dp(88); lp.weight = 0f } else { lp.height = 0; lp.weight = 1f }
+                    lp.topMargin = if (i > 0) dp(12) else 0
+                }
+            }
+            view.findViewById<View>(R.id.donate_card)?.visibility = if (narrow) View.GONE else View.VISIBLE
+            view.findViewById<View>(R.id.donate_card)?.let { dc ->
+                dc.isClickable = true
+                dc.isFocusable = true
+                if (!donateDialogBound) {
+                    dc.setOnClickListener { showBigDonateQr() }
+                    donateDialogBound = true
+                }
+            }
+            // 左栏收窄后模式卡内部紧凑化：小图标 42dp、隐藏右侧单选圈（选中态由蓝框/蓝底表达），给标题留足宽
+            if (group != null && !narrow) {
+                for (i in 0 until group.childCount) {
+                    val cardV = group.getChildAt(i) as? LinearLayout ?: continue
+                    cardV.setPadding(dp(12), dp(8), dp(12), dp(8))
+                    (cardV.getChildAt(0) as? android.widget.FrameLayout)?.let { tile ->
+                        (tile.layoutParams as? LinearLayout.LayoutParams)?.let { tlp ->
+                            tlp.width = dp(42); tlp.height = dp(42); tile.layoutParams = tlp
+                        }
+                        (tile.getChildAt(0) as? android.widget.ImageView)?.let { iv ->
+                            (iv.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { flp ->
+                                flp.width = dp(22); flp.height = dp(22); iv.layoutParams = flp
+                            }
+                        }
+                    }
+                    if (cardV.childCount >= 3) cardV.getChildAt(2).visibility = View.GONE
+                }
+            }
+        }
+
+        // 右栏：IP 卡固定高，指南卡撑满剩余到底部
+        right?.let { col ->
+            val ipCard = (col as? LinearLayout)?.getChildAt(0)
+            (ipCard?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.height = if (narrow) LinearLayout.LayoutParams.WRAP_CONTENT else dp(180)
+                lp.weight = 0f
+            }
+        }
+        (view.findViewById<View>(R.id.guide_card)?.layoutParams as? LinearLayout.LayoutParams)?.apply {
+            height = if (narrow) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+            weight = if (narrow) 0f else 1f
+            topMargin = dp(14)
+        }
+
+        // 顶栏窄屏精简按钮
+        header?.let { h ->
+            val brandRow = h.getChildAt(0) as? LinearLayout
+            brandRow?.let { br ->
+                if (br.childCount > 3) br.getChildAt(3).visibility = if (narrow) View.GONE else View.VISIBLE
+            }
+            listOf(R.id.rotate_button, R.id.exit_button, R.id.settings_button).forEach { id ->
+                view.findViewById<View>(id)?.let { btn ->
+                    (btn as? TextView)?.let { t ->
+                        t.text = if (narrow) "" else when (id) {
+                            R.id.rotate_button -> getString(R.string.home_rotate_display)
+                            R.id.exit_button -> getString(R.string.da_close)
+                            else -> getString(R.string.da_settings)
+                        }
+                        // 顶栏三钮统一品牌蓝底白字、等高 48dp、大字 17sp（消除只有「设置」有蓝底的怪异感）
+                        if (t is com.google.android.material.button.MaterialButton) {
+                            t.cornerRadius = dp(12)
+                            t.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#2E7BF0"))
+                            t.setTextColor(android.graphics.Color.WHITE)
+                            t.strokeWidth = 0
+                            t.insetTop = 0; t.insetBottom = 0
+                        }
+                        (t.layoutParams as? LinearLayout.LayoutParams)?.let { blp ->
+                            blp.height = dp(48)
+                            blp.width = if (narrow) LinearLayout.LayoutParams.WRAP_CONTENT else dp(172)
+                            if (id != R.id.rotate_button) blp.marginStart = dp(12)
+                            t.layoutParams = blp
+                        }
+                        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (narrow) 14f else 17f)
+                        t.gravity = android.view.Gravity.CENTER
+                        t.setPadding(dp(12), 0, dp(12), 0)
+                        typoDoneViews.add(t)
                     }
                 }
             }
+        }
+
+        // CarLink「连接 / 画面」两卡横竖屏切换
+        view.findViewById<LinearLayout>(R.id.config_row)?.let { row ->
+            val connect = row.findViewById<View>(R.id.card_connect)
+            val display = row.findViewById<View>(R.id.card_display)
+            if (narrow) {
+                row.orientation = LinearLayout.VERTICAL
+                listOf(connect, display).forEach { v ->
+                    (v?.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                        width = LinearLayout.LayoutParams.MATCH_PARENT; height = LinearLayout.LayoutParams.WRAP_CONTENT; weight = 0f
+                    }
+                }
+                (display?.layoutParams as? LinearLayout.LayoutParams)?.apply { marginStart = 0; topMargin = dp(12) }
+            } else {
+                row.orientation = LinearLayout.HORIZONTAL
+                (connect?.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                    width = 0; height = LinearLayout.LayoutParams.MATCH_PARENT; weight = 1f; marginStart = 0; topMargin = 0
+                }
+                (display?.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                    width = 0; height = LinearLayout.LayoutParams.MATCH_PARENT; weight = 1f; marginStart = dp(14); topMargin = 0
+                }
+            }
+        }
+
+        view.findViewById<View>(R.id.pairing_code)?.let { (it as? TextView)?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 38f) }
+        applyCenterCardWeights(view)
+        setupQuickActions(view)
+    }
+
+    /**
+     * 中间列「下方配置区」权重：宽屏把 2/3 高度分给真正有可见内容的那个容器（weight=2），
+     * 其余空容器置 height=0 / weight=0（0 高度，不再像空 config_row 那样留一大片黑空隙）。
+     * 模式切换后由 applyModeVisibility / applyHiCarVisibility 末尾重算。
+     */
+    private val typoDoneViews: MutableSet<View> = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.IdentityHashMap<View, Boolean>()))
+    private val stepSignature = HashMap<Int, String>()
+    private var quickActionsBound = false
+
+    /** 中栏竖向按模式配权重：Hero 约占 1/3，配置卡装实主体，底部「常用操作条」补齐到与左右栏底边齐平（零大段黑空白）。 */
+    private fun applyCenterCardWeights(view: View) {
+        val narrow = resources.configuration.screenWidthDp < 600 ||
+            resources.configuration.screenHeightDp > resources.configuration.screenWidthDp
+        val pairingShown = view.findViewById<View>(R.id.pairing_code_block)?.visibility == View.VISIBLE ||
+            view.findViewById<View>(R.id.hicar_pin_block)?.visibility == View.VISIBLE
+
+        val isHicar = view.findViewById<View>(R.id.hicar_card)?.visibility == View.VISIBLE
+        val heroW: Int
+        val cfgW: Int
+        val qaW: Int
+        when {
+            narrow -> { heroW = 0; cfgW = 0; qaW = 0 }
+            isHicar -> { heroW = 28; cfgW = 58; qaW = 14 }
+            currentMode == ProjectionMode.CARLIFE || currentMode == ProjectionMode.CARPLAY -> {
+                heroW = 30; cfgW = 54; qaW = 16
+            }
+            else -> {
+                heroW = if (pairingShown) 38 else 30
+                cfgW = if (pairingShown) 48 else 56
+                qaW = 14
+            }
+        }
+
+        val hero = (view.findViewById<View>(R.id.center_col) as? LinearLayout)?.getChildAt(0)
+        (hero?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            if (narrow) { if (lp.height != ViewGroup.LayoutParams.WRAP_CONTENT || lp.weight != 0f) { lp.height = ViewGroup.LayoutParams.WRAP_CONTENT; lp.weight = 0f; hero.layoutParams = lp } }
+            else if (lp.height != 0 || lp.weight != heroW.toFloat()) { lp.height = 0; lp.weight = heroW.toFloat(); hero.layoutParams = lp }
+        }
+
+        val rowHasChild = view.findViewById<View>(R.id.card_connect)?.visibility == View.VISIBLE ||
+            view.findViewById<View>(R.id.card_display)?.visibility == View.VISIBLE
+        val configs = listOf(
+            view.findViewById<View>(R.id.config_row) to rowHasChild,
+            view.findViewById<View>(R.id.card_carlife) to (view.findViewById<View>(R.id.card_carlife)?.visibility == View.VISIBLE),
+            view.findViewById<View>(R.id.card_carplay) to (view.findViewById<View>(R.id.card_carplay)?.visibility == View.VISIBLE),
+            view.findViewById<View>(R.id.hicar_card) to isHicar,
+            view.findViewById<View>(R.id.quick_actions_card) to (qaW > 0),
+        )
+        for ((v, hasContent) in configs) {
+            val lp = v?.layoutParams as? LinearLayout.LayoutParams ?: continue
+            val wantH = when {
+                narrow -> ViewGroup.LayoutParams.WRAP_CONTENT
+                hasContent -> 0
+                else -> 0
+            }
+            val wantW = if (!narrow && hasContent) (if (v.id == R.id.quick_actions_card) qaW else cfgW).toFloat() else 0f
+            val wantM = if (narrow || hasContent) dp(16) else 0
+            if (lp.height != wantH || lp.weight != wantW || lp.topMargin != wantM) {
+                lp.height = wantH; lp.weight = wantW; lp.topMargin = wantM
+                v.layoutParams = lp
+            }
+            if (v is LinearLayout) {
+                v.gravity = android.view.Gravity.TOP
+                val p = dp(if (narrow) 16 else 20)
+                if (v.paddingStart != p || v.paddingTop != p) v.setPadding(p, p, p, p)
+            }
+        }
+
+        // 配置卡内部行均匀分布（消除上半卡挤字、下半卡空白）
+        // 配置卡内部行按自然高度排布（不用 height=0 weight 硬压，避免压扁 50dp 大分段按钮）
+        listOf(R.id.card_connect, R.id.card_display).forEach { cid ->
+            val c = view.findViewById<LinearLayout>(cid) ?: return@forEach
+            val topPad = c.paddingTop
+            for (i in 0 until c.childCount) {
+                val ch = c.getChildAt(i)
+                if (ch is LinearLayout && ch.id != R.id.carlife_steps_box && ch.id != R.id.hicar_steps_box && ch.id != R.id.carplay_steps_box) {
+                    val lp = ch.layoutParams as? LinearLayout.LayoutParams ?: continue
+                    if (lp.height != LinearLayout.LayoutParams.WRAP_CONTENT || lp.weight != 0f) {
+                        lp.height = LinearLayout.LayoutParams.WRAP_CONTENT; lp.weight = 0f; ch.layoutParams = lp
+                    }
+                    if (!narrow && i > 0 && lp.topMargin != dp(12)) { lp.topMargin = dp(12); ch.layoutParams = lp }
+                }
+            }
+        }
+
+        // CarLife 连接宽卡：分段按钮拉宽加大（高 48dp），说明长段由 3 步结构替代
+        view.findViewById<MaterialButtonToggleGroup>(R.id.carlife_link_tabs)?.let { tabs ->
+            (tabs.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                if (!narrow && (lp.width != 0 || lp.weight != 1.6f)) {
+                    lp.width = 0; lp.weight = 1.6f; tabs.layoutParams = lp
+                }
+            }
+            for (i in 0 until tabs.childCount) {
+                val b = tabs.getChildAt(i)
+                val lp = b.layoutParams as? LinearLayout.LayoutParams ?: continue
+                if (!narrow) {
+                    lp.width = 0; lp.height = dp(48); lp.weight = 1f
+                    (b as? com.google.android.material.button.MaterialButton)?.let { mb -> mb.textSize = 16f; mb.cornerRadius = dp(11); mb.insetTop = 0; mb.insetBottom = 0 }
+                } else { lp.height = dp(44) }
+                b.layoutParams = lp
+            }
+        }
+        view.findViewById<TextView>(R.id.carlife_hint)?.visibility = View.GONE
+
+        // 四模式统一：所有分段按钮组横向等分铺满、高 48dp、字 15.5sp（消除右侧小按钮挤一坨+左侧大空隙）
+        listOf(R.id.config_row, R.id.card_carlife, R.id.card_carplay, R.id.hicar_card).forEach { cid ->
+            view.findViewById<View>(cid)?.let { styleSegmentGroups(it) }
+        }
+
+        // 快捷条第 2 格按模式区分：「声音与声道」仅 CarLink；其他模式为「权限检查」（蓝牙/定位等无线前提）
+        view.findViewById<TextView>(R.id.qa_audio)?.let { b ->
+            val want = if (!isHicar && currentMode == ProjectionMode.CARLINK) "声音与声道" else "权限检查"
+            if (b.text != want) b.text = want
+        }
+        view.findViewById<TextView>(R.id.hint_text)?.maxLines = 2
+
+        // CarPlay 宽卡：通道按钮统一大尺寸分段风格（高 46dp / 15.5sp）
+        view.findViewById<LinearLayout>(R.id.card_carplay)?.let { cp ->
+            fun styleBtns(v: View) {
+                if (v is com.google.android.material.button.MaterialButton) {
+                    val lp = v.layoutParams as? LinearLayout.LayoutParams
+                    if (lp != null && v.parent !is MaterialButtonToggleGroup) { lp.height = dp(48); v.layoutParams = lp }
+                    v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    v.minHeight = dp(48)
+                }
+                if (v is ViewGroup) for (i in 0 until v.childCount) styleBtns(v.getChildAt(i))
+            }
+            styleBtns(cp)
+        }
+
+
+
+        view.findViewById<TextView>(R.id.hicar_hint)?.visibility = View.GONE
+        // 去重热点行（配置卡内的热点设置按钮去掉，统一用底部快捷条）
+        view.findViewById<View>(R.id.hotspot_row)?.visibility = View.GONE
+        view.findViewById<View>(R.id.carlink_wifi_tabs)?.let { wtabs ->
+            val rowV = wtabs.parent as? View
+            if (rowV != null && rowV.id != R.id.card_connect) rowV.visibility = if (wtabs.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+        }
+        (view.findViewById<View>(R.id.carplay_hotspot_button)?.parent as? View)?.visibility = View.GONE
+        setupDpiSegmentGroup(view)
+
+        // HiCar 导航/音乐声道胶囊做成明显大按钮（46dp 高、15.5sp 字）
+        view.findViewById<View>(R.id.hicar_audio_row)?.let { ar ->
+            if (ar is ViewGroup) {
+                for (i in 0 until ar.childCount) {
+                    val ch = ar.getChildAt(i)
+                    val clp = ch.layoutParams as? ViewGroup.MarginLayoutParams
+                    if (clp != null) { clp.height = dp(46); if (i > 0) clp.marginStart = dp(10); ch.layoutParams = clp }
+                    ch.minimumHeight = dp(46)
+                    ch.setBackgroundResource(R.drawable.bg_val_pill)
+                    if (ch is TextView) {
+                        ch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                        ch.gravity = android.view.Gravity.CENTER
+                        ch.setPadding(dp(14), 0, dp(14), 0)
+                        typoDoneViews.add(ch)
+                    }
+                }
+            }
+        }
+        // CarPlay 配置卡去掉底部旧单句说明（改由下方 3 步展示）
+        view.findViewById<LinearLayout>(R.id.card_carplay)?.let { cp ->
+            val targetHint = getString(R.string.home_carplay_iphone)
+            for (i in 0 until cp.childCount) {
+                val ch = cp.getChildAt(i)
+                if (ch is TextView && ch.text?.toString() == targetHint) ch.visibility = View.GONE
+            }
+        }
+        // 让包含 steps_box 的中间父容器也吃满卡片剩余高（weight=1），步骤才不会挤成一坨
+        for (sbId in listOf(R.id.carlife_steps_box, R.id.hicar_steps_box, R.id.carplay_steps_box)) {
+            view.findViewById<LinearLayout>(sbId)?.let { sbox ->
+                if (!narrow) {
+                    val slp = sbox.layoutParams as? LinearLayout.LayoutParams
+                    if (slp != null) { slp.height = 0; slp.weight = 1f; sbox.layoutParams = slp }
+                    (sbox.parent as? LinearLayout)?.let { pm ->
+                        // 若父容器本身就是 center_col 的顶层配置卡，绝不动它的外层权重（只调中间层容器）
+                        val parentIsTopCard = (pm.parent as? View)?.id == R.id.center_col
+                        if (!parentIsTopCard && pm.id != R.id.center_col && pm.id != R.id.config_row) {
+                            val plp = pm.layoutParams as? LinearLayout.LayoutParams
+                            if (plp != null) { plp.height = 0; plp.weight = 1f; pm.layoutParams = plp }
+                        }
+                    }
+                }
+            }
+        }
+        updateHomeDynamicText(view)
+        unifyHomeTypography(view)
+    }
+
+    private fun styleSegmentGroups(root: View) {
+        if (root is MaterialButtonToggleGroup) {
+            val parent = root.parent as? ViewGroup
+            val lp = root.layoutParams as? LinearLayout.LayoutParams ?: return
+            if (parent is LinearLayout) {
+                // 统一「标签在上、通栏大分段按钮在下」：父行转竖向，组铺满整行宽
+                if (parent.orientation != LinearLayout.VERTICAL) {
+                    parent.orientation = LinearLayout.VERTICAL
+                    parent.gravity = android.view.Gravity.CENTER_VERTICAL
+                }
+                // 横向行里的标签常是 width=0 + weight，转竖向后必须恢复 MATCH_PARENT，否则标签宽 0 看不见
+                for (ci in 0 until parent.childCount) {
+                    val ch = parent.getChildAt(ci)
+                    if (ch is TextView) {
+                        val tlp = ch.layoutParams as? LinearLayout.LayoutParams ?: continue
+                        if (tlp.width != LinearLayout.LayoutParams.MATCH_PARENT) {
+                            tlp.width = LinearLayout.LayoutParams.MATCH_PARENT; tlp.weight = 0f
+                            ch.layoutParams = tlp
+                        }
+                    }
+                }
+                if (lp.width != LinearLayout.LayoutParams.MATCH_PARENT || lp.weight != 0f) {
+                    lp.width = LinearLayout.LayoutParams.MATCH_PARENT; lp.weight = 0f
+                    lp.topMargin = dp(10)
+                    root.layoutParams = lp
+                }
+            }
+            for (i in 0 until root.childCount) {
+                val b = root.getChildAt(i)
+                val blp = b.layoutParams as? LinearLayout.LayoutParams ?: continue
+                if (blp.width != 0 || blp.height != dp(50) || blp.weight != 1f) {
+                    blp.width = 0; blp.height = dp(50); blp.weight = 1f; b.layoutParams = blp
+                }
+                if (b is com.google.android.material.button.MaterialButton) {
+                    b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    b.maxLines = 1
+                    b.minWidth = 0
+                    b.cornerRadius = dp(11)
+                    b.insetTop = 0; b.insetBottom = 0
+                    b.setPadding(dp(6), 0, dp(6), 0)
+                }
+            }
+            return
+        }
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                styleSegmentGroups(root.getChildAt(i))
+            }
+        }
+    }
+
+    private var donateDialogBound = false
+    private var dpiSegBound = false
+
+    /** 点击左栏赞赏码：居中放大高清微信赞赏码，点击任意处关闭。 */
+    private fun showBigDonateQr() {
+        val dlg = android.app.Dialog(requireContext())
+        val root = android.widget.FrameLayout(requireContext()).apply {
+            setBackgroundColor(android.graphics.Color.parseColor("#D0050A14"))
+            setOnClickListener { dlg.dismiss() }
+        }
+        val card = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            val bg = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.WHITE)
+                cornerRadius = dp(24).toFloat()
+            }
+            background = bg
+            val p = dp(26)
+            setPadding(p, p, p, p)
+            val lp = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            )
+            layoutParams = lp
+        }
+        val iv = android.widget.ImageView(requireContext()).apply {
+            setImageResource(R.drawable.wechat_tip)
+            val sz = dp(420)
+            layoutParams = LinearLayout.LayoutParams(sz, sz)
+        }
+        val tip = TextView(requireContext()).apply {
+            text = "微信扫码赞赏 · 感谢支持（点击空白处关闭）"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(android.graphics.Color.parseColor("#1E293B"))
+            setPadding(0, dp(16), 0, 0)
+        }
+        card.addView(iv)
+        card.addView(tip)
+        root.addView(card)
+        dlg.setContentView(root)
+        dlg.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        dlg.show()
+    }
+
+    /** 投屏 DPI 与 2K/1080p 同款大分段按钮：自动 / 120 / 160 / 200 / 自定义。 */
+    private fun setupDpiSegmentGroup(view: View) {
+        val tabs = view.findViewById<MaterialButtonToggleGroup>(R.id.dpi_preset_tabs) ?: return
+        syncDpiTabs(tabs)
+        if (!dpiSegBound) {
+            dpiSegBound = true
+            tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val newDpi: Int? = when (checkedId) {
+                    R.id.dpi_opt_auto -> 0
+                    R.id.dpi_opt_120 -> 120
+                    R.id.dpi_opt_160 -> 160
+                    R.id.dpi_opt_200 -> 200
+                    else -> null
+                }
+                if (newDpi != null) {
+                    if (app.settings.castDpi != newDpi) {
+                        app.settings.castDpi = newDpi
+                        AppLog.i("Home: 投屏 DPI 分段 → $newDpi（下次连接生效）")
+                    }
+                    Toast.makeText(requireContext(), "已保存，断开重连后生效", Toast.LENGTH_LONG).show()
+                } else {
+                    // 自定义：打开原输入弹窗
+                    view.findViewById<com.google.android.material.button.MaterialButton>(R.id.dpi_opt_custom)?.let { cb ->
+                        showCustomDpiDialog(cb) { syncDpiTabs(tabs) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun syncDpiTabs(tabs: MaterialButtonToggleGroup) {
+        val dpi = app.settings.castDpi
+        val id = when (dpi) {
+            0 -> R.id.dpi_opt_auto
+            120 -> R.id.dpi_opt_120
+            160 -> R.id.dpi_opt_160
+            200 -> R.id.dpi_opt_200
+            else -> R.id.dpi_opt_custom
+        }
+        if (tabs.checkedButtonId != id) tabs.check(id)
+        view?.findViewById<TextView>(R.id.dpi_opt_custom)?.text = if (dpi in listOf(0, 120, 160, 200)) "自定义" else "自定义($dpi)"
+    }
+
+    private fun buildStepViews(container: LinearLayout, steps: List<Pair<String, String>>, compact: Boolean, verticalFill: Boolean) {
+        val sig = steps.joinToString("|") { it.first + "=" + it.second } + "@$compact$verticalFill"
+        if (stepSignature[container.id] == sig && container.childCount == steps.size) return
+        stepSignature[container.id] = sig
+        container.removeAllViews()
+        val accent = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.da_accent)
+        val ink = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.da_text)
+        val muted = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.da_muted)
+        steps.forEachIndexed { idx, (title, body) ->
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                layoutParams = if (verticalFill) LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                ) else LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { if (idx > 0) topMargin = dp(12) }
+            }
+            val numW = dp(if (compact) 34 else 40)
+            val topLine = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+            val num = TextView(requireContext()).apply {
+                text = "0${idx + 1}"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 16.5f else 18f)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(accent)
+                gravity = android.view.Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(numW, LinearLayout.LayoutParams.WRAP_CONTENT)
+                typoDoneViews.add(this)
+            }
+            val tView = TextView(requireContext()).apply {
+                text = title
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 16f else 18f)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ink)
+                typoDoneViews.add(this)
+            }
+            topLine.addView(num)
+            topLine.addView(tView)
+            val bView = TextView(requireContext()).apply {
+                text = body
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 14.5f else 16f)
+                setTextColor(muted)
+                setLineSpacing(0f, 1.12f)
+                maxLines = if (compact) 3 else 2
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(4)
+                    marginStart = numW
+                }
+                typoDoneViews.add(this)
+            }
+            row.addView(topLine)
+            row.addView(bView)
+            container.addView(row)
+        }
+    }
+
+    /** 更新左栏底部状态小结、CarLife 3 步、右栏 3 步（纯文本/子步骤，幂等）。 */
+    private fun updateHomeDynamicText(view: View) {
+        val narrow = resources.configuration.screenWidthDp < 600 ||
+            resources.configuration.screenHeightDp > resources.configuration.screenWidthDp
+        val modeName = when {
+            view.findViewById<View>(R.id.hicar_card)?.visibility == View.VISIBLE -> "HiCar"
+            currentMode == ProjectionMode.CARLIFE -> "CarLife+"
+            currentMode == ProjectionMode.CARPLAY -> "CarPlay"
+            else -> "CarLink"
+        }
+
+        // CarLife 宽卡 3 步
+        view.findViewById<LinearLayout>(R.id.carlife_steps_box)?.let { box ->
+            val steps = if (app.settings.carlifeWired) listOf(
+                "插入并授权" to "数据线插车机 USB 数据口，手机上允许 USB 访问",
+                "车机发起" to "点上方「打开投屏」，自动切换 AOA 并拉起 CarLife+",
+                "手机确认" to "按手机提示进 CarLife+ 入口（OPPO 需先装组件）"
+            ) else listOf(
+                "同一网络" to "车机与手机连同一 Wi-Fi，或由任一方开启热点",
+                "手机首连" to "手机 Car+ → 连接车辆 → 无线 → 百度 CarLife+",
+                "自动建链" to "首次手动连过后，之后蓝牙唤醒即可自动投屏"
+            )
+            buildStepViews(box, steps, compact = false, verticalFill = !narrow)
+        }
+
+        // HiCar 配置宽卡 3 步
+        view.findViewById<LinearLayout>(R.id.hicar_steps_box)?.let { box ->
+            val wiredH = com.qplay.hicar.WirelessPreferences(requireContext()).hicarWired
+            val hSteps = if (wiredH) listOf(
+                "有线网络直连" to "用 USB 数据线连接手机与车机的 USB 数据口",
+                "允许配件访问" to "按手机提示允许访问并进入 HiCar 连接",
+                "即插即用" to "连接稳定不占无线射频，开车导航首选"
+            ) else listOf(
+                "蓝牙先配对" to "手机与车机在系统蓝牙里先完成配对",
+                "扫码或输码" to "手机 HiCar 扫码本页二维码或输入连接码",
+                "射频不抢" to "无线不稳时优先改同一局域网热点"
+            )
+            buildStepViews(box, hSteps, compact = false, verticalFill = !narrow)
+        }
+
+        // CarPlay 配置宽卡 3 步（删重复热点行后装实卡面，与大按钮风格统一）
+        view.findViewById<LinearLayout>(R.id.carplay_steps_box)?.let { box ->
+            val cpSteps = listOf(
+                "蓝牙先配对" to "iPhone 在「设置 → 蓝牙」中与车机完成配对",
+                "连上无线网" to "无线模式让 iPhone 连上车机热点或同一 Wi-Fi",
+                "弹窗确认" to "手机点「允许 CarPlay」；没弹去设置→通用→CarPlay"
+            )
+            buildStepViews(box, cpSteps, compact = false, verticalFill = !narrow)
+        }
+
+        // 右栏指南卡 3 步（01 准备 / 02 手机操作 / 03 完成排障）
+        view.findViewById<LinearLayout>(R.id.guide_steps_box)?.let { box ->
+            val gSteps = when {
+                view.findViewById<View>(R.id.hicar_card)?.visibility == View.VISIBLE -> {
+                    val wh = com.qplay.hicar.WirelessPreferences(requireContext()).hicarWired
+                    if (wh) listOf(
+                        "准备：数据线" to "插车机 USB 数据口（纯充电口不通数据）",
+                        "手机：允许连接" to "按手机弹窗提示允许 USB 与 HiCar 连接",
+                        "车机：重插一次" to "切过其他有线协议时拔插一次数据线"
+                    ) else listOf(
+                        "准备：蓝牙配对" to "华为/荣耀手机先与车机在系统蓝牙里配对",
+                        "手机：扫码连接" to "打开 HiCar 扫上方二维码，或输入连接码",
+                        "车机：直连兜底" to "无线不稳时插 USB 数据线直连最稳定"
+                    )
+                }
+                currentMode == ProjectionMode.CARLIFE && app.settings.carlifeWired -> listOf(
+                    "准备：数据线" to "数据线插车机 USB 数据口（纯充电口不通数据）",
+                    "手机：允许访问" to "手机弹出提示时点击允许 USB 访问",
+                    "车机：排查" to "连不上先换 USB 口；跨协议切换后拔插一次线"
+                )
+                currentMode == ProjectionMode.CARLIFE -> listOf(
+                    "准备：前提条件" to "蓝牙已配对、装好 CarLife+ 组件、同一局域网",
+                    "手机：无线首连" to "手机 Car+ 里选「无线连接 → 百度 CarLife+」",
+                    "车机：确认地址" to "找不到手机时核对上方车机 IP 是否同一网段"
+                )
+                currentMode == ProjectionMode.CARPLAY -> listOf(
+                    "准备：蓝牙配对" to "iPhone 无需装 App，在设置→蓝牙与车机配对",
+                    "手机：连 Wi-Fi" to "让 iPhone 连车机热点（或 WLAN 直连）",
+                    "车机：弹窗确认" to "手机点允许 CarPlay；没弹去设置→通用→CarPlay"
+                )
+                else -> listOf(
+                    "准备：蓝牙配对" to "手机与车机蓝牙配对；用直连时先关车机热点",
+                    "手机：发起连接" to "OPPO 在 Car+ 选本车；小米在 CarWith 配对",
+                    "车机：连接备选" to "直连不稳改用车机热点模式；有线 USB 最稳"
+                )
+            }
+            buildStepViews(box, gSteps, compact = true, verticalFill = !narrow)
+            listOf(R.id.guide_line0, R.id.guide_line1, R.id.guide_line2, R.id.guide_line3).forEach { id ->
+                view.findViewById<TextView>(id)?.visibility = View.GONE
+            }
+        }
+    }
+
+    /** 首页字号统一收敛 + 主/次按钮等大与禁用专属色板。 */
+    private fun unifyHomeTypography(view: View) {
+        fun walk(node: View) {
+            if (node is TextView && !typoDoneViews.contains(node)) {
+                val isPin = node.id == R.id.pairing_code || node.id == R.id.hicar_pin
+                if (!isPin) {
+                    val sp = node.textSize / node.resources.displayMetrics.scaledDensity
+                    val target = when {
+                        sp <= 12.5f -> 14.5f
+                        sp <= 13.8f -> 15.5f
+                        sp <= 15.2f -> 16f
+                        sp <= 17.5f -> 17.5f
+                        sp < 30f -> 20f
+                        sp < 33f -> 32f
+                        else -> sp
+                    }
+                    val isSub = node.id == R.id.modeSub
+                    val isModeTitle = node.id == R.id.modeTitle
+                    val finalSp = if (isSub) 12.5f else if (isModeTitle) 16.5f else target
+                    if (finalSp != sp) node.setTextSize(TypedValue.COMPLEX_UNIT_SP, finalSp)
+                } else {
+                    node.setTextSize(TypedValue.COMPLEX_UNIT_SP, 38f)
+                }
+                typoDoneViews.add(node)
+            }
+            if (node is ViewGroup) {
+                for (i in 0 until node.childCount) walk(node.getChildAt(i))
+            }
+        }
+        walk(view)
+        applyActionButtonStyles(view)
+    }
+
+    /** 「打开投屏」「断开连接」同几何（56dp 等高、等宽、16.5sp、14dp 圆角）；禁用态 alpha=1 用专属暗底+描边保住按钮轮廓。 */
+    private fun applyActionButtonStyles(view: View) {
+        val narrow = resources.configuration.screenWidthDp < 600 ||
+            resources.configuration.screenHeightDp > resources.configuration.screenWidthDp
+        view.findViewById<View>(R.id.link_action_row)?.let { row ->
+            (row.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                val wantW = if (narrow) ViewGroup.LayoutParams.MATCH_PARENT else dp(420)
+                if (lp.width != wantW) { lp.width = wantW; row.layoutParams = lp }
+            }
+        }
+        val pair = listOf(view.findViewById<com.google.android.material.button.MaterialButton>(R.id.connect_button), view.findViewById<com.google.android.material.button.MaterialButton>(R.id.disconnect_button))
+        pair.forEachIndexed { idx, b ->
+            b ?: return@forEachIndexed
+            (b.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.width = 0; lp.height = dp(56); lp.weight = 1f
+                lp.marginStart = if (idx == 1) dp(12) else 0
+                b.layoutParams = lp
+            }
+            b.minWidth = dp(0)
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+            b.cornerRadius = dp(14)
+            b.insetTop = 0
+            b.insetBottom = 0
+            b.alpha = 1f
+            val enabled = b.isEnabled
+            if (idx == 0) {
+                if (enabled) {
+                    b.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#2E7BF0"))
+                    b.strokeWidth = 0
+                    b.setTextColor(android.graphics.Color.WHITE)
+                } else {
+                    b.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#263754"))
+                    b.strokeWidth = dp(1)
+                    b.strokeColor = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#48658F"))
+                    b.setTextColor(android.graphics.Color.parseColor("#8FA5CC"))
+                }
+            } else {
+                b.strokeWidth = (resources.displayMetrics.density * 1.5f).toInt().coerceAtLeast(1)
+                if (enabled) {
+                    b.backgroundTintList = android.content.res.ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.da_card_soft))
+                    b.strokeColor = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#3D5A80"))
+                    b.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.da_text))
+                } else {
+                    b.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#172131"))
+                    b.strokeColor = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#344760"))
+                    b.setTextColor(android.graphics.Color.parseColor("#75869E"))
+                }
+            }
+        }
+        // 顶栏三按钮每次 render 强制统一品牌蓝底白字（防止被 selector/主题覆盖成蓝字压蓝底）
+        listOf(R.id.rotate_button, R.id.exit_button, R.id.settings_button).forEach { bid ->
+            view.findViewById<com.google.android.material.button.MaterialButton>(bid)?.let { b ->
+                b.icon = null
+                b.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#2E7BF0"))
+                b.setTextColor(android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE))
+                b.strokeWidth = 0
+                b.isAllCaps = false
+            }
+        }
+        // HiCar 主按钮同高 56dp
+        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.hicar_open_button)?.let { b ->
+            (b.layoutParams as? LinearLayout.LayoutParams)?.let { lp -> lp.height = dp(56); b.layoutParams = lp }
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+            b.cornerRadius = dp(14)
+            b.insetTop = 0; b.insetBottom = 0
+        }
+    }
+
+    private fun setupQuickActions(view: View) {
+        if (quickActionsBound) return
+        quickActionsBound = true
+        view.findViewById<View>(R.id.qa_hotspot)?.setOnClickListener {
+            com.andrerinas.openheadunit.utils.SystemIntentLauncher.open(
+                requireContext(),
+                Intent("com.android.settings.WIFI_TETHER_SETTINGS")
+            )
+        }
+        view.findViewById<View>(R.id.qa_audio)?.setOnClickListener {
+            val dest = if (view.findViewById<TextView>(R.id.qa_audio)?.text == "声音与声道")
+                R.id.audioChannelSettingsFragment else R.id.permissionsFragment
+            startActivity(Intent(requireContext(), SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_DESTINATION, dest))
+        }
+        view.findViewById<View>(R.id.qa_auto)?.setOnClickListener {
+            startActivity(Intent(requireContext(), SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_DESTINATION, R.id.autoConnectFragment))
+        }
+        view.findViewById<View>(R.id.qa_device)?.setOnClickListener {
+            startActivity(Intent(requireContext(), SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_DESTINATION, R.id.deviceInfoFragment))
+        }
+    }
+
+    private fun buildModeCards(view: View) {
+        val group = view.findViewById<LinearLayout>(R.id.mode_toggle_group) ?: return
+        val inflater = LayoutInflater.from(requireContext())
+        data class ModeSpec(val id: Int, val icon: Int, val title: Int, val sub: Int)
+        // 2026-12-30（并入上游 0.9.18）：CarLife 放第一位并设为默认档，顺序 CarLife / CarLink / CarPlay / HiCar。
+        val specs = listOf(
+            ModeSpec(R.id.mode_carlife, R.drawable.ic_mode_phone, R.string.mode_carlife, R.string.mode_carlife_sub),
+            ModeSpec(R.id.mode_carlink, R.drawable.ic_mode_cast, R.string.mode_carlink, R.string.mode_carlink_sub),
+            ModeSpec(R.id.mode_carplay, R.drawable.ic_mode_play, R.string.mode_carplay, R.string.mode_carplay_sub),
+            ModeSpec(R.id.mode_hicar, R.drawable.ic_mode_car, R.string.mode_hicar, R.string.mode_hicar_sub),
+        )
+        group.removeAllViews()
+        specs.forEachIndexed { index, spec ->
+            val item = inflater.inflate(R.layout.item_mode_card, group, false)
+            item.id = spec.id
+            item.findViewById<ImageView>(R.id.modeIcon).setImageResource(spec.icon)
+            item.findViewById<TextView>(R.id.modeTitle).setText(spec.title)
+            item.findViewById<TextView>(R.id.modeSub).setText(spec.sub)
+            val lp = item.layoutParams as? LinearLayout.LayoutParams ?: LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            if (index > 0) lp.topMargin = dp(8)
+            group.addView(item, lp)
         }
     }
 
@@ -435,7 +1110,6 @@ class HomeFragment : Fragment() {
         // 状态和按钮却是 CarLink 的」，看起来就是「选中的模式没保存」。
         render(app.icocaBridge.state.value)
 
-        bindModeCards()
         view?.findViewById<View>(R.id.mode_carlink)?.setOnClickListener {
             switchMode(ProjectionMode.CARLINK)
         }
@@ -444,6 +1118,12 @@ class HomeFragment : Fragment() {
         }
         view?.findViewById<View>(R.id.mode_carplay)?.setOnClickListener {
             switchMode(ProjectionMode.CARPLAY)
+        }
+        // HiCar 是第三种连接方式的 Tab（2026-12-05）：
+        // 选它不跳页，而是把连接设置（有线/无线、车机热点、频段、蓝牙地址）直接展开在首页，
+        // 只有真正投屏时才进全屏页 —— 与 CarLink/CarPlay「首页配置 + 独立投屏页」保持一致。
+        view?.findViewById<View>(R.id.mode_hicar)?.setOnClickListener {
+            selectHiCar()
         }
         // CarLife 无线 / 有线小 Tab（2026-12-18）：与 CarLink 的 link_mode_tabs 同款式，
         // 但读 Settings.carlifeWired，不跟随 CarLink 的全局通道偏好。
@@ -456,12 +1136,6 @@ class HomeFragment : Fragment() {
                 if (!wantWired) WirelessCapabilityNotice.showOnce(requireContext())
                 switchCarLifeLinkChannel(wantWired)
             }
-        }
-        // HiCar 是第三种连接方式的 Tab（2026-12-05）：
-        // 选它不跳页，而是把连接设置（有线/无线、车机热点、频段、蓝牙地址）直接展开在首页，
-        // 只有真正投屏时才进全屏页 —— 与 CarLink/CarPlay「首页配置 + 独立投屏页」保持一致。
-        view?.findViewById<View>(R.id.mode_hicar)?.setOnClickListener {
-            selectHiCar()
         }
         setupHicarPanel()
         // 通道门禁与无线自动发现（2026-12-18）：有线只在 CarLife 档注册插线自动连接；
@@ -486,6 +1160,9 @@ class HomeFragment : Fragment() {
 
     /** 已经因为「投屏中」跳过一次全屏页，避免重复打开。 */
     private var hicarProjectionOpened = false
+
+    /** 当前内联面板里显示的 HiCar 二维码位图：点小码放大（QrZoomDialog）时用。 */
+    private var hicarQrBitmap: Bitmap? = null
 
     /** 无线 HiCar 的运行时权限：齐了再真正开始。 */
     private val hicarPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -542,11 +1219,10 @@ class HomeFragment : Fragment() {
         AppLog.i("HomeFragment: HiCar tab selected")
     }
 
-    /** HiCar Tab 的可见性收口：收起 CarLink/CarLife 的档位字段，只显示 HiCar 面板。 */
+    /** HiCar Tab 的可见性收口：收起 CarLink 的档位字段，只显示 HiCar 面板。 */
     private fun applyHiCarVisibility() {
         val v = view ?: return
         v.findViewById<View>(R.id.block_link_mode)?.visibility = View.GONE
-        v.findViewById<View>(R.id.link_mode_tabs)?.visibility = View.GONE
         v.findViewById<View>(R.id.carlife_link_tabs)?.visibility = View.GONE
         v.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility = View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = View.GONE
@@ -556,34 +1232,29 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = View.GONE
         v.findViewById<View>(R.id.hotspot_row)?.visibility = View.GONE
         v.findViewById<View>(R.id.link_action_row)?.visibility = View.GONE
-        v.findViewById<View>(R.id.open_projection_button)?.visibility = View.GONE
-        // CarLink 的状态/二维码区不能在 HiCar Tab 下露出（否则显示「等待插入数据线」）。
+        // CarLink 的状态/配对码区不能在 HiCar Tab 下露出（否则显示「等待插入数据线」）。
         v.findViewById<View>(R.id.status_qr_row)?.visibility = View.GONE
-        v.findViewById<View>(R.id.hint_text)?.visibility = View.GONE
+        v.findViewById<View>(R.id.pairing_code_block)?.visibility = View.GONE
+        // Hero 的提示行复用为 HiCar 通用提示；主按钮换成 hicar_open_button。
+        v.findViewById<TextView>(R.id.hint_text)?.let { hint ->
+            hint.setText(R.string.hicar_hint_common)
+            hint.visibility = View.VISIBLE
+        }
+        v.findViewById<View>(R.id.wifi_button)?.visibility = View.GONE
+        v.findViewById<View>(R.id.config_row)?.visibility = View.GONE
+        v.findViewById<View>(R.id.card_connect)?.visibility = View.GONE
+        v.findViewById<View>(R.id.card_display)?.visibility = View.GONE
+        v.findViewById<View>(R.id.card_carlife)?.visibility = View.GONE
+        v.findViewById<View>(R.id.card_carplay)?.visibility = View.GONE
+        v.findViewById<View>(R.id.hicar_open_button)?.visibility = View.VISIBLE
+        v.findViewById<TextView>(R.id.hicar_open_button)?.text = getString(R.string.da_reconnect)
+        v.findViewById<TextView>(R.id.connection_status)?.text = getString(R.string.da_ready)
         v.findViewById<View>(R.id.mode_hint)?.let { (it as TextView).text = getString(R.string.hicar_hint_common) }
+        v.findViewById<View>(R.id.hicar_card)?.visibility = View.VISIBLE
         v.findViewById<View>(R.id.block_hicar)?.visibility = View.VISIBLE
+        view?.let { applyCenterCardWeights(it) }
         updateGuideCard()
     }
-
-    /** 模式卡内容绑定：一份 item_mode_card.xml 渲染四种投屏模式。 */
-    private fun bindModeCards() {
-        val v = view ?: return
-        val specs = listOf(
-            Quad(R.id.mode_carlink, R.drawable.qp_ic_mode_cast, R.string.mode_carlink, R.string.mode_carlink_sub),
-            Quad(R.id.mode_carlife, R.drawable.qp_ic_mode_phone, R.string.mode_carlife, R.string.mode_carlife_sub),
-            Quad(R.id.mode_hicar, R.drawable.qp_ic_mode_car, R.string.mode_hicar, R.string.mode_hicar_sub),
-            Quad(R.id.mode_carplay, R.drawable.qp_ic_mode_play, R.string.mode_carplay, R.string.mode_carplay_sub),
-        )
-        specs.forEach { (id, icon, title, sub) ->
-            v.findViewById<View>(id)?.let { card ->
-                card.findViewById<ImageView>(R.id.modeIcon)?.setImageResource(icon)
-                card.findViewById<TextView>(R.id.modeTitle)?.setText(title)
-                card.findViewById<TextView>(R.id.modeSub)?.setText(sub)
-            }
-        }
-    }
-
-    private data class Quad(val id: Int, val icon: Int, val title: Int, val sub: Int)
 
     private fun highlightHiCarButton(on: Boolean) {
         view?.findViewById<View>(R.id.mode_hicar)?.isSelected = on
@@ -723,13 +1394,16 @@ class HomeFragment : Fragment() {
         val wired = prefs.hicarWired
         v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_link_tabs)?.visibility = View.VISIBLE
         v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_wifi_tabs)?.visibility = if (wired) View.GONE else View.VISIBLE
+        (v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_wifi_tabs)?.parent as? View)?.let { rowV ->
+            rowV.visibility = if (wired) View.GONE else View.VISIBLE
+        }
         // 内联配置区（0.7.1）：蓝牙地址只在无线档显示；热点名称/密码只在选「车机热点」时显示。
         v.findViewById<View>(R.id.hicar_config)?.visibility = if (wired) View.GONE else View.VISIBLE
         v.findViewById<View>(R.id.hicar_hotspot_config)?.visibility =
             if (!wired && prefs.carHotspot) View.VISIBLE else View.GONE
-        v.findViewById<View>(R.id.hicar_vpn_card)?.visibility = if (wired) View.VISIBLE else View.GONE
-        // 有线网络方式（0.7.3）：只在有线档显示。
-        v.findViewById<Button>(R.id.hicar_wired_net_button)?.visibility = if (wired) View.VISIBLE else View.GONE
+        // 默认固定用户态协议栈：不再显示 VPN 提示卡与「用户态协议栈 / 网络方式」选择按钮
+        v.findViewById<View>(R.id.hicar_vpn_card)?.visibility = View.GONE
+        v.findViewById<Button>(R.id.hicar_wired_net_button)?.visibility = View.GONE
         if (wired) {
             refreshHicarWiredNetLabel()
             val route = WiredRoutePolicy.decide(
@@ -752,7 +1426,7 @@ class HomeFragment : Fragment() {
             v.findViewById<TextView>(R.id.hicar_vpn_message)?.text = message
         }
         v.findViewById<TextView>(R.id.hicar_hint)?.text = when {
-            wired -> "有线：用 USB 数据线把手机接到车机，首次连接手机上会弹出授权/连接码。"
+            wired -> "有线网络：用 USB 数据线连接手机与车机，插上即可使用。"
             prefs.carHotspot -> getString(R.string.hicar_hint_car_hotspot)
             else -> "WLAN 直连：车机建 WiFi P2P 组给手机加入，不开热点；手机扫码后按提示连接。"
         }
@@ -1002,6 +1676,8 @@ class HomeFragment : Fragment() {
         val projecting = state.phase == Phase.PROJECTING
         qr.visibility = View.GONE
         qr.tag = null
+        qr.setOnClickListener(null)
+        v.findViewById<TextView>(R.id.hicar_qr_zoom_hint)?.visibility = View.GONE
         if (state.pinCode != null && !projecting) {
             pin.text = state.pinCode
             pin.visibility = View.VISIBLE
@@ -1019,7 +1695,12 @@ class HomeFragment : Fragment() {
         status.isVisible = text.isNotEmpty()
         status.isClickable = projecting
         status.setOnClickListener(if (projecting) { _ -> openHiCarWiredProjection() } else null)
-        button.text = if (state.active) "停止" else "开始连接"
+        button.text = if (state.active) "断开连接" else "打开 HiCar 投屏"
+        button.visibility = View.VISIBLE
+        v.findViewById<View>(R.id.hicar_pin_block)?.visibility =
+            if (pin.visibility == View.VISIBLE || qr.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+        v.findViewById<TextView>(R.id.connection_status)?.text =
+            if (state.active || state.pinCode != null) getString(R.string.da_connecting) else getString(R.string.da_ready)
 
         if (projecting && !hicarProjectionOpened) {
             hicarProjectionOpened = true
@@ -1029,7 +1710,7 @@ class HomeFragment : Fragment() {
     }
 
     private fun wiredNoticeText(notice: com.qplay.hicar.Notice): String = when (notice) {
-        com.qplay.hicar.Notice.VpnConsentRequired -> "需要允许 QPlay 使用 VPN 才能用数据线连接"
+        com.qplay.hicar.Notice.VpnConsentRequired -> "需要允许 DPcar 使用 VPN 才能用数据线连接"
         is com.qplay.hicar.Notice.VpnUnavailable -> "VPN 不可用：${notice.reason}"
         com.qplay.hicar.Notice.IdentityMissing -> "缺少 OpenHC 身份文件，有线连接不可用"
         is com.qplay.hicar.Notice.IdentityInvalid -> "身份文件无效：${notice.reason}"
@@ -1290,6 +1971,7 @@ class HomeFragment : Fragment() {
     private fun renderHiCarInline(state: WirelessUiState) {
         val v = view ?: return
         val qr = v.findViewById<ImageView>(R.id.hicar_qr)
+        val qrZoomHint = v.findViewById<TextView>(R.id.hicar_qr_zoom_hint)
         val pin = v.findViewById<TextView>(R.id.hicar_pin)
         val status = v.findViewById<TextView>(R.id.hicar_status)
         val button = v.findViewById<Button>(R.id.hicar_open_button)
@@ -1300,12 +1982,18 @@ class HomeFragment : Fragment() {
             val code = state.qrCode!!
             if (qr.tag != code) {
                 qr.tag = code
-                qr.setImageBitmap(qrBitmap(code))
+                // 2027-01-02 用户反馈：车机上小二维码扫不上，留着位图供点按放大（QrZoomDialog）。
+                hicarQrBitmap = qrBitmap(code)
+                qr.setImageBitmap(hicarQrBitmap)
             }
             qr.visibility = View.VISIBLE
+            qr.setOnClickListener { hicarQrBitmap?.let { bmp -> QrZoomDialog.show(requireContext(), bmp) } }
+            qrZoomHint.visibility = View.VISIBLE
         } else {
             qr.visibility = View.GONE
             qr.tag = null
+            qr.setOnClickListener(null)
+            qrZoomHint.visibility = View.GONE
         }
         if (state.pinCode != null && !projecting) {
             pin.text = state.pinCode
@@ -1313,6 +2001,11 @@ class HomeFragment : Fragment() {
         } else {
             pin.visibility = View.GONE
         }
+        // 2027-01-02 用户反馈：空闲时「自动连接手机」没生效的原因和对策要在界面上明显可见 ——
+        // 日志里的 OVERLAY_MISSING 用户看不懂，车机点连接没反应时至少告诉他怎么修（缺悬浮窗权限等）。
+        val hold = if (!state.active) state.autoHold else null
+        val holdShown = hold != null && hold != AutoHold.READY &&
+            hold != AutoHold.PAUSED_BY_USER && hold != AutoHold.WIRED_ACTIVE
         val text = when {
             state.notice != null -> hicarNoticeText(state.notice!!)
             projecting -> "打开投屏 ›"
@@ -1320,15 +2013,29 @@ class HomeFragment : Fragment() {
             state.phase == WirelessPhase.CONNECTING && state.step != null -> "正在连接：${hicarStepText(state.step!!)}"
             state.phase == WirelessPhase.PREPARING -> "正在准备蓝牙广播…"
             state.phase == WirelessPhase.STOPPING -> "正在停止…"
+            holdShown -> "自动连接没生效。对策：${hold?.remedy ?: hold?.name}"
             else -> ""
         }
         status.text = text
         status.isVisible = text.isNotEmpty()
+        if (holdShown) {
+            // 对策要明显：比常规说明大一号、换警示色。
+            status.textSize = 15f
+            status.setTextColor(Color.parseColor("#C2410C"))
+        } else {
+            status.textSize = 13f
+            status.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_accent))
+        }
         // 2026-12-09 用户要求：投屏中把「投屏中」换成可点的「打开投屏」，
         // 退回桌面后点它就能回到刚才那块画面（会话/解码器一直在后台）。
         status.isClickable = projecting
         status.setOnClickListener(if (projecting) { _ -> openHiCarProjection() } else null)
-        button.text = if (state.active) "停止" else "开始连接"
+        button.text = if (state.active) "断开连接" else "打开 HiCar 投屏"
+        button.visibility = View.VISIBLE
+        v.findViewById<View>(R.id.hicar_pin_block)?.visibility =
+            if (pin.visibility == View.VISIBLE || qr.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+        v.findViewById<TextView>(R.id.connection_status)?.text =
+            if (state.active || showQr || state.pinCode != null) getString(R.string.da_connecting) else getString(R.string.da_ready)
 
         if (projecting && !hicarProjectionOpened) {
             hicarProjectionOpened = true
@@ -1425,7 +2132,11 @@ class HomeFragment : Fragment() {
             hicarProjectionOpened = false
             highlightHiCarButton(false)
             view?.findViewById<View>(R.id.block_hicar)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.hicar_card)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.hicar_pin_block)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.hicar_open_button)?.visibility = View.GONE
             view?.findViewById<View>(R.id.hicar_qr)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.hicar_qr_zoom_hint)?.visibility = View.GONE
             view?.findViewById<View>(R.id.hicar_pin)?.visibility = View.GONE
             view?.findViewById<View>(R.id.hicar_status)?.visibility = View.GONE
             if (mode == currentMode) {
@@ -1434,11 +2145,8 @@ class HomeFragment : Fragment() {
                 applyModeVisibility(mode)
                 // 从 HiCar 切回 CarLink：进 HiCar 时已 disconnectSession() 停掉 ICCOA，
                 // 这里必须重新起链，否则模式按钮亮着却永远连不上（2026-12-10）。
-                if (mode == ProjectionMode.CARLINK) {
-                    CarLinkSupportNotice.showOnce(requireContext())
-                    if (!app.icocaBridge.isStarted) {
-                        MainActivityBridge.startLink(requireActivity() as MainActivity)
-                    }
+                if (mode == ProjectionMode.CARLINK && !app.icocaBridge.isStarted) {
+                    MainActivityBridge.startLink(requireActivity() as MainActivity)
                 }
                 // 从 HiCar 面板切回同一个 Tab 时，link_action_row 是被 applyHiCarVisibility() 收起的；
                 // 这里不多画一次，「打开投屏 / 断开连接」就会一直不出现（用户 2026-12-05 反馈）。
@@ -1454,7 +2162,6 @@ class HomeFragment : Fragment() {
         }
         val previous = currentMode
         currentMode = mode
-        if (mode == ProjectionMode.CARLINK) CarLinkSupportNotice.showOnce(requireContext())
         ProjectionMode.save(requireContext(), mode)
         AppLog.i("HomeFragment: mode $previous -> $mode")
         // 离开 CarLife（或切到无线）就注销插线自动连接接收器。
@@ -1560,9 +2267,8 @@ class HomeFragment : Fragment() {
      *
      *  · CarLink：连接方式（无线/有线）+ 分辨率（2K/1080p）+ 帧率（30/60）+ 热点 —— 全套可调，
      *    因为这几项都由 ICCOA 的 UCarConfig 决定，改档要重连。
-     *  · CarLife：**无线 / USB 有线两档**（2026-12-18 恢复无线）。无线不是 Wi-Fi Direct，
-     *    而是「手机与车机在同一局域网 + 手机端 CarLife+ 开 7240」；有线走 USB AOA 泵。
-     *    分辨率/帧率仍由手机端协商，首页只给通道 Tab。
+     *  · CarLife：本轮只开放 **USB 有线（AOA）**，不跟随 CarLink 的全局无线/有线偏好；
+     *    分辨率/帧率由手机端协商，首页只显示有线连接指引。
      *  · CarPlay：本机无 MFi 硬件，全部隐藏。
      */
     private fun applyModeVisibility(mode: ProjectionMode) {
@@ -1572,16 +2278,11 @@ class HomeFragment : Fragment() {
         val carlink = mode == ProjectionMode.CARLINK
         val carlife = mode == ProjectionMode.CARLIFE
         val carplay = mode == ProjectionMode.CARPLAY
-        // 连接方式区：CarLink 与 CarLife 都需要，但两者的无线/有线偏好各自独立。
+        // CarLink 的连接方式区在 card_connect 内；CarLife 的无线/有线切换在 card_carlife 内。
         v.findViewById<View>(R.id.block_link_mode)?.visibility =
-            if (carlink || carlife) View.VISIBLE else View.GONE
-        v.findViewById<View>(R.id.link_mode_tabs)?.visibility =
             if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.carlife_link_tabs)?.visibility =
             if (carlife) View.VISIBLE else View.GONE
-        // CarLink 的 P2P 建链失败提示只属于 CarLink；CarLife 无线走局域网发现，不适用。
-        v.findViewById<View>(R.id.carlink_p2p_fail_notice)?.visibility =
-            if (carlink) View.VISIBLE else View.GONE
         // 建网 Tab 只在 CarLink 无线档显示（USB 档、CarLife/CarPlay 下无意义）。
         v.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility =
             if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
@@ -1613,13 +2314,36 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = if (carlink) View.VISIBLE else View.GONE
         // 2026-12-29 用户确认：CarLife+ 无线只要是同一个局域网即可（同一 Wi-Fi 或任一方开热点），
         // 不需要在 QPlay 里配热点；热点设置入口只留给 CarLink / CarPlay。
-        v.findViewById<View>(R.id.hotspot_row)?.visibility =
-            if (carlink || carplay) View.VISIBLE else View.GONE
+        // 去重：热点设置统一走底部「常用操作」条的「热点设置」，配置卡内不再单独放
+        v.findViewById<View>(R.id.hotspot_row)?.visibility = View.GONE
         v.findViewById<View>(R.id.refresh_pin_button)?.visibility = if (carlink) View.VISIBLE else View.GONE
         // 从 HiCar Tab 切回来时恢复被 applyHiCarVisibility 收起的状态区。
         v.findViewById<View>(R.id.status_qr_row)?.visibility = View.VISIBLE
         v.findViewById<View>(R.id.hint_text)?.visibility = View.VISIBLE
         if (!carlink) v.findViewById<View>(R.id.pairing_code_block)?.visibility = View.GONE
+        // Bento 卡片显隐：CarLink → 连接+画面两卡；CarLife / CarPlay → 各自一张宽卡；HiCar → 全部收起。
+        v.findViewById<View>(R.id.block_hicar)?.visibility = View.GONE
+        v.findViewById<View>(R.id.hicar_card)?.visibility = View.GONE
+        v.findViewById<View>(R.id.hicar_pin_block)?.visibility = View.GONE
+        v.findViewById<View>(R.id.hicar_open_button)?.visibility = View.GONE
+        v.findViewById<View>(R.id.wifi_button)?.visibility = View.GONE
+        v.findViewById<View>(R.id.card_connect)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.card_display)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.card_carlife)?.visibility = if (carlife) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.card_carplay)?.visibility = if (carplay) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.config_row)?.visibility = if (carlink || carlife || carplay) View.VISIBLE else View.GONE
+        view?.let { applyCenterCardWeights(it) }
+        // CarLife 卡片底部的通道说明跟随无线 / 有线档。
+        v.findViewById<TextView>(R.id.carlife_hint)?.let { hint ->
+            hint.text = if (carlife && !app.settings.carlifeWired) {
+                getString(
+                    R.string.da_hint_carlife_wireless,
+                    carlifeLocalIpv4() ?: getString(R.string.home_ip_unavailable),
+                )
+            } else {
+                getString(R.string.da_hint_carlife)
+            }
+        }
         updateGuideCard()
     }
 
@@ -1630,6 +2354,13 @@ class HomeFragment : Fragment() {
      */
     private fun updateGuideCard() {
         val v = view ?: return
+        // 状态卡右上角的模式胶囊
+        v.findViewById<TextView>(R.id.status_chip)?.text = when {
+            hicarSelected -> getString(R.string.status_chip_hicar)
+            currentMode == ProjectionMode.CARLIFE -> getString(R.string.status_chip_carlife)
+            currentMode == ProjectionMode.CARPLAY -> getString(R.string.status_chip_carplay)
+            else -> getString(R.string.status_chip_carlink)
+        }
         val title = v.findViewById<TextView>(R.id.guide_title) ?: return
         val line0 = v.findViewById<TextView>(R.id.guide_line0)
         val line1 = v.findViewById<TextView>(R.id.guide_line1) ?: return
@@ -1694,6 +2425,7 @@ class HomeFragment : Fragment() {
             R.id.mode_carlife to ProjectionMode.CARLIFE,
             R.id.mode_carplay to ProjectionMode.CARPLAY,
         ).forEach { (id, m) ->
+            // 0.1.0：模式卡改用 selector 背景（bg_mode_card / mode_card_text），只切 selected 态。
             view?.findViewById<View>(id)?.isSelected = (m == mode)
         }
     }
@@ -1707,39 +2439,9 @@ class HomeFragment : Fragment() {
         }
     }
 
-    override fun onDestroyView() {
-        // 进度对话框 setCancelable(false)：视图销毁后必须收口，否则挂住 Activity 锁死界面。
-        if (::updateController.isInitialized) updateController.release()
-        unregisterCarLifeUsbAutoConnect()
-        super.onDestroyView()
-    }
-
-    /** 赞赏二维码放大弹窗：二维码小图在卡片里点开看，方便手机扫；下方附公众号。 */
-    private fun showRewardDialog() {
-        val size = (resources.displayMetrics.widthPixels * 0.55f).toInt()
-        val pad = size / 24
-        val image = ImageView(requireContext()).apply {
-            setImageResource(R.drawable.wechat_tip)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(pad, pad, pad, pad)
-            layoutParams = ViewGroup.LayoutParams(size, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        // 2026-12-05 用户要求：赞赏二维码上面的文字去掉，只留二维码本身（弹窗里也不再挂公众号名）。
-        val container = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-            addView(image)
-        }
-        MaterialAlertDialogBuilder(requireContext())
-            .setView(container)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-    }
-
     /**
-     * 首页常驻显示车机在已连接 WiFi 上的 station IP；仅当系统属性里能读到真实 adb 端口时
-     * 才附 `:port`。Android 11+ 无线调试端口是动态随机的，普通应用读不到，绝不显示假的 5555。
+     * 首页常驻显示车机在已连接 WiFi 上的 IP + adb 端口 5555，省掉另开工具查地址。
+     * 用 station IP（不是热点/AP 地址）—— adb connect <ip>:5555 走的就是这个网段。
      */
     private fun updateIpAddress() {
         val root = view ?: return
@@ -1756,6 +2458,7 @@ class HomeFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {
+        buildModeCards(view)
         applyResponsiveLayout(view)
         addProfileHint(view)
         // debug 全量日志包：开局即全量 logcat 采集 + 首页一键导出（正式包不执行）。
@@ -1764,21 +2467,10 @@ class HomeFragment : Fragment() {
         // 首页左上角：品牌名后直接跟版本号（0.2.9.6 用户要求，便于一眼确认装的是哪版）。
         view.findViewById<TextView>(R.id.version_label)?.text =
             "v" + com.andrerinas.openheadunit.BuildConfig.VERSION_NAME
-        // 赞赏二维码（0.3.1 用户要求）：放在首页状态卡右半边，点开可放大扫码。
-        view.findViewById<View>(R.id.reward_qr)?.setOnClickListener { showRewardDialog() }
         view.findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
-        // 软件更新检测升级（iCAR03，2026-11-28 用户要求）：首页直达，与设置页共用
-        // UpdatePromptController（会话门禁/in-flight 守卫/不可取消进度框/下载安装全在一处）。
-        updateController = UpdatePromptController(object : UpdatePromptController.Host {
-            override fun contextOrNull(): Context? = if (isAdded && view != null) context else null
-            override fun onUpdateStateChanged() = Unit
-            override fun launchIntent(intent: Intent) { startActivity(intent) }
-        })
-        view.findViewById<View>(R.id.update_check_button)?.setOnClickListener {
-            updateController.start()
-        }
+        // 0.1.0：赞赏二维码 / 首页更新检测按钮已删除（render 逻辑与后台自动检测不受影响）。
         // 旋转显示（2026-12-03 用户要求）：一键 横↔竖，界面与投屏画布一起转，落盘持久化。
         // 2026-12-29：CarLife 会话在跑时（包括已连上但人停在首页）先断开，等界面按新方向
         // 重建后由新首页按新画布重新连接 —— 否则手机仍按旧方向推流，投屏页要等手动断开重连才转。
@@ -1982,7 +2674,7 @@ class HomeFragment : Fragment() {
             }
         }
         // 投屏视频编码快捷档（H.264/H.265，2026-12-23 Q104 车机 HEVC 解码失败黑屏）：
-        // castHevc 与分辨率同在 buildConfig/initSdk 阶段一次性读入，普通重连不会重建 config，
+        // castHevc 与分辨率同在 initSdk 阶段一次性读入，普通重连不会重建 config，
         // 所以切档后同分辨率一样拆 SDK 强置重量（reinitForResolution），下次连接按新编码重建。
         view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_codec_tabs)?.let { tabs ->
             tabs.check(if (app.settings.castHevc) R.id.cast_codec_h265 else R.id.cast_codec_h264)
@@ -2040,12 +2732,14 @@ class HomeFragment : Fragment() {
         }
         // 打开系统热点设置：车机 ROM 各异，给一个直连系统热点页的兜底入口
         //（2026-12-04 用户要求：移除 iCAR03 专属的热点控制工具分发，本应用面向全用户）。
-        view.findViewById<View>(R.id.hotspot_system_settings_button)?.setOnClickListener {
+        val openHotspotSettings = View.OnClickListener {
             com.andrerinas.openheadunit.utils.SystemIntentLauncher.open(
                 requireContext(),
                 Intent("com.android.settings.WIFI_TETHER_SETTINGS")
             )
         }
+        view.findViewById<View>(R.id.hotspot_system_settings_button)?.setOnClickListener(openHotspotSettings)
+        view.findViewById<View>(R.id.carplay_hotspot_button)?.setOnClickListener(openHotspotSettings)
         view.findViewById<View>(R.id.exit_button).setOnClickListener {
             SystemHome.go(requireContext())
         }
@@ -2104,14 +2798,6 @@ class HomeFragment : Fragment() {
                 false
             }
         }
-        // 「打开投屏」：CarLife 档独立一行（在「连接 / 断开连接」下面，2026-12-29 用户要求）。
-        // 会话在跑时点它 = 回投屏页，不重置链路；无会话时按钮置灰，用「连接」重新发起。
-        view.findViewById<View>(R.id.open_projection_button)?.setOnClickListener {
-            if (currentMode == ProjectionMode.CARLIFE) {
-                AppLog.i("Home: CarLife 打开投屏（启动页独立按钮）")
-                openCarLifeProjection()
-            }
-        }
         // 手动刷新配对码：立刻重播一次，不必等 30 秒看门狗。
         view.findViewById<View>(R.id.refresh_pin_button)?.setOnClickListener {
             app.icocaBridge.refreshPairing()
@@ -2130,11 +2816,21 @@ class HomeFragment : Fragment() {
                 launch {
                     CarLifeManager.state.collect { s ->
                         val wantProjection = s.connected || (s.waitingVideo && CarLifeManager.isSessionActive())
+                        // 「CarLife 无感自动进投屏」开（默认）：只要会话就绪且投屏页不在前台就拉起，
+                        // 不看 projectionDismissedByUser —— 手动返回过首页 / 被车机下滑最小化过的会话，
+                        // 下次状态更新照样回到投屏（用户 2027-01-02 反馈「连上后老停在连接页，每次都得
+                        // 重新点打开投屏」）。关：旧行为，退出过就不再打扰。
+                        val suppressed = CarLifeManager.projectionDismissedByUser &&
+                            !app.settings.carlifeAutoOpenProjection
                         if (currentMode == ProjectionMode.CARLIFE && wantProjection &&
                             !CarLifeManager.projectionShown &&
-                            !CarLifeManager.projectionDismissedByUser
+                            !suppressed
                         ) {
-                            AppLog.i("HomeFragment: CarLife 已就绪（connected=${s.connected} waitingVideo=${s.waitingVideo}）— 自动打开投屏页")
+                            AppLog.i(
+                                "HomeFragment: CarLife 已就绪（connected=${s.connected} waitingVideo=${s.waitingVideo}" +
+                                    (if (app.settings.carlifeAutoOpenProjection) "，无感模式" else "") +
+                                    "）— 自动打开投屏页"
+                            )
                             openCarLifeProjection()
                         }
                         renderCarLifeSessionUi()
@@ -2177,7 +2873,7 @@ class HomeFragment : Fragment() {
                 IcocaBridge.Phase.Connected -> getString(R.string.da_connected)
             }
         }
-        view.findViewById<TextView>(R.id.connection_status)?.text = status
+        if (!hicarSelected) view.findViewById<TextView>(R.id.connection_status)?.text = status
 
         // 热点提示（iCAR03，2026-11-29 修订：车载热点改为推荐方式）。非 CarLink 模式不显示。
         view.findViewById<TextView>(R.id.hotspot_notice)?.let { notice ->
@@ -2231,8 +2927,8 @@ class HomeFragment : Fragment() {
         }
 
         val connected = state.phase == IcocaBridge.Phase.Connected
-        view.findViewById<View>(R.id.wifi_button)?.visibility =
-            if (carlink && connected) View.VISIBLE else View.GONE
+        // 0.1.0：CarLink 已连接时由 connect_button 承担「打开投屏」，旧 wifi_button 不再显示。
+        view.findViewById<View>(R.id.wifi_button)?.visibility = View.GONE
 
         // 「打开投屏」与「断开连接」各占一半，常驻显示（用户 2026-12-05：切 Tab 后不能消失）。
         // 没有会话时「断开连接」置灰，而不是整颗藏起来。
@@ -2240,7 +2936,7 @@ class HomeFragment : Fragment() {
         if (currentMode == ProjectionMode.CARLINK) {
             view.findViewById<View>(R.id.disconnect_button)?.let { btn ->
                 btn.isEnabled = connected
-                btn.alpha = if (connected) 1f else 0.45f
+                btn.alpha = if (connected) 1f else 0.62f
             }
         }
 
@@ -2269,7 +2965,7 @@ class HomeFragment : Fragment() {
                     when {
                         waitingHotspot -> R.string.hotspot_gate_open_settings
                         connected -> R.string.da_open
-                        else -> R.string.da_reconnect
+                        else -> R.string.da_open
                     }
                 )
             }
@@ -2285,29 +2981,31 @@ class HomeFragment : Fragment() {
         // 说明文本：三种模式各说各的。CarPlay 的结论已经在 mode_hint 里写全，
         // 同一段话在卡片里连出两遍没有意义 —— 底部那条直接收起。
         view.findViewById<TextView>(R.id.hint_text)?.let { hint ->
-            hint.visibility = if (hicarSelected || currentMode == ProjectionMode.CARPLAY) View.GONE else View.VISIBLE
-            // CarLife 无线档要把本机 Wi-Fi 地址写出来：发现是局域网广播/扫描，不在同一网段就永远等不到。
-            val carlifeWireless = currentMode == ProjectionMode.CARLIFE && !app.settings.carlifeWired
-            val text: CharSequence = when {
-                carlifeWireless -> getString(
-                    R.string.da_hint_carlife_wireless,
-                    carlifeLocalIpv4() ?: getString(R.string.home_ip_unavailable),
-                )
-                currentMode == ProjectionMode.CARLIFE -> getString(R.string.da_hint_carlife)
-                stopped -> getString(R.string.da_stopped_hint)
-                waitingHotspot -> getString(R.string.da_waiting_hotspot_hint)
-                hotspotReady -> getString(R.string.da_hotspot_ready_hint)
-                state.phase == IcocaBridge.Phase.AwaitingUsb -> getString(R.string.da_waiting_usb_hint)
-                app.settings.usbLinkPreferred -> getString(R.string.link_mode_usb_hint)
-                else -> getString(R.string.da_hint)
+            if (hicarSelected) {
+                hint.setText(R.string.hicar_hint_common)
+                hint.visibility = View.VISIBLE
+            } else {
+                hint.visibility = if (currentMode == ProjectionMode.CARPLAY) View.GONE else View.VISIBLE
+                // CarLife 无线档要把本机 Wi-Fi 地址写出来：发现是局域网广播/扫描，不在同一网段就永远等不到。
+                val carlifeWireless = currentMode == ProjectionMode.CARLIFE && !app.settings.carlifeWired
+                val text: CharSequence = when {
+                    carlifeWireless -> getString(
+                        R.string.da_hint_carlife_wireless,
+                        carlifeLocalIpv4() ?: getString(R.string.home_ip_unavailable),
+                    )
+                    currentMode == ProjectionMode.CARLIFE -> getString(R.string.da_hint_carlife)
+                    stopped -> getString(R.string.da_stopped_hint)
+                    waitingHotspot -> getString(R.string.da_waiting_hotspot_hint)
+                    hotspotReady -> getString(R.string.da_hotspot_ready_hint)
+                    state.phase == IcocaBridge.Phase.AwaitingUsb -> getString(R.string.da_waiting_usb_hint)
+                    app.settings.usbLinkPreferred -> getString(R.string.link_mode_usb_hint)
+                    else -> getString(R.string.da_hint)
+                }
+                hint.text = text
             }
-            hint.text = text
         }
 
         // CarLife / CarPlay 档：会话状态覆盖上面按模式写死的文案（按钮文案 / 状态行）。
-        // 「打开投屏」独立按钮只在 CarLife 档出现（放在「连接 / 断开连接」下面，2026-12-29）。
-        view.findViewById<View>(R.id.open_projection_button)?.visibility =
-            if (!hicarSelected && currentMode == ProjectionMode.CARLIFE) View.VISIBLE else View.GONE
         if (currentMode == ProjectionMode.CARLIFE) renderCarLifeSessionUi()
         if (currentMode == ProjectionMode.CARPLAY) renderCarPlaySessionUi()
 
@@ -2321,6 +3019,8 @@ class HomeFragment : Fragment() {
             else if (cb?.visibility == View.VISIBLE || db?.visibility == View.VISIBLE)
                 View.VISIBLE else View.GONE
         }
+        // 权重随配对码显隐微调（applyCenterCardWeights 内部幂等只在值变化时 setLayoutParams）+ 按钮/步骤刷新
+        view?.let { applyCenterCardWeights(it); applyActionButtonStyles(it) }
     }
 
     /**
@@ -2333,25 +3033,16 @@ class HomeFragment : Fragment() {
         if (currentMode != ProjectionMode.CARLIFE) return
         val st = CarLifeManager.state.value
         val active = CarLifeManager.isSessionActive()
-        // 2026-12-29 用户要求：左键恢复为「连接」（断开后还能在这里重新发起连接），
-        // 「打开投屏」独立放到下一行，不再占用「连接」按钮的位置。
-        // 会话在跑（建链中/已连接）时「连接」置灰不可点，避免已连上还误点「连接」。
+        // DPcar 0.1.8：沿用现有卡片按钮（不采用上游 0.9.13 的「连接 / 打开投屏」两行布局）。
+        // 打开投屏按钮保持「打开投屏」：会话在跑时点它 = 回投屏页，不重置链路。
         v.findViewById<View>(R.id.connect_button)?.let { button ->
-            (button as? TextView)?.setText(R.string.da_reconnect)
-            button.isEnabled = !active
-            button.alpha = if (active) 0.45f else 1f
+            (button as? TextView)?.setText(R.string.da_open)
         }
-        // 断开连接与「连接」各占一半：常驻显示，无会话时置灰（2026-12-03 用户要求「拆成两半」）。
+        // 断开连接与「打开投屏」各占一半：常驻显示，无会话时置灰（2026-12-03 用户要求「拆成两半」）。
         v.findViewById<View>(R.id.disconnect_button)?.let { btn ->
             btn.visibility = View.VISIBLE
             btn.isEnabled = active
-            btn.alpha = if (active) 1f else 0.45f
-        }
-        // 「打开投屏」独立一行：会话在跑时可点（回投屏页），无会话时置灰。
-        v.findViewById<View>(R.id.open_projection_button)?.let { btn ->
-            btn.visibility = if (hicarSelected) View.GONE else View.VISIBLE
-            btn.isEnabled = active
-            btn.alpha = if (active) 1f else 0.45f
+            btn.alpha = if (active) 1f else 0.62f
         }
         v.findViewById<TextView>(R.id.connection_status)?.let { status ->
             status.text = when {
@@ -2378,7 +3069,7 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.disconnect_button)?.let { btn ->
             btn.visibility = View.VISIBLE
             btn.isEnabled = active
-            btn.alpha = if (active) 1f else 0.45f
+            btn.alpha = if (active) 1f else 0.62f
         }
         v.findViewById<TextView>(R.id.connection_status)?.let { status ->
             status.text = when {
@@ -2492,6 +3183,11 @@ class HomeFragment : Fragment() {
         carLifeUsbAttachReceiver = null
         carLifeUsbReceiverContext = null
         if (ctx != null) runCatching { ctx.unregisterReceiver(receiver) }
+    }
+
+    override fun onDestroyView() {
+        unregisterCarLifeUsbAutoConnect()
+        super.onDestroyView()
     }
 
     /** CarPlay 投屏页在 surfaceCreated 里拉起协议栈（见 CarPlayProjectionActivity）。 */

@@ -278,4 +278,32 @@
     <string name="carplay_connecting">Connecting to iPhone…</string>
     <string name="carplay_hint_wireless">Pair first: Settings → Bluetooth on the iPhone, pair with the car, and confirm the pairing request on the head unit (pull down the notification shade and tap "Pair and connect"). The connection only continues after pairing succeeds. Then keep Bluetooth on and confirm "Use CarPlay" on the iPhone.</string>
     <string name="carplay_hotspot">Hotspot: %1$s</string>
+
+    <string name="home_status_label">Projection status</string>
+    <string name="home_conn_card_title">Connection</string>
+    <string name="home_display_card_title">Display</string>
+    <string name="home_net_mode_label">Network mode</string>
+    <string name="mode_carlink_card">CarLink\nICCOA · Xiaomi / OPPO / vivo</string>
+    <string name="mode_carlife_card">CarLife+\nBaidu CarLife+ · Android</string>
+    <string name="mode_hicar_card">HiCar\nHuawei / Honor</string>
+    <string name="mode_carplay_card">CarPlay\nApple CarPlay · iPhone</string>
+    <string name="status_chip_carlink">CarLink · ICCOA</string>
+    <string name="status_chip_carlife">CarLife+ · USB</string>
+    <string name="status_chip_carplay">CarPlay · iPhone</string>
+    <string name="status_chip_hicar">HiCar · Huawei / Honor</string>
+    <string name="settings_items_count">%1$d items</string>
+    <string name="settings_category_title">Categories</string>
+    <string name="settings_footer_note">Video changes take effect on the next connection.</string>
+    <string name="mode_carlink_sub">ICCOA · Xiaomi / OPPO / vivo</string>
+    <string name="mode_carlife_sub">Baidu CarLife+ · Android</string>
+    <string name="mode_hicar_sub">Huawei / Honor</string>
+    <string name="mode_carplay_sub">Apple CarPlay · iPhone</string>
+    <string name="hicar_pin_label">Connection code</string>
+    <string name="hicar_audio_channel">Audio channel</string>
+    <string name="carplay_available_channels">Available channels</string>
+    <string name="chip_usb_cable">USB cable</string>
+    <string name="carlife_usb_wired">USB wired</string>
+    <string name="home_hotspot_link">Hotspot settings</string>
+    <string name="hicar_bt_hint_label">Head-unit Bluetooth address</string>
+    <string name="da_more_settings">More</string>
 </resources>

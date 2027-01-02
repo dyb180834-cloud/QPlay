@@ -15,7 +15,6 @@ import com.andrerinas.openheadunit.utils.AppPermissions
 import com.qplay.app.floating.FloatingBallService
 import com.qplay.app.update.UpdateChecker
 import com.qplay.app.update.UpdatePromptController
-import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.materialswitch.MaterialSwitch
 
 /**
@@ -46,7 +45,7 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener {
+        view.findViewById<View>(R.id.drive_back).setOnClickListener {
             requireActivity().finish()
         }
         mapOf(
@@ -59,7 +58,6 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
             // 「显示与性能」入口已移除（2026-12-20 用户实测：点开是空页、返回失效；
             // 完整设置从首页底部「设置」进入，该入口冗余）。
             R.id.da_permissions to R.id.permissionsFragment,
-            R.id.da_keymap to R.id.keymapFragment,
             R.id.da_about to R.id.aboutFragment,
         ).forEach { (card, destination) ->
             view.findViewById<View>(card).setOnClickListener {

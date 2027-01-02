@@ -176,7 +176,7 @@
 
     </LinearLayout>
 
-    <!-- Splash Overlay for controlled delay and branding text -->
+    <!-- DPCar 0.1.0 启动闪屏：新 logo + 品牌 + 标语（替换旧 MA logo / 旧 CarLink 标语） -->
     <RelativeLayout
         android:id="@+id/splash_overlay"
         android:layout_width="match_parent"
@@ -189,33 +189,33 @@
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center"
+            android:gravity="center_horizontal"
             android:orientation="vertical">
 
             <ImageView
-                android:layout_width="160dp"
-                android:layout_height="160dp"
-                android:src="@drawable/ic_ma_logo" />
+                android:layout_width="120dp"
+                android:layout_height="120dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_qplay_tree" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="14dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="@string/da_brand"
-                android:textColor="@color/splash_text_white"
-                android:textSize="24sp"
+                android:textColor="@color/da_text"
+                android:textSize="28sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="-4dp"
-                android:text="@string/da_wireless"
-                android:textAllCaps="true"
-                android:textColor="@color/da_accent"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
+                android:layout_marginTop="4dp"
+                android:letterSpacing="0.08"
+                android:text="@string/da_tagline"
+                android:textColor="@color/da_muted"
+                android:textSize="13sp" />
         </LinearLayout>
     </RelativeLayout>
 </FrameLayout>

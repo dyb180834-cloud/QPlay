@@ -11,28 +11,28 @@
       而夜间位由 AppThemeManager 通过 AppCompatDelegate.setDefaultNightMode 设定 ——
       也就是说：设置里选的来源算出「夜间」→ 这里生效；算出「白天」→ 用 values/ 那套。
     -->
-    <color name="da_background">#0C111B</color>
-    <color name="da_surface">#151E2C</color>
-    <color name="da_border">#232F42</color>
-    <color name="da_accent">#8FB3FF</color>
-    <color name="da_text">#F1F5FC</color>
-    <color name="da_muted">#9FAEC4</color>
-    <color name="da_ok">#4ADE80</color>
+    <color name="da_background">#0A0F1A</color>
+    <color name="da_surface">#141E30</color>
+    <color name="da_border">#263852</color>
+    <color name="da_accent">#3E8EFF</color>
+    <color name="da_text">#F4F7FC</color>
+    <color name="da_muted">#A4B3C8</color>
+    <color name="da_ok">#34D399</color>
     <!-- 热点冲突警告（与 values/diauto.xml 的 da_warn 成对，iCAR03 2026-11-17）。 -->
-    <color name="da_warn">#FF6A5E</color>
+    <color name="da_warn">#FBBF24</color>
 
     <!-- 派生表面令牌：键名与 values/diauto.xml 严格一一对应。 -->
-    <color name="da_card_soft">#1B2638</color>
-    <color name="da_accent_soft">#1E2D4A</color>
-    <color name="da_seg_bg">#1B2638</color>
-    <color name="da_seg_btn_on">#2A3A52</color>
-    <color name="da_pin_bg">#18233A</color>
-    <color name="da_pin_border">#2A3B58</color>
-    <color name="da_chip_bg">#1E2A3B</color>
-    <color name="da_val_bg">#1B2638</color>
-    <color name="da_divider">#223047</color>
-    <color name="da_hero_end">#121A2A</color>
-    <color name="da_input_bg">#18212F</color>
-    <color name="da_radio_border">#3C4C63</color>
+    <color name="da_card_soft">#1B2940</color>
+    <color name="da_accent_soft">#1B345C</color>
+    <color name="da_seg_bg">#0C1524</color>
+    <color name="da_seg_btn_on">#2E7BF0</color>
+    <color name="da_pin_bg">#152238</color>
+    <color name="da_pin_border">#2C4366</color>
+    <color name="da_chip_bg">#1A2740</color>
+    <color name="da_val_bg">#1B2940</color>
+    <color name="da_divider">#203047</color>
+    <color name="da_hero_end">#101828</color>
+    <color name="da_input_bg">#121D30</color>
+    <color name="da_radio_border">#3A5275</color>
     <bool name="da_light_status_bar">false</bool>
 </resources>

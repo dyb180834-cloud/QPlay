@@ -228,4 +228,32 @@
     <string name="carplay_connecting">正在连接 iPhone…</string>
     <string name="carplay_hint_wireless">先配对：iPhone 设置 → 蓝牙与车机配对，车机弹出的配对请求要下拉通知栏点「配对和连接」确认；配对成功后才会继续连接。之后保持蓝牙开启，按 iPhone 提示点「使用 CarPlay」。</string>
     <string name="carplay_hotspot">热点：%1$s</string>
+
+    <string name="home_status_label">投屏状态</string>
+    <string name="home_conn_card_title">连接</string>
+    <string name="home_display_card_title">画面</string>
+    <string name="home_net_mode_label">建网方式</string>
+    <string name="mode_carlink_card">CarLink\nICCOA 车联 · 小米 / OPPO / vivo</string>
+    <string name="mode_carlife_card">CarLife+\n百度 CarLife+ · 安卓手机</string>
+    <string name="mode_hicar_card">HiCar\n华为 / 荣耀手机</string>
+    <string name="mode_carplay_card">CarPlay\n苹果 CarPlay · iPhone</string>
+    <string name="status_chip_carlink">CarLink · ICCOA 车联</string>
+    <string name="status_chip_carlife">CarLife+ · USB 有线</string>
+    <string name="status_chip_carplay">CarPlay · iPhone</string>
+    <string name="status_chip_hicar">HiCar · 华为 / 荣耀</string>
+    <string name="settings_items_count">%1$d 项</string>
+    <string name="settings_category_title">分类</string>
+    <string name="settings_footer_note">视频设置更改将在下次连接时生效。</string>
+    <string name="mode_carlink_sub">ICCOA 车联\n小米 / OPPO / vivo</string>
+    <string name="mode_carlife_sub">百度 CarLife+ · 安卓手机</string>
+    <string name="mode_hicar_sub">华为 / 荣耀手机</string>
+    <string name="mode_carplay_sub">苹果 CarPlay · iPhone</string>
+    <string name="hicar_pin_label">连接码</string>
+    <string name="hicar_audio_channel">音频声道</string>
+    <string name="carplay_available_channels">可用通道</string>
+    <string name="chip_usb_cable">USB 数据线</string>
+    <string name="carlife_usb_wired">USB 有线</string>
+    <string name="home_hotspot_link">热点设置</string>
+    <string name="hicar_bt_hint_label">车机蓝牙地址</string>
+    <string name="da_more_settings">其他</string>
 </resources>

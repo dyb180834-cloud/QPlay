@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">QPlay</string>
     <string name="menu">選單</string>
     <string name="settings">設定</string>
@@ -15,7 +15,6 @@
     <string name="remove">移除</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
-
     <string name="mic_sample_rate">麥克風取樣率</string>
     <string name="keymap">按鍵映射</string>
     <string name="night_mode">深色模式（CarWith 投屏）</string>
@@ -604,7 +603,6 @@
 
     <string name="btn_show_qr">顯示 QR 碼</string>
     <string name="renderer_fallback_surface">影像持續卡住，因此本次連線已切換為 SurfaceView。若運作穩定，請在設定中將檢視模式設為 SurfaceView。</string>
-
     <string name="renderer_confirm_question">你看得到 Android Auto 畫面嗎？</string>
     <string name="renderer_confirm_yes">是</string>
     <string name="renderer_confirm_switch">切換轉譯器</string>
@@ -716,15 +714,9 @@
     <string name="onb_gps_phone">已連接的手機</string>
     <string name="onb_do_it_later">稍後設定</string>
     <string name="onb_display_dpi_label">Android Auto 大小</string>
-
-
-
     <string name="onb_appearance_more_hint">你可以在設定中找到更多深色模式選項。</string>
     <string name="onb_automation_more_hint">你可以在自動連線與自動啟動設定中找到更多選項。</string>
-
     <string name="onb_change_later">你可以稍後在設定中變更。</string>
-
-
     <string name="onb_conn_usb_label">USB（或轉接器）</string>
     <string name="onb_connection_self_detail">自主模式在本裝置上執行 Android Auto，不需連接手機。</string>
     <string name="connection_kind_all">全部</string>
@@ -738,9 +730,6 @@
     <string name="resolution_high_bandwidth_message">此解析度會佔用更多頻寬，需要穩定的連線：良好的 5GHz WiFi 或穩定的 USB 連線。若出現延遲，請選擇較低的解析度。</string>
     <string name="resolution_use_anyway">仍要使用</string>
     <string name="resolution_use_recommended">使用建議值</string>
-
-
-
     <string name="onb_vehicle_title">你的車</string>
     <string name="onb_vehicle_input_hint">品牌或名稱</string>
     <string name="onb_vehicle_help_aa">這個名稱會傳送到 Android Auto，並顯示在手機的連線紀錄和 Android Auto 的歡迎畫面上。</string>
@@ -772,7 +761,6 @@
     <string name="perm_write_settings_help">讓應用程式自動開啟熱點以進行無線連線。</string>
     <string name="perm_storage_title">儲存空間</string>
     <string name="perm_storage_help">備份和還原設定，以及選擇自訂載入畫面圖片所需的權限。</string>
-
     <string name="onb_ready_loading_intro">還有一件事：您現在可以設定自訂載入畫面，在汽車連線時顯示。</string>
     <string name="onb_ready_loading_button">設定載入畫面</string>
 
@@ -839,11 +827,6 @@
         <item>Volkswagen</item>
         <item>Volvo</item>
     </string-array>
-
-
-
-
-
     <string name="pixel_aspect_ratio">Pixel aspect ratio</string>
     <string name="enter_pixel_aspect_ratio_value">Pixel aspect ratio x10000 (10000 = square pixels)</string>
     <string name="cannot_open_settings">Could not open system settings</string>
@@ -1077,7 +1060,6 @@
     <string name="device_info">裝置資訊和日誌</string>
     <string name="device_info_description">顯示車機型號、Android 版本、ABI、原生庫、連線日誌與最近崩潰記錄</string>
     <string name="device_info_instructions">回報只接受日誌、不接受截圖：點「複製全部」「分享」或「掃碼」把下面的日誌發給開發者（掃碼可在手機上直接得到日誌全文）。排查連線問題時，可把日誌檔案（存放在下方 logDir 路徑）一併發送。</string>
-    <string name="device_info_qq_group">回報 QQ 群：1135896563（只接受日誌，不接受截圖）</string>
     <string name="device_info_copy">複製全部</string>
     <string name="device_info_share">分享</string>
     <string name="device_info_refresh">重新整理</string>
@@ -1172,4 +1154,11 @@
     <string name="hicar_wired_net_stack">使用者態協議棧</string>
     <string name="hicar_wired_net_saved">已儲存，下次連線生效</string>
     <string name="hicar_wired_net_stack_hint">目前走使用者態協議棧：不需要 VPN 授權，也不和車機上的代理應用搶，插上線即可連線。</string>
+    <string name="category_display">顯示</string>
+    <string name="category_connect_auto">連線與自動化</string>
+    <string name="category_interact">互動與控制</string>
+    <string name="category_diag_debug">診斷與除錯</string>
+    <string name="category_backup_reset">備份與重設</string>
+    <string name="category_sound">聲音設定</string>
+    <string name="sound_settings_sub">聲道分離 · 導航壓低音樂</string>
 </resources>

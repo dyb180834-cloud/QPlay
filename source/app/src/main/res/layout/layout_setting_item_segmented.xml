@@ -1,94 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    android:background="@drawable/da_item_card"
-    android:paddingStart="20dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="16dp"
-    android:paddingBottom="16dp">
+    android:minHeight="86dp"
+    android:background="?attr/selectableItemBackground"
+    android:orientation="vertical"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp">
 
     <TextView
         android:id="@+id/settingName"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
         android:textColor="@color/da_text"
         android:textSize="18sp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        tools:text="Wireless Mode" />
+        tools:text="连接方式" />
 
     <LinearLayout
         android:id="@+id/buttonContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:orientation="horizontal"
         android:baselineAligned="false"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/settingName"
-        app:layout_constraintEnd_toEndOf="parent">
-        
+        android:orientation="horizontal">
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnOption1"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:layout_weight="1"
-            android:textSize="12sp"
-            android:textAllCaps="false"
+            android:minHeight="44dp"
             android:padding="2dp"
-            android:minHeight="54dp"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            android:checkable="true"
             android:gravity="center"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             app:strokeWidth="2dp"
             app:strokeColor="@color/segmented_button_stroke_selector"
-            android:checkable="true"
-            tools:text="Wireless Helper" />
+            tools:text="选项一" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnOption2"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:layout_marginStart="-2dp"
-            android:textSize="12sp"
-            android:textAllCaps="false"
+            android:minHeight="44dp"
             android:padding="2dp"
-            android:minHeight="54dp"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            android:checkable="true"
             android:gravity="center"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             app:strokeWidth="2dp"
             app:strokeColor="@color/segmented_button_stroke_selector"
-            android:checkable="true"
-            tools:text="Native" />
+            tools:text="选项二" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnOption3"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:layout_marginStart="-2dp"
-            android:textSize="12sp"
-            android:textAllCaps="false"
+            android:minHeight="44dp"
             android:padding="2dp"
-            android:minHeight="54dp"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            android:checkable="true"
             android:gravity="center"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             app:strokeWidth="2dp"
             app:strokeColor="@color/segmented_button_stroke_selector"
-            android:checkable="true"
-            tools:text="Headunit Server" />
-
+            tools:text="选项三" />
     </LinearLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

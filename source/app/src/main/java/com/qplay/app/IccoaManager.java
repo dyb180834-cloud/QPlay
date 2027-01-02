@@ -4172,7 +4172,7 @@ public class IccoaManager {
             // 避免 SDK 在 AP 档里做任何 P2P 侧的频段动作。
             log("P2P 频段：车载热点模式不下发（热点频段由车机热点自己决定）");
         } else {
-            log("P2P 频段 = 2.4G 优先（默认；设置开「优先 5 GHz」可放开）");
+            log("P2P 频段 = 2.4G 优先（默认；CarLink 频段选 5G 或设置「请求 5 GHz」可放开）");
         }
         cfgBuilder = cfgBuilder
                 .setSupportMic(true)

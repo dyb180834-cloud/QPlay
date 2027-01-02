@@ -64,13 +64,10 @@ object WiredRoutePolicy {
 class WiredNetworkPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** 启动页选的方式；默认 [WiredNetworkMode.USER_STACK]（2026-12-14 起有线默认免 VPN）。 */
+    /** 固定走用户态协议栈（用户 0.9.60 要求：默认就是它，不再走 VPN / 不再弹 VPN 授权）。 */
     var mode: WiredNetworkMode
-        get() {
-            migrateOnce()
-            return WiredNetworkMode.fromStorage(prefs.getString(KEY_MODE, null))
-        }
-        set(value) = prefs.edit { putString(KEY_MODE, value.storageValue) }
+        get() = WiredNetworkMode.USER_STACK
+        set(value) = prefs.edit { putString(KEY_MODE, WiredNetworkMode.USER_STACK.storageValue) }
 
     /**
      * 一次性迁移（2026-12-14）：有线默认档从「自动」改成「用户态协议栈（免 VPN）」。

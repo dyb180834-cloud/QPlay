@@ -123,10 +123,6 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("hud_mirroring", false)
         set(value) { prefs.edit().putBoolean("hud_mirroring", value).apply() }
 
-    var useMeasuredTouchSurface: Boolean
-        get() = prefs.getBoolean("use_measured_touch_surface", true)
-        set(value) { prefs.edit().putBoolean("use_measured_touch_surface", value).apply() }
-
     // UI Scale percentage for Home
     var uiScaleHomePercent: Int
         get() = prefs.getInt("ui-scale-home-percent", 100)
@@ -1747,8 +1743,9 @@ class Settings(private val context: Context) {
 
     var appTheme: AppTheme
         get() {
-            val value = prefs.getInt("app-theme", 0)
-            return AppTheme.fromInt(value) ?: AppTheme.AUTOMATIC
+            // 0.9.50 起默认暗黑蓝主题（用户未显式选过主题时默认 DARK）
+            val value = prefs.getInt("app-theme", AppTheme.DARK.value)
+            return AppTheme.fromInt(value) ?: AppTheme.DARK
         }
         set(theme) {
             prefs.edit().putInt("app-theme", theme.value).apply()
@@ -1911,5 +1908,15 @@ class Settings(private val context: Context) {
     var projectionSwipeToDesktop: Boolean
         get() = prefs.getBoolean("projection-swipe-to-desktop", true)
         set(value) = prefs.edit().putBoolean("projection-swipe-to-desktop", value).apply()
+
+    /**
+     * CarLife「无感自动进投屏」，默认开。
+     * 开：只要会话就绪（connected / waitingVideo）且投屏页不在前台就自动拉起，
+     * 不看「用户主动退出」标记 —— 被车机下滑最小化、手动返回首页后，下次状态更新仍会回到投屏。
+     * 关：旧行为 —— 用户在投屏页按过返回 / 被系统最小化后（projectionDismissedByUser），不再自动打扰。
+     */
+    var carlifeAutoOpenProjection: Boolean
+        get() = prefs.getBoolean("carlife-auto-open-projection", true)
+        set(value) = prefs.edit().putBoolean("carlife-auto-open-projection", value).apply()
 
 }

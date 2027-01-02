@@ -11,7 +11,7 @@
 
 QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 CarLink（ICCOA）、CarLife、HiCar、CarPlay 等手机原生车联能力接到车机大屏上。它不改造手机、不替换手机生态、不依赖浏览器，也不要求车机 root。CarLife 有 USB 有线与无线两档，见下文。
 
-![QPlay 启动页](marketing/images/qplay-home.png)
+![QPlay 首页主界面：暗黑蓝卡片布局](marketing/images/qplay-home.png)
 
 ![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84?style=flat-square) ![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square) ![CarLink](https://img.shields.io/badge/CarLink-ICCOA-orange?style=flat-square) ![CarLife](https://img.shields.io/badge/CarLife-Baidu-red?style=flat-square) ![HiCar](https://img.shields.io/badge/HiCar-HarmonyOS-blue?style=flat-square) ![CarPlay](https://img.shields.io/badge/CarPlay-Apple-lightgrey?style=flat-square)
 
@@ -19,6 +19,18 @@ QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 Car
 - 车机要求：Android 6.0+ 完整可用；Android 5.x 可安装、BLE 发现可用（经 `__register_atfork` shim），但 ICCOA 握手受 SDK native 层限制（实测 Midrive M04 init 静默失败）；双 ABI（arm64-v8a / armeabi-v7a）
 
 [下载](#下载与安装) · [快速开始](#快速开始) · [常见问题](#常见问题) · [文档与更新](#文档与更新) · [反馈](#获取更新与反馈)
+
+---
+
+## 界面预览
+
+| 画面与连接设置（通栏大按钮 + 五段投屏 DPI） | 关于页（手机扫码下载 + 竖排赞赏名单） |
+| :---: | :---: |
+| ![QPlay 画面与连接设置](marketing/images/qplay-carlink.png) | ![QPlay 关于页：扫码下载与赞赏名单](marketing/images/qplay-about.png) |
+
+- **默认暗黑品牌蓝**：深邃蓝黑底配品牌电光蓝按钮与选中态；首页四模式卡 + 中栏三段式 + 右栏分步指南铺满整屏，竖屏自适应单列。
+- **赞赏码点击放大**：左栏内置微信赞赏码，点击即可在屏幕中央放大，手机扫码更方便。
+- **完整图库**：更多模式与设置页实机截图见最新 [GitHub Release](https://github.com/deku772/QPlay/releases/latest) 发布页。
 
 ---
 
@@ -55,6 +67,7 @@ QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 Car
 
 ## 下载与安装
 
+- **当前正式版**：**v0.9.67**（versionCode 206，由 GitHub Actions 远端编译签名）
 - **GitHub Releases**：https://github.com/deku772/QPlay/releases
 - **Gitee 镜像**：https://gitee.com/deku772/QPlay/releases
 - **项目首页**：https://deku772.github.io/QPlay（英文版：/en.html）
@@ -89,7 +102,7 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 2. 手机打开系统自带的车联：小米「CarWith」/ OPPO「Car+ 车连」/ vivo「Jovi InCar」。
 3. 在手机列表里选择这台车机即可。
 
-- 无线推荐 **Wi-Fi Direct**：连接前请关闭车机热点（热点与直连共用射频）。默认 2.4G 优先，如需 5 GHz 可在设置里打开「优先 5 GHz」。
+- 无线推荐 **Wi-Fi Direct**：连接前请关闭车机热点（热点与直连共用射频）。默认 2.4G 优先以保证老车机兼容性（设置界面已不再暴露「优先 5G」开关）。
 - OPPO 的 Car+ 只支持 Wi-Fi Direct。
 - 车载热点模式适合支持「配对后自动加入热点」的手机（如 CarWith）。热点由你在车机系统设置里手动打开，QPlay 只负责把热点名称/密码转告手机；这两项请在「连接设置」里手填（填写即保存）。名称或密码与车机不一致时手机端会提示密码不正确；不填则手机无法自动连上。
 - USB 有线最稳、延迟最低，插线即连、拔线回待机。
@@ -107,7 +120,7 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 - **USB 有线**：插线即自动连接并进入投屏，拔线自动断开回首页。视频、音频（音乐 / 导航播报 / 语音助手三路）、反向触控均已实车验证；投屏页内方向盘切歌、播放/暂停可用。
 - **无线**：前提是手机与车机**蓝牙已配对**、两者在**同一局域网**（同一 Wi-Fi，或任一方开热点均可）、手机已安装百度 CarLife+ 组件。
 - 无线首次：在手机「Car+ 车联 → 连接车辆 → 无线连接 → 百度 CarLife+」里手动点一次连接（手机热点 / 车机热点方式均可）。连成一次后手机会记住这台车机，之后只要车机在 CarLife 无线档、蓝牙与局域网就绪，车机会用蓝牙 HFP 自动唤醒手机 CarLife+ 并建链，无需再操作手机。
-- 首页按钮：第一行「连接」「断开连接」（会话在跑时「连接」置灰防误点），第二行整行「打开投屏」；点「旋转显示」会按新方向自动断开重连，投屏画布跟随。
+- 首页布局：状态卡内「打开投屏」「断开连接」等大并排，下方通栏切换无线 / USB 有线并附三步连接引导；CarLife 默认协商 **30fps**（对齐官方车机版默认），内置 AES 单解与解密失败自动重同步防花屏；点顶栏「旋转显示」按新方向自动重连。
 - 方控走 0x68008 协议码映射 + 手机端 0x10026 播放状态真值跟踪，方向永远与手机实际状态一致；偶发丢键由置位键幂等重发兑底。
 - 公共 USB 链路已补充权限等待、授权后恢复扫描、拔线状态复位和协议互斥；关闭「USB 插线自动拉起」后，后台插线不再主动弹权限框（Redmi 测试机已验证）。
 
@@ -149,7 +162,7 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 
 ### 无线连上后卡在建 Wi-Fi，或报 10003 / 10008
 
-- 先关掉车机系统热点，确认默认 **2.4G 优先**（老车机 5G 射频弱，建组易失败）；关掉「优先 5 GHz」重试。
+- 先关掉车机系统热点，确认默认 **2.4G 优先**（老车机 5G 射频弱，建组易失败）后重试。
 - 若此前失败留下残留 P2P 组，可在对应车型 profile 开启无线失败自愈，或重启 Wi-Fi 后再试。
 - 仍失败就插 USB 数据线切到有线档：有线不依赖 Wi-Fi 组网。详细阶段对照见 [docs/低端车机适配说明.md](docs/低端车机适配说明.md)。
 
@@ -208,11 +221,11 @@ QPlay 的目标是「一台 Android 6.0 以上的车机，装一个 APK 就能�
 
 ## 主要特性
 
-- 四种模式：CarLink / CarLife / HiCar / CarPlay，启动页顶部四个 Tab 直接切换；CarLife 有无线（蓝牙配对 + 同一局域网，首次手动一次后自动连接）与 USB 有线两档。
+- 四种模式：CarLink / CarLife / HiCar / CarPlay，暗黑蓝 Bento 卡片首页左侧四张大模式卡一键切换，底部常用操作条直达热点、声道、自动连接与设备日志；CarLife 有无线（蓝牙配对 + 同一局域网，首次手动一次后自动连接）与 USB 有线两档。
 - 无线（Wi-Fi Direct / 车载热点 / 本机热点）与 USB 有线多条通道。
 - HiCar 二维码与连接码内嵌首页，车机热点 / 频段 / 蓝牙地址在「设置 → HiCar」里配置并持久化。
 - CarPlay 可复用车机热点，没有 Wi-Fi Direct 的老车机也能连 iPhone。
-- 分辨率 2K / 1080p / 720p、帧率 30 / 60、编码 H.264 / H.265 快捷切换；无线默认 2.4G 优先（可按需开 5 GHz）。
+- 分辨率 2K / 1080p / 720p / 自定义、帧率 30 / 60、编码 H.264 / H.265、投屏 DPI 均以首页通栏大按钮直接切换；无线默认 2.4G 优先保证兼容。
 - CarLink 默认多声道分离：音乐 / 导航 / 铃声 / 电话分轨播放，导航播报自动压低音乐音轨，声道号可在「设置 → 声道设置」按车机自定义（1～20 号）。
 - 反向触控（UIBC）、方向盘按键转发、音频回传（含抖动缓冲）；针对 CAN 方控车型（如奇瑞微车流 ROM）内置 CAN 桥，系统层吞掉方控键时也能转发到投屏协议。
 - 车载热点与 Wi-Fi 直连严格互斥：AP 档只按热点广播，不再发起任何 Wi-Fi Direct 动作。
@@ -289,6 +302,11 @@ CarPlay 由开源实现提供，**未使用 Apple MFi 认证硬件**，使用风
 - 鑫森（2026-12-26，3 元）
 - 眼里没水（2026-12-27，1 元）
 - KK（休假版）（2026-12-29，1 元）
+- 周末愉快（2027-01-02，5 元）
+- 十二（2027-01-02，6.66 元）
+- 卢涵Rn（2027-01-02，10 元）
+- 诩 禾（2027-01-02，2 元）
+- 。。。。。（2027-01-02，1 元）
 
 ## 致谢与社区
 

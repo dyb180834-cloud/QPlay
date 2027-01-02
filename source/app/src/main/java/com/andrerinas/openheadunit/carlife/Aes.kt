@@ -12,6 +12,15 @@ import javax.crypto.spec.SecretKeySpec
 object Aes {
 
     private const val TRANSFORM = "AES/ECB/PKCS5Padding"
+    private const val TRANSFORM_RAW = "AES/ECB/NoPadding"
+
+    /** 复用 Cipher 实例（ThreadLocal 保证线程安全），省去每块 Cipher.getInstance 与密钥展开开销。 */
+    private val pkcs5Cipher = object : ThreadLocal<Cipher>() {
+        override fun initialValue(): Cipher = Cipher.getInstance(TRANSFORM)
+    }
+    private val rawCipher = object : ThreadLocal<Cipher>() {
+        override fun initialValue(): Cipher = Cipher.getInstance(TRANSFORM_RAW)
+    }
 
     /** 从解出来的明文里挑出合法的 AES 密钥长度；挑不到返回 null。 */
     @JvmStatic
@@ -50,7 +59,7 @@ object Aes {
             return plain
         }
         return try {
-            val c = Cipher.getInstance(TRANSFORM)
+            val c = pkcs5Cipher.get()!!
             c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
             c.doFinal(plain ?: ByteArray(0))
         } catch (e: Throwable) {
@@ -59,28 +68,32 @@ object Aes {
         }
     }
 
+    /**
+     * PKCS5 解密。解密失败返回 **null**（不再把密文原样返回——旧行为会让失败块看起来像「密文即明文」透传给解码器造成花屏）。
+     * 注意：只在确已加密的链路或探测时调用；明文链路由 [CarlifePlusLink] 的 videoCrypto==2 直接旁路。
+     */
     @JvmStatic
     fun decrypt(key: ByteArray?, cipher: ByteArray?): ByteArray? {
         if (key == null) {
-            return cipher
+            return null
         }
         return try {
-            val c = Cipher.getInstance(TRANSFORM)
+            val c = pkcs5Cipher.get()!!
             c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
             c.doFinal(cipher ?: ByteArray(0))
         } catch (e: Throwable) {
-            cipher
+            null
         }
     }
 
-    /** NoPadding 整块解密：媒体流可能按 16 字节硬切，认能解出 H.264 起始码的结果。 */
+    /** NoPadding 整块解密：媒体流可能按 16 字节硬切。解密失败返回 null，绝不返回密文。 */
     @JvmStatic
     fun decryptRaw(key: ByteArray?, cipher: ByteArray?): ByteArray? {
         if (key == null || cipher == null || cipher.isEmpty() || cipher.size % 16 != 0) {
             return null
         }
         return try {
-            val c = Cipher.getInstance("AES/ECB/NoPadding")
+            val c = rawCipher.get()!!
             c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
             c.doFinal(cipher)
         } catch (e: Throwable) {

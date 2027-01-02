@@ -42,6 +42,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.andrerinas.openheadunit.utils.ScreenOrientationLock
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import com.qplay.hicar.wireless.AutoHold
 import com.qplay.hicar.wireless.WirelessController
 import com.qplay.hicar.wireless.WirelessNotice
 import com.qplay.hicar.wireless.WirelessPermissions
@@ -82,6 +83,12 @@ class HiCarActivity : ComponentActivity() {
     private lateinit var statusText: TextView
     private lateinit var pinText: TextView
     private lateinit var qrImage: ImageView
+
+    /** 「点击放大」提示（2027-01-02 用户反馈）：跟随二维码显隐，点小码弹 QrZoomDialog。 */
+    private lateinit var qrZoomHint: TextView
+
+    /** 当前显示的二维码位图：点按放大时用。 */
+    private var lastQrBitmap: Bitmap? = null
     private lateinit var hintText: TextView
     private lateinit var addressButton: Button
     private lateinit var carHotspotCheck: CheckBox
@@ -253,13 +260,33 @@ class HiCarActivity : ComponentActivity() {
         }
         overlay.addView(pinText)
 
+        // 2027-01-02 用户反馈：二维码要够大、还能点开放大 —— 原来固定 360 像素，高密度屏上太小；
+        // 改为按密度算约 240dp，并封顶屏幕短边的 3/5，点它弹全屏大图（QrZoomDialog）扫码。
+        val dm = resources.displayMetrics
+        val qrSize = (dm.density * 240).toInt()
+            .coerceAtMost(minOf(dm.widthPixels, dm.heightPixels) * 3 / 5)
         qrImage = ImageView(this).apply {
             visibility = View.GONE
             setPadding(0, 16, 0, 16)
         }
         overlay.addView(
             qrImage,
-            LinearLayout.LayoutParams(360, 360).apply { gravity = Gravity.CENTER_HORIZONTAL },
+            LinearLayout.LayoutParams(qrSize, qrSize).apply { gravity = Gravity.CENTER_HORIZONTAL },
+        )
+        qrImage.setOnClickListener { lastQrBitmap?.let { bmp -> QrZoomDialog.show(this, bmp) } }
+
+        qrZoomHint = TextView(this).apply {
+            text = "点击放大"
+            setTextColor(Color.parseColor("#9E9E9E"))
+            textSize = 14f
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        overlay.addView(
+            qrZoomHint,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            },
         )
 
         action = Button(this).apply {
@@ -583,8 +610,18 @@ class HiCarActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // CarHome 只在界面 onResume/onPause 挂上（见 CarHome 头注）。没挂上的后果：手机 HiCar
+        // 暂停投屏（用户点 HiCar 里的「车机」图标）时 CarHome 判定「不在前台，不用处理」，
+        // 车机永远停在投屏页 —— 用户 2027-01-02 反馈的「HiCar 投屏回不到桌面」就是这个：
+        // attach/detach 从接入起就没接线。
+        CarHome.attach(this)
         // 用户可能在其他页面按过「旋转显示」：回到投屏页时重新同步一次方向。
         applyHiCarOrientation()
+    }
+
+    override fun onPause() {
+        CarHome.detach(this)
+        super.onPause()
     }
 
     /**
@@ -634,6 +671,7 @@ class HiCarActivity : ComponentActivity() {
         mode = target
         lastQr = null
         qrImage.visibility = View.GONE
+        if (::qrZoomHint.isInitialized) qrZoomHint.visibility = View.GONE
         projection.visibility = View.GONE
         attachDecoder(null)
         updateModeButtons()
@@ -696,6 +734,7 @@ class HiCarActivity : ComponentActivity() {
         statusText.visibility = View.GONE
         pinText.visibility = View.GONE
         qrImage.visibility = View.GONE
+        qrZoomHint.visibility = View.GONE
     }
 
     private fun hideVpnCard() {
@@ -846,6 +885,7 @@ class HiCarActivity : ComponentActivity() {
         ) finish()
 
         qrImage.visibility = View.GONE
+        qrZoomHint.visibility = View.GONE
         pinText.visibility = if (state.pinCode != null) View.VISIBLE else View.GONE
         pinText.text = state.pinCode.orEmpty()
         action.text = if (state.active) "停止" else "开始连接"
@@ -1037,11 +1077,15 @@ class HiCarActivity : ComponentActivity() {
         if (qr != lastQr) {
             lastQr = qr
             if (qr != null) {
-                qrImage.setImageBitmap(qrBitmap(qr, 960))
+                // 2027-01-02 用户反馈：留着位图供点按放大（QrZoomDialog），提示语跟着显隐。
+                lastQrBitmap = qrBitmap(qr, 960)
+                qrImage.setImageBitmap(lastQrBitmap)
                 qrImage.visibility = View.VISIBLE
+                qrZoomHint.visibility = View.VISIBLE
             } else {
                 qrImage.visibility = View.GONE
                 qrImage.setImageDrawable(null)
+                qrZoomHint.visibility = View.GONE
             }
         }
 
@@ -1050,13 +1094,24 @@ class HiCarActivity : ComponentActivity() {
         action.text = if (state.active) "停止" else "开始连接"
 
         val step = state.step?.let { " · ${wirelessStepText(it)}" }.orEmpty()
+        // 2027-01-02 用户反馈：空闲时「自动连接手机」没生效的原因和对策要明显可见（缺悬浮窗权限等）。
+        val hold = if (!state.active) state.autoHold else null
+        val holdShown = hold != null && hold != AutoHold.READY &&
+            hold != AutoHold.PAUSED_BY_USER && hold != AutoHold.WIRED_ACTIVE
         statusText.text = when {
             proj.decoderProblem != null -> "解码器不可用：${proj.decoderProblem}"
             state.notice != null -> wirelessNoticeText(state.notice)
             projecting -> if (proj.firstFrame) "投屏中" else "已连接，等待画面$step"
             state.phase == WirelessPhase.WAITING_FOR_SCAN -> "用手机的 HiCar 扫描二维码"
             state.pinCode != null -> "请在手机上输入连接码"
+            holdShown -> "自动连接没生效。对策：${hold?.remedy ?: hold?.name}"
             else -> "${wirelessPhaseText(state.phase)}$step"
+        }
+        if (holdShown && statusText.text.startsWith("自动连接没生效")) {
+            // 对策要明显：换警示色（页底是深色遮罩，用亮橙）。
+            statusText.setTextColor(Color.parseColor("#FFB74D"))
+        } else {
+            statusText.setTextColor(Color.WHITE)
         }
     }
 

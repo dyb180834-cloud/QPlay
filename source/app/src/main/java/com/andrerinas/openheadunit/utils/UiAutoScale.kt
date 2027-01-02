@@ -17,7 +17,7 @@ object UiAutoScale {
     private const val TAG = "UiAutoScale"
     private const val DESIGN_DIAGONAL_INCH = 9.5f
     private const val MIN_FACTOR = 0.70f
-    private const val MAX_FACTOR = 1.10f
+    private const val MAX_FACTOR = 1.15f
 
     @Volatile
     private var cached: Float? = null
@@ -34,7 +34,14 @@ object UiAutoScale {
                 val h = dm.heightPixels.toFloat()
                 val dpi = dm.densityDpi.takeIf { it > 0 } ?: 160
                 val diagInch = sqrt(w * w + h * h) / dpi
-                f = (diagInch / DESIGN_DIAGONAL_INCH).coerceIn(MIN_FACTOR, MAX_FACTOR)
+                val swDp = context.resources.configuration.smallestScreenWidthDp
+                if (swDp >= 600) {
+                    // 车机/平板大屏：densityDpi 虚标会让物理英寸误判成小手机（字体被缩到 0.7x）。
+                    // 改用逻辑最小宽度判：大屏基准 1.15，窄逻辑屏保底 1.05，绝不小于 1.0。
+                    f = if (swDp < 760) 1.05f else 1.15f
+                } else {
+                    f = (diagInch / DESIGN_DIAGONAL_INCH).coerceIn(MIN_FACTOR, 1.05f)
+                }
             } catch (t: Throwable) {
                 f = 1f
             }

@@ -20,6 +20,11 @@ import com.google.android.material.button.MaterialButton
  */
 class PermissionsFragment : Fragment() {
 
+    companion object {
+        const val ARG_INLINE = "inline"
+        var lastRowCount: Int = 8
+    }
+
     private var binder: PermissionRowBinder? = null
 
     private val normalLauncher = registerForActivityResult(
@@ -36,8 +41,15 @@ class PermissionsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        view.findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener {
-            findNavController().navigateUp()
+        val inline = arguments?.getBoolean(ARG_INLINE) == true
+        val tb = view.findViewById<MaterialToolbar>(R.id.toolbar)
+        if (inline) {
+            tb.visibility = View.GONE
+            view.setBackgroundResource(android.R.color.transparent)
+        } else {
+            tb.setNavigationOnClickListener {
+                findNavController().navigateUp()
+            }
         }
 
         val list = view.findViewById<LinearLayout>(R.id.permissions_container)
@@ -46,6 +58,7 @@ class PermissionsFragment : Fragment() {
             binder?.requestAllMissing()
         }
         binder?.rebind()
+        lastRowCount = list.childCount.coerceAtLeast(1)
     }
 
     override fun onResume() {

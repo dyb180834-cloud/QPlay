@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One permission row: title + help on the left, a green check (granted) or Allow button. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/da_card"
     android:gravity="center_vertical"
-    android:background="@drawable/da_card" android:layout_marginBottom="10dp" android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="20dp"
-    android:paddingBottom="20dp">
+    android:minHeight="76dp"
+    android:orientation="horizontal"
+    android:paddingStart="20dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp">
 
     <LinearLayout
         android:layout_width="0dp"
@@ -19,15 +23,18 @@
             android:id="@+id/perm_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceBody1" android:textSize="18sp" android:textColor="@color/da_text" />
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/da_text"
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/perm_help"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textSize="15sp" android:textColor="@color/da_muted"
-            android:textAppearance="?attr/textAppearanceCaption" />
+            android:lineSpacingExtra="2dp"
+            android:textColor="@color/da_muted"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <ImageView
@@ -36,20 +43,16 @@
         android:layout_height="24dp"
         android:layout_marginStart="12dp"
         android:contentDescription="@string/perm_granted"
-        app:srcCompat="@drawable/ic_check"
-        android:visibility="gone" />
+        android:visibility="gone"
+        app:srcCompat="@drawable/ic_check" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/perm_status_button"
-        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        style="@style/DpGhostSm"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_height="40dp"
         android:layout_marginStart="12dp"
         android:minWidth="0dp"
-        android:minHeight="56dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
         android:text="@string/perm_allow"
         android:visibility="gone" />
-
 </LinearLayout>

@@ -11,6 +11,7 @@ import com.qplay.hicar.WiredNetworkPreferences
 import com.qplay.hicar.WiredRoutePolicy
 import io.github.gcbond.openhc.platform.log.Log
 import io.github.gcbond.openhc.platform.net.VpnConsent
+import com.qplay.hicar.wireless.AutoHold
 import com.qplay.hicar.wireless.WirelessNetworkPlan
 import com.qplay.hicar.wireless.WirelessUiState
 
@@ -155,7 +156,7 @@ internal class ProjectionSurfacer(private val app: HiCarApp) {
         Log.i(
             BootStart.TAG,
             "开机静默连接：${if (surface.wireless) "无线" else "有线"}第 ${surface.attempt} 次连接 ${surface.what}，" +
-                "界面不在前台，带到前台${if (overlay) "" else "（没有悬浮窗权限，多半被系统拦下）"}",
+                "界面不在前台，带到前台${if (overlay) "" else "（没有悬浮窗权限，多半被系统拦下）。对策：${AutoHold.OVERLAY_MISSING.remedy}"}",
         )
         try {
             app.startActivity(BootStart.surfaceIntent(app))

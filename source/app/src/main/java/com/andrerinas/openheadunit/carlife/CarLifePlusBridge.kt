@@ -198,6 +198,15 @@ object CarLifePlusBridge {
                 }
             }
 
+            override fun onVideoDecryptDrop() {
+                // 与 stream.feed 同在 readLoop 线程，安全标记半帧重同步并关闸等下一个 IDR。
+                stream.requestResync()
+            }
+
+            override fun onVideoFormatFps(fps: Int) {
+                dec.setFrameRate(fps)
+            }
+
             override fun onRoundEnd(round: Int, why: String) {
                 Log.e(TAG, "round $round ended: $why — resetting decoder/stream")
                 // 新一轮会话必然是新 SPS/IDR，解码器与切流器都要清状态。

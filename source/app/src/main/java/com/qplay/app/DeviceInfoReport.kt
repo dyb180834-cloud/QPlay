@@ -241,7 +241,7 @@ object DeviceInfoReport {
         line("base64Shim", if (Build.VERSION.SDK_INT < 26) "ACTIVE (API<26: java.util.Base64 compat)"
                 else "not needed (API>=26)")
         val want5g = try { Settings(app).askFiveGhz } catch (_: Throwable) { false }
-        line("p2p5g", if (want5g) "5G 白名单已放开（用户开「优先 5 GHz」）" else "2.4G 优先（默认）")
+        line("p2p5g", if (want5g) "5G 白名单已放开（CarLink 频段选了 5G / 设置「请求 5 GHz」）" else "2.4G 优先（默认）")
         line("nativeLibs", when {
             !libsOk -> "MISSING -> SDK init will fail"
             bitnessMatch != "OK" -> "MISMATCH -> check installed ABI variant"
@@ -603,6 +603,16 @@ object DeviceInfoReport {
         line("decoderProblem", st?.decoderProblem ?: "-")
         line("inputReady", st?.inputReady ?: "-")
         line("notice", st?.notice ?: "-")
+        // 「自动连接手机」当前挂起的原因与对策（2027-01-02）：日志里光有 OVERLAY_MISSING 用户不知道怎么修，
+        // 会话行直接带上原因与解决对策（缺悬浮窗权限这类常见原因在这里一眼可见）。
+        val hold = try {
+            // wirelessIfCreated：只为看一眼状态不去建调度（建的时候会注册广播、启停组件，见 SilentConnectPolicy 同样做法）。
+            (app as? com.qplay.hicar.HiCarApp)?.wirelessIfCreated?.state?.value?.autoHold
+        } catch (t: Throwable) {
+            null
+        }
+        line("autoHold", hold ?: "-")
+        line("holdRemedy", hold?.remedy ?: "-")
         // 传输方式：无线时再区分 WiFi 直连 / 车机热点，有线时说明是否开了「仅数据线」
         val transfer = try {
             val wp = com.qplay.hicar.WirelessPreferences(app)

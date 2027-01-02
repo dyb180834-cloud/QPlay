@@ -4,23 +4,24 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="?attr/colorSurface">
+    android:background="@color/da_background">
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
+        android:background="@color/da_background"
         app:elevation="0dp">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="60dp"
             app:title="@string/support"
             app:navigationIcon="@drawable/ic_arrow_back_white"
-            app:titleTextColor="?attr/colorOnSurface"
-            app:navigationIconTint="?attr/colorOnSurface"
-            style="@style/Widget.Material3.Toolbar.Surface" />
+            app:titleTextColor="@color/da_text"
+            app:navigationIconTint="@color/da_text"
+            style="@style/Widget.Material3.Toolbar.Surface"
+            app:titleTextAppearance="@style/DpToolbarTitle" />
 
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -32,15 +33,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="14dp" android:paddingBottom="24dp">
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="12dp"
-                app:strokeWidth="0dp"
-                app:cardElevation="2dp"
-                app:cardBackgroundColor="?attr/colorSurfaceVariant">
+                app:cardCornerRadius="20dp"
+                app:strokeWidth="1dp"
+                app:cardElevation="0dp"
+                app:cardBackgroundColor="@color/da_surface">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -53,7 +54,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/support_title"
                         android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textColor="?attr/colorOnSurface"
+                        android:textColor="@color/da_text"
                         android:layout_marginBottom="8dp" />
 
                     <TextView
@@ -61,7 +62,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/support_help"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:textColor="@color/da_muted" />
 
                     <!-- Clickable issues link (HTML + LinkMovementMethod set in code). -->
                     <TextView
@@ -70,8 +71,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
                         android:textAppearance="?attr/textAppearanceBodyLarge"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textColorLink="?attr/colorPrimary" />
+                        android:textColor="@color/da_muted"
+                        android:textColorLink="@color/da_accent" />
 
                     <!-- QR on a fixed white background with a quiet zone, so it scans well in
                          both light and dark theme. -->
@@ -100,7 +101,7 @@
                         android:gravity="center_horizontal"
                         android:text="@string/support_scan_qr"
                         android:textAppearance="?attr/textAppearanceBodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:textColor="@color/da_muted" />
 
                     <!-- Opens a modal with the basic rules for opening a good issue. Filled
                          (colorPrimary) so it stands out from the card background. -->
@@ -117,7 +118,7 @@
                         android:layout_marginTop="20dp"
                         android:text="@string/support_github_account_warning"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorError"
+                        android:textColor="@color/da_warn"
                         android:textStyle="bold" />
 
                 </LinearLayout>

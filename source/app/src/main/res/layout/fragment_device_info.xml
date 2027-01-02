@@ -3,129 +3,126 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/da_background">
+    android:background="@color/da_background"
+    android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="60dp"
         app:title="@string/device_info"
-        app:titleTextColor="@color/da_text"
         app:navigationIcon="@drawable/ic_arrow_back_white"
-        app:navigationIconTint="@color/da_text" />
+        app:titleTextColor="@color/da_text"
+        app:navigationIconTint="@color/da_text"
+        app:titleTextAppearance="@style/DpToolbarTitle" />
 
-    <!-- 协议分页（2026-12-24；2026-12-29 补 CarLife）：CarLink / CarLife / CarPlay / HiCar 各一页，报障时切到对应协议复制日志即可。 -->
+    <!-- 协议分页（2026-12-25 并入 0.9.6）：CarLink / CarPlay / HiCar 各一页。 -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/device_info_tabs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/da_background"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
         app:tabGravity="fill"
         app:tabIndicatorColor="@color/da_accent"
         app:tabMode="fixed"
         app:tabSelectedTextColor="@color/da_accent"
         app:tabTextColor="@color/da_muted" />
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/device_info_instructions"
-        android:textColor="@color/da_muted"
-        android:textSize="15sp"
-        android:paddingLeft="24dp"
-        android:paddingRight="24dp"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="4dp" />
-
-    <!-- 反馈群号（2026-12-29 用户要求）：放在操作按钮上方，避免有人不知道往哪里反馈 -->
-    <TextView
-        android:id="@+id/device_info_qq_group"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/device_info_qq_group"
-        android:textColor="@color/da_accent"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        android:paddingLeft="24dp"
-        android:paddingRight="24dp"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="12dp" />
-
-    <!-- 五个操作按钮固定等高 56dp + 单行：避免窄屏上长文案换行导致按钮一高一低 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingLeft="24dp"
-        android:paddingRight="24dp"
+        android:orientation="vertical"
         android:paddingStart="24dp"
         android:paddingEnd="24dp"
-        android:paddingBottom="12dp">
+        android:paddingTop="8dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/copy_device_info"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:text="@string/device_info_copy" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/device_info_instructions"
+            android:textColor="@color/da_muted"
+            android:textSize="13sp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/share_device_info"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:text="@string/device_info_share" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/refresh_device_info"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:text="@string/device_info_refresh" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/copy_device_info"
+                style="@style/DpGhostBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="@string/device_info_copy" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/scan_device_info"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:text="@string/device_info_qr" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/share_device_info"
+                style="@style/DpGhostBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/device_info_share" />
+        </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/ble_self_test"
-            style="@style/DiagActionButton"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:text="@string/device_info_ble_self_test" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/refresh_device_info"
+                style="@style/DpGhostBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="@string/device_info_refresh" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/scan_device_info"
+                style="@style/DpGhostBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/device_info_qr" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/ble_self_test"
+                style="@style/DpGhostBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/device_info_ble_self_test" />
+        </LinearLayout>
     </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="12dp"
         android:layout_weight="1"
-        android:fillViewport="true"
-        android:paddingLeft="24dp"
-        android:paddingRight="24dp"
         android:paddingStart="24dp"
         android:paddingEnd="24dp"
-        android:paddingBottom="24dp">
+        android:paddingBottom="20dp"
+        android:scrollbars="none">
 
         <TextView
             android:id="@+id/device_info_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/da_surface"
+            android:background="@drawable/da_card"
             android:fontFamily="monospace"
-            android:padding="16dp"
+            android:lineSpacingExtra="3dp"
+            android:padding="18dp"
             android:textColor="@color/da_text"
             android:textIsSelectable="true"
             android:textSize="13sp" />

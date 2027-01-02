@@ -3,60 +3,70 @@ package com.qplay.hicar.wireless
 /**
  * 无线页空闲时的一行说明：「蓝牙连上自动连接」现在能不能起作用，不能的话为什么（[ReconnectPolicy.hold]）。
  * 只是说明，不当成错误。
+ *
+ * [remedy] 是给车主的解决对策（写进日志，2027-01-02）：日志里光说原因（如 OVERLAY_MISSING）用户看不懂怎么修，
+ * 每条原因配一条能照着做的操作；无需用户动作的为 null。
  */
-enum class AutoHold {
+enum class AutoHold(val remedy: String?) {
     /** 一切就绪：手机蓝牙连上车机时会自动连接。 */
-    READY,
+    READY(null),
 
     /** 设置里开着「只用数据线连接」：完全不做无线。 */
-    WIRED_ONLY,
+    WIRED_ONLY("想用无线：请在设置里关掉「只用数据线连接」"),
 
     /** 「蓝牙连上自动连接」关着。 */
-    DISABLED,
+    DISABLED("想自动连接：请在设置里打开「自动连接手机」"),
 
     /** 用户点了停止：这次蓝牙连接里不再自动连，手机蓝牙重新连上车机时再连。 */
-    PAUSED_BY_USER,
+    PAUSED_BY_USER(null),
 
     /** 有线连接在进行。 */
-    WIRED_ACTIVE,
+    WIRED_ACTIVE(null),
 
     /** 车机系统是安卓 8.0 以下，没有本地热点：用不了无线连接。 */
-    HOTSPOT_UNSUPPORTED,
+    HOTSPOT_UNSUPPORTED(null),
 
     /** 没有身份参数。 */
-    IDENTITY_MISSING,
+    IDENTITY_MISSING("请在设置里导入 HiCar 身份文件（identity）"),
 
     /** 还没有配对过的手机（有线、无线配对的都算）。只剩扫码等待里用到。 */
-    NO_PAIRED_PHONE,
+    NO_PAIRED_PHONE(null),
 
     /** 还没有用无线连成功过的手机：自动连接只拨连成功过的手机，扫码连一次以后才会自动连。 */
-    NO_KNOWN_PHONE,
+    NO_KNOWN_PHONE("先用扫码连接成功一次，之后这台手机就能自动回连"),
 
-    BLUETOOTH_OFF,
+    BLUETOOTH_OFF("请打开车机蓝牙"),
 
     /** 外置 USB 蓝牙还没就绪（初始化中或没插 dongle）。 */
-    EXTERNAL_BT_STARTING,
+    EXTERNAL_BT_STARTING("插好外置 USB 蓝牙 dongle，等它就绪（初始化中或没插）"),
 
     /** 缺运行时权限。 */
-    PERMISSIONS_MISSING,
+    PERMISSIONS_MISSING("请在系统设置 → 应用 → QPlay → 权限里授予缺失的权限（定位选「使用期间允许」）"),
 
     /** 车机报告不支持 BLE 广播。只剩扫码等待里用到。 */
-    ADVERTISING_UNSUPPORTED,
+    ADVERTISING_UNSUPPORTED(null),
 
     /** 读不到车机真实的蓝牙地址。 */
-    BLUETOOTH_ADDRESS_MISSING,
+    BLUETOOTH_ADDRESS_MISSING("请在设置里手动填写车机蓝牙地址"),
 
     /** 安卓 10 起没有悬浮窗权限时，手机蓝牙连上时打不开界面，热点也开不了（定位权限只在界面在前台时算数）。 */
-    OVERLAY_MISSING,
+    OVERLAY_MISSING(
+        "请在系统设置 → 应用 → QPlay → 「显示在其他应用上层」开启悬浮窗权限" +
+            "（小米等国产系统在「权限管理 → 悬浮窗」里，并建议同时开「自启动」）；" +
+            "没有它车机回连接时界面弹不出来，车机上点连接图标就没反应",
+    ),
 
     /** 手机蓝牙连上了，但界面没能自动打开（多半被系统拦了），这次没拨。 */
-    UI_NOT_SHOWN,
+    UI_NOT_SHOWN(
+        "刚才界面没能从后台弹出（多半缺悬浮窗权限被系统拦了）：请给 QPlay「显示在其他应用上层」权限，" +
+            "国产系统还建议开「自启动」；开好后点车机上的连接入口再试",
+    ),
 
     /** 应用在后台，系统不让起前台服务；回到界面时再试。 */
-    FOREGROUND_UNAVAILABLE,
+    FOREGROUND_UNAVAILABLE("回到 QPlay 界面（把应用点开）再试：系统不让后台起前台服务"),
 
     /** 其他原因开始不了（见日志）。 */
-    START_FAILED,
+    START_FAILED(null),
 }
 
 /**

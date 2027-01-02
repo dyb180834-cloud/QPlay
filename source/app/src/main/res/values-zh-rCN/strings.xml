@@ -289,7 +289,7 @@
         <b>1. 专注于道路上</b><br/>
         行驶时使用此软件可能会分散注意力，造成危险。 请务必将安全驾驶放在首位，并遵守所有当地交通法规。 仅在安全的情况下使用此应用程序。<br/><br/>
         <b>2. 责任限制</b><br/>
-        Open Headunit 系以 "现状" 提供，并不附带任何形式的保证。 开发者对因使用本软件而导致的任何事故、车辆／设备损坏，或法律后果，概不承担任何责任。<br/><br/>
+        QPlay 系以 "现状" 提供，并不附带任何形式的保证。 开发者对因使用本软件而导致的任何事故、车辆／设备损坏，或法律后果，概不承担任何责任。<br/><br/>
         <b>3. 无隶属关系</b><br/>
         本项目为独立的开源计划，与 Google LLC 或 Android Auto 品牌无隶属、无背书、亦无任何关联。
     ]]></string>
@@ -674,7 +674,7 @@
 
     <!-- Settings tabs, search, connection mode, onboarding -->
     <string name="settings_tab_basic">基本</string>
-    <string name="settings_tab_advanced">高端</string>
+    <string name="settings_tab_advanced">高级</string>
     <string name="settings_search_hint">搜索设置</string>
     <string name="connection_mode">连接方式</string>
     <string name="connection_kind_usb_cable">USB 线 (直连)</string>
@@ -684,7 +684,7 @@
     <string name="onb_next">下一步</string>
     <string name="onb_skip">略过</string>
     <string name="onb_ready_finish">完成</string>
-    <string name="onb_welcome_title">欢迎使用 Open Headunit</string>
+    <string name="onb_welcome_title">欢迎使用 QPlay</string>
     <string name="onb_welcome_body">快速设置会扫描设备，并挑选最佳的视频、显示和夜间模式选项。之后随时可在设置里修改。</string>
     <string name="onb_safety_title">安全第一</string>
     <string name="onb_safety_accept">我已阅读并接受条款</string>
@@ -737,7 +737,7 @@
     <string name="onb_connection_self_detail">自主模式在本设备上运行 Android Auto，不需连接手机。</string>
     <string name="connection_kind_all">全部</string>
     <string name="onb_connection_all_detail">同时显示 USB 与 WiFi 设置。</string>
-    <string name="onb_connection_warning">选择连接类型会在基本与高端模式中隐藏不适用的设置。若要再次显示，稍后在连接设置中选择其他模式。</string>
+    <string name="onb_connection_warning">选择连接类型会在基本与高级模式中隐藏不适用的设置。若要再次显示，稍后在连接设置中选择其他模式。</string>
     <string name="resolution_recommended_format">%1$s（建议）</string>
     <string name="resolution_high_bandwidth_format">%1$s · 高带宽</string>
     <string name="resolution_too_high_title">分辨率高于屏幕</string>
@@ -752,7 +752,7 @@
     <string name="onb_vehicle_title">你的车</string>
     <string name="onb_vehicle_input_hint">品牌或名称</string>
     <string name="onb_vehicle_help_aa">该名称会发给 Android Auto，显示在手机的连接记录和 AA 欢迎画面上。</string>
-    <string name="onb_vehicle_help_advanced">你可以在高端分页中调整更多车辆细节。我们不会使用这些数据，只会发送给 Android Auto，因为它需要这些数据。</string>
+    <string name="onb_vehicle_help_advanced">你可以在高级分页中调整更多车辆细节。我们不会使用这些数据，只会发送给 Android Auto，因为它需要这些数据。</string>
     <string name="onb_summary_vehicle_format">车辆：%1$s</string>
     <string name="sunrise_reference_help">用来计算日出和日落时间的参考点。只需选择一次位置，无需 GPS 即可运作。</string>
 
@@ -767,9 +767,9 @@
     <string name="permissions">权限</string>
     <string name="permissions_desc">查看并授予应用程序所需的权限</string>
     <string name="perm_mic_title">麦克风</string>
-    <string name="perm_mic_help">让 Android Auto 使用语音指令、Google Assistant 及通话功能。</string>
+    <string name="perm_mic_help">用于语音助手、通话与语音唤醒等功能。</string>
     <string name="perm_location_title">位置</string>
-    <string name="perm_location_help">将 GPS 发送至手机以供导航使用、扫描无线连接，并驱动依位置判断的夜间模式。</string>
+    <string name="perm_location_help">用于无线投屏搜索、位置相关服务与按位置判断的夜间模式。</string>
     <string name="perm_nearby_title">附近设备</string>
     <string name="perm_nearby_help">通过 Bluetooth 和 Wi-Fi 连接、路由 Bluetooth 音频，以及在已配对设备上自动启动所需的权限。</string>
     <string name="perm_notifications_title">通知</string>
@@ -817,11 +817,11 @@
     <string name="support_rules_describe_desc">您做了什么、预期会发生什么，以及实际发生了什么。对于视觉问题，附上截屏或短片会非常有帮助。</string>
     <string name="support_rules_oneissue_title">一个 Issue 只处理一个问题</string>
     <string name="support_rules_oneissue_desc">每个 Issue 请聚焦於单一问题，方便追踪和修复。不相关的问题请另开 Issue。</string>
-    <string name="rename_notice_title">我们的名字正在改为 Open Headunit</string>
-    <string name="rename_notice_message">多亏了大家，Headunit Revived 正在成长，并逐渐变成属于自己的样子：Open Headunit。我们会在接下来的更新中慢慢换上新名字，所以有些地方你可能还会看到旧名字一阵子。\n\n还是同一个 App，还是同一群人，你的所有设置也都原封不动。</string>
+    <string name="rename_notice_title">我们的名字正在改为 QPlay</string>
+    <string name="rename_notice_message">多亏了大家，Headunit Revived 正在成长，并逐渐变成属于自己的样子：QPlay。我们会在接下来的更新中慢慢换上新名字，所以有些地方你可能还会看到旧名字一阵子。\n\n还是同一个 App，还是同一群人，你的所有设置也都原封不动。</string>
     <string name="rename_notice_button">知道了</string>
 
-    <string name="onb_vehicle_help_sideload">选择真实汽车品牌会在 Android Auto 退出按钮上显示该品牌标志，但会隐藏从 Play 商店以外安装的应用。如需这些应用，请保留 Google 或 Open Headunit。</string>
+    <string name="onb_vehicle_help_sideload">选择真实汽车品牌会在 Android Auto 退出按钮上显示该品牌标志，但会隐藏从 Play 商店以外安装的应用。如需这些应用，请保留 Google 或 QPlay。</string>
     <string-array name="vehicle_brands">
         <item>Google</item>
         <item>Android</item>
@@ -879,8 +879,8 @@
     <string name="github_issues_url">https://github.com/deku772/QPlay/issues</string>
     <string name="support_rules_english_title">All posts in English</string>
     <string name="boot_loop_paused_title">无线启动已暂停</string>
-    <string name="boot_loop_paused_generic">设备连续三次在 Open Headunit 启动无线连接后不久重启，因此本次未启用无线连接。USB 仍可使用。打开应用可重新启用无线连接。</string>
-    <string name="boot_loop_paused_native_wifi_direct">设备连续三次在 Open Headunit 启动无线连接后重启，因此本次已停用无线连接。某些车机的 Wi-Fi 芯片会在手机加入 Wi-Fi Direct 网络时导致整个系统崩溃。请尝试将 Android Auto 模式切换为车机热点。USB 仍可使用。</string>
+    <string name="boot_loop_paused_generic">设备连续三次在 QPlay 启动无线连接后不久重启，因此本次未启用无线连接。USB 仍可使用。打开应用可重新启用无线连接。</string>
+    <string name="boot_loop_paused_native_wifi_direct">设备连续三次在 QPlay 启动无线连接后重启，因此本次已停用无线连接。某些车机的 Wi-Fi 芯片会在手机加入 Wi-Fi Direct 网络时导致整个系统崩溃。请尝试将 Android Auto 模式切换为车机热点。USB 仍可使用。</string>
     <string name="vehicle_make_hint">真实汽车品牌会在 Android Auto 退出按钮上显示品牌标志，但会隐藏 Play 商店以外安装的应用。切回 Google 可重新显示这些应用。</string>
     <string name="external_bt_nativeaa">此车机不支持原生无线连接</string>
     <string name="external_bt_nativeaa_desc">此车机使用独立的蓝牙模块（%1$s），而非 Android 向应用提供的接口。手机与该模块配对，因此应用发送的蓝牙数据无法到达手机，连接看似开始后便停滞。\n\n这是硬件限制，应用无法绕过。请使用 USB、Wireless Helper 或 Auto (Headunit Server) 模式，这些方式不需要蓝牙握手。</string>
@@ -1088,9 +1088,7 @@
     <!-- 0.7.14 双二维码对话框（布局里无法带 format 参数，用无参版本） -->
     <string name="update_qr_message">手机扫码打开下载页下载 APK，拷到 U 盘或用 ADB 装回车机；车机网络好也可直接点「下载并安装」（安装中应用会关闭，装好重新打开即可）。</string>
     <string name="update_qr_github_label">GitHub 下载页</string>
-    <string name="update_qr_gitee_label">Gitee 下载页</string>
     <string name="update_qr_github_url">github.com/deku772/QPlay/releases</string>
-    <string name="update_qr_gitee_url">gitee.com/deku772/QPlay/releases</string>
     <string name="update_download">下载并安装</string>
     <string name="update_later">稍后</string>
     <string name="update_release_page">Release 页面</string>
@@ -1115,19 +1113,18 @@
     <string name="update_preparing">正在校验已下载的安装包…</string>
     <string name="about_intro">把小米 CarWith、OPPO Car+、vivo Jovi InCar 等 ICCOA CarLink 手机无线投屏到车机，手机端无需安装任何应用。</string>
     <string name="about_repo_link">QPlay 仓库与下载</string>
-    <string name="about_mirror_link">Gitee 镜像（国内）</string>
 
-    <!-- 0.5.0：改名 QPlay + 致谢与捐助名单 -->
+    <!-- 0.5.0：改名 DPcar + 致谢与捐助名单 -->
     <string name="about_thanks_title">致谢</string>
     <string name="about_thanks_body">本应用站在许多人的肩膀上。&lt;br/&gt;参考与借用的开源项目：&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt;（andrerinas）——本 fork 的上游；&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt;（fython，GPL-3.0）——CarPlay / AirPlay 协议栈；&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt;——CarPlay / MFi 参考实现；&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt;——CarPlay 运行时移植；&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt;（AndyShaman）——比亚迪 HUD 参考。&lt;br/&gt;&lt;br/&gt;SDK 与基础库：ICCOA CarLink SDK（小米 CarWith）、百度 CarLife SDK、BouncyCastle、jMDNS、EasyLogger、AndroidX 与 Material Components。&lt;br/&gt;&lt;br/&gt;CarPlay 由开源实现提供，未使用 Apple MFi 认证硬件，使用风险自负。</string>
     <string name="about_donors_title">捐助名单</string>
-    <string name="about_donors_body">每一笔捐赠，捐助者的名字都会刻在这里。<br/><br/>- 姜健（2026-12-09）<br/>- 2024（2026-12-11）<br/>- 深蓝（2026-12-18，30 元）<br/>- 稀饭.exe（2026-12-19，10 元）<br/>- Xxiner（2026-12-25，5 元）<br/>- 鑫森（2026-12-26，3 元）<br/>- 眼里没水（2026-12-27，1 元）<br/>- KK（休假版）（2026-12-29，1 元）##DONORS##</string>
+    <string name="about_donors_body">每一笔捐赠，捐助者的名字都会刻在这里。&#10;&#10;- 姜健（2026-12-09）&#10;- 2024（2026-12-11）&#10;- 深蓝（2026-12-18，30 元）&#10;- 稀饭.exe（2026-12-19，10 元）&#10;- Xxiner（2026-12-25，5 元）&#10;- 鑫森（2026-12-26，3 元）&#10;- 眼里没水（2026-12-27，1 元）&#10;- KK（休假版）（2026-12-29，1 元）&#10;- 周末愉快（2027-01-02，5 元）&#10;- 十二（2027-01-02，6.66 元）&#10;- 卢涵Rn（2027-01-02，10 元）&#10;- 诩 禾（2027-01-02，2 元）&#10;- 。。。。。（2027-01-02，1 元）##DONORS##</string>
+    
 
     <!-- 0.3.10：设置 → 设备信息和日志 -->
     <string name="device_info">设备信息和日志</string>
     <string name="device_info_description">显示车机型号、Android 版本、ABI、原生库、连接日志与最近崩溃记录</string>
     <string name="device_info_instructions">反馈只接受日志、不接受截图：点「复制全部」「分享」或「扫码」把下面的日志发给开发者（扫码可在手机上直接得到日志全文）。排查连接问题时，可把日志文件（存放在下方 logDir 路径）一并发送。</string>
-    <string name="device_info_qq_group">反馈 QQ 群：1135896563（只接受日志，不接受截图）</string>
     <string name="device_info_copy">复制全部</string>
     <string name="device_info_share">分享</string>
     <string name="device_info_refresh">刷新</string>
@@ -1165,6 +1162,7 @@
     <string name="hicar_band_5">车机热点频段：5G</string>
     <string name="hicar_bt_address">填写车机蓝牙地址</string>
     <string name="hicar_qr_desc">HiCar 配对二维码</string>
+    <string name="hicar_qr_zoom_hint">点击放大</string>
     <string name="hicar_open">打开 HiCar 投屏</string>
     <string name="hicar_hint_common">无线：手机先与车机蓝牙配对，再用 HiCar 扫描投屏页二维码。有线：插上 USB 数据线。</string>
     <string name="hicar_hint_car_hotspot">车机热点：请先在车机设置里打开热点，名称/密码要与下方填写的一致；手机需先与车机蓝牙配对。</string>
@@ -1210,7 +1208,7 @@
     <string name="can_key_saved">已保存，立即生效</string>
     <string name="can_key_invalid">请填 0–65535 的整数（0 = 不接管）</string>
     <string name="keymap_android_section">Android 按键映射（通用）</string>
-    <string name="keymap_android_section_hint">这与上面的 CAN 键值是两条不同的路：CAN 走奇瑞车机总线，这里走 Android 键码。奇瑞车机填好上面三个键值即可，下面显示「暂未设置」属正常，不影响方控。非奇瑞车机收不到 CAN 键，才需要在这里点功能后按下方向盘键完成指派。</string>
+    <string name="keymap_android_section_hint">点击右侧「尚未设置 / 键值」后按下方向盘按键即可指派。上方 CAN 键值与下方 Android 按键是两条独立通道，互不影响。</string>
     <string name="hicar_nav_stream">导航声道</string>
     <string name="hicar_media_stream">音乐声道</string>
     <!-- HiCar 内联配置（0.7.1 用户要求）：蓝牙地址 + 热点名称/密码直接放在首页 Tab。 -->
@@ -1226,6 +1224,35 @@
     <string name="hicar_wired_net_stack">用户态协议栈</string>
     <string name="hicar_wired_net_saved">已保存，下次连接生效</string>
     <string name="hicar_wired_net_stack_hint">当前走用户态协议栈：不需要 VPN 授权，也不和车机上的代理应用抢，插上线即可连接。</string>
+    <string name="about_license_notice">本程序按 GNU AGPL-3.0 发布，不提供任何担保；第三方组件许可见仓库 THIRD_PARTY_NOTICES.md。</string>
+    <string name="category_app">应用</string>
     <string name="device_profile">车型选择</string>
     <string name="home_profile_hint">可在 设置 → 车型选择 中适配你的车机</string>
+    <string name="category_display">显示</string>
+    <string name="category_connect_auto">连接与自动化</string>
+    <string name="category_interact">交互与控制</string>
+    <string name="category_diag_debug">诊断与调试</string>
+    <string name="category_backup_reset">备份与重置</string>
+    <string name="category_sound">声音设置</string>
+    <string name="sound_settings_sub">声道分离 · 导航压低音乐</string>
+
+    <string name="update_qr_gitee_label">Gitee 下载页</string>
+
+    <string name="update_qr_gitee_url">gitee.com/deku772/QPlay/releases</string>
+
+    <string name="debug_video_low_latency">解码器低延迟模式</string>
+    <string name="debug_video_low_latency_description">作用于 CarLink / CarPlay 投屏解码：configure 时请求官方或厂商低延迟参数，解码器不支持自动回退；CarLife 解码器已默认开启。</string>
+
+    <string-array name="donor_names">
+        <item>姜健（2026-12-09，5 元）</item>
+        <item>2024（2026-12-11，5 元）</item>
+        <item>深蓝（2026-12-18，30 元）</item>
+        <item>稀饭.exe（2026-12-19，10 元）</item>
+        <item>Xxiner（2026-12-25，5 元）</item>
+        <item>鑫森（2026-12-26，3 元）</item>
+        <item>眼里没水（2026-12-27，1 元）</item>
+        <item>KK（休假版）（2026-12-29，1 元）</item>
+        <item>周末愉快（2027-01-02，5 元）</item>
+        <item>十二（2027-01-02，6.66 元）</item>
+    </string-array>
 </resources>

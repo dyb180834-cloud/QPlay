@@ -12,7 +12,7 @@
 
 QPlay is an open-source projection receiver that runs on **Android head units**. It brings the phone's native car-connectivity — CarLink (ICCOA), CarLife, HiCar and CarPlay — to the car display. No phone-side installation, no replacement ecosystem, no browser runtime, no root. CarLife offers both USB wired and wireless transport; see below.
 
-![QPlay home screen](marketing/images/qplay-home.png)
+![QPlay home screen: dark-blue bento card UI](marketing/images/qplay-home.png)
 
 ![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84?style=flat-square) ![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square) ![CarLink](https://img.shields.io/badge/CarLink-ICCOA-orange?style=flat-square) ![CarLife](https://img.shields.io/badge/CarLife-Baidu-red?style=flat-square) ![HiCar](https://img.shields.io/badge/HiCar-HarmonyOS-blue?style=flat-square) ![CarPlay](https://img.shields.io/badge/CarPlay-Apple-lightgrey?style=flat-square)
 
@@ -20,6 +20,18 @@ QPlay is an open-source projection receiver that runs on **Android head units**.
 - Head unit: Android 6.0+ fully functional; Android 5.x installs and supports BLE discovery (via the `__register_atfork` shim), but the ICCOA handshake is limited by the SDK native layer (Midrive M04 fails init silently in testing); dual ABI (arm64-v8a / armeabi-v7a)
 
 [Download](#download--install) · [Quick start](#quick-start) · [FAQ](#faq) · [Docs & updates](#docs--updates) · [Feedback](#updates--feedback)
+
+---
+
+## Screenshots
+
+| Picture & link settings (full-width buttons + 5-step DPI) | About page (scan-to-download + vertical donor wall) |
+| :---: | :---: |
+| ![QPlay picture and link settings](marketing/images/qplay-carlink.png) | ![QPlay about page with download QR codes and donor wall](marketing/images/qplay-about.png) |
+
+- **Dark blue by default**: deep blue-black surfaces with vivid brand-blue primary buttons and segmented controls; four mode cards on the left, status / settings / quick actions in the center, step-by-step guide on the right. Portrait head units fall back to a single column.
+- **Tap-to-zoom donation QR**: the left column embeds the WeChat donation code; tapping opens a large centered version for easy phone scanning.
+- **Full gallery**: see the latest [GitHub Release](https://github.com/deku772/QPlay/releases/latest) page for screenshots of every mode and settings page (screenshots show the Simplified Chinese UI).
 
 ---
 
@@ -56,6 +68,7 @@ All four links are mutually exclusive: only one session may own USB / the radio 
 
 ## Download & install
 
+- **Current release**: **v0.9.67** (versionCode 206, built and signed by GitHub Actions)
 - **GitHub Releases**: https://github.com/deku772/QPlay/releases
 - **Gitee mirror**: https://gitee.com/deku772/QPlay/releases
 - **Project homepage**: https://deku772.github.io/QPlay (English: /en.html)
@@ -90,7 +103,7 @@ QPlay is released under **AGPL-3.0**. Derivatives must keep the license, keep at
 2. Open the phone's built-in car link: Xiaomi CarWith / OPPO Car+ / vivo Jovi InCar.
 3. Select this head unit from the list.
 
-- Wireless prefers **Wi-Fi Direct**: turn the car hotspot off before connecting (they share the radio). 2.4 GHz is preferred by default; enable "Prefer 5 GHz" in settings to opt in.
+- Wireless prefers **Wi-Fi Direct**: turn the car hotspot off before connecting (they share the radio). 2.4 GHz is preferred by default for compatibility (the 'Prefer 5 GHz' switch is no longer exposed in settings).
 - OPPO Car+ supports Wi-Fi Direct only.
 - The car-hotspot mode suits phones that join it automatically after pairing. You turn the hotspot on in the car's system settings; QPlay only passes the hotspot name/password to the phone. Enter both under Connection setup (saved on confirm). A mismatch shows "incorrect password" on the phone; leaving them empty means the phone cannot join automatically.
 - USB is the most stable and lowest-latency path: plug in to connect, unplug to return to standby.
@@ -108,7 +121,7 @@ QPlay is released under **AGPL-3.0**. Derivatives must keep the license, keep at
 - **USB wired**: plugging in auto-connects and enters projection, unplugging disconnects back to the home screen. Video, audio (music / TTS / voice assistant channels) and reverse touch are verified on a real car; steering-wheel track skip and play/pause work inside the projection page.
 - **Wireless**: prerequisites — phone and head unit are **Bluetooth-paired**, both are on the **same LAN** (same Wi-Fi, or either side runs a hotspot), and the phone has Baidu CarLife+ installed.
 - First time: on the phone open **Car+ → Connect vehicle → Wireless → Baidu CarLife+** and tap connect once (phone hotspot or car hotspot both work). After one successful wireless connection the phone remembers this head unit; afterwards the head unit wakes CarLife+ over Bluetooth HFP and connects automatically whenever it is on the CarLife wireless tab with Bluetooth and LAN ready.
-- Home buttons: row 1 is **Connect / Disconnect** (Connect is greyed out while a session is running), row 2 is a full-width **Open projection**; tapping **Rotate display** reconnects with the new canvas orientation so projection follows.
+- Home layout: **Open projection / Disconnect** sit side-by-side at equal size inside the status card, with a wide Wireless / USB wired selector and a three-step guide below; CarLife negotiates **30 fps** by default (matching the official head-unit app) with hardened AES decryption and resync-on-error to prevent block artifacts; **Rotate display** in the top bar reconnects to the new canvas orientation.
 - Steering-wheel keys use 0x68008 protocol-code mapping plus phone-reported 0x10026 playback state, so direction always matches the phone; occasional dropped keys are covered by idempotent resend of set bits.
 - The shared USB path waits for permission, restarts scanning after approval, resets state on unplug and keeps protocols isolated. With USB plug auto-launch disabled, background plugging no longer triggers a permission dialog; verified on the Redmi test device.
 
@@ -148,7 +161,7 @@ Troubleshoot by symptom, starting with the most likely causes:
 
 ### Wireless connects, then stalls while building Wi-Fi, or reports 10003 / 10008
 
-- Turn off the car's system hotspot and confirm **2.4 GHz preferred** is selected (older head units have a weak 5 GHz radio and often fail group creation); turn off "Prefer 5 GHz" and retry.
+- Turn off the car's system hotspot and confirm **2.4 GHz preferred** is selected (older head units have a weak 5 GHz radio and often fail group creation); and retry.
 - If a previous failure left a stale P2P group, enable wireless-failure self-heal on the matching device profile, or restart Wi-Fi and retry.
 - Still failing? Plug in a USB cable and switch to the wired path: it does not depend on Wi-Fi group formation. See [docs/低端车机适配说明.md](docs/低端车机适配说明.md) for the phase-by-phase reference (Chinese).
 
@@ -206,11 +219,11 @@ Using an Android phone or tablet as a head unit works the same way. **A minimal 
 
 ## Features
 
-- Four modes — CarLink / CarLife / HiCar / CarPlay — switched from four tabs at the top of the home screen; CarLife offers wireless (Bluetooth paired + same LAN, automatic after the first manual connection) and USB wired.
+- Four modes — CarLink / CarLife / HiCar / CarPlay — switched from four large mode cards on the dark-blue bento home screen, plus a bottom quick-action bar for hotspot, audio channels, auto-connect and device logs; CarLife offers wireless (Bluetooth paired + same LAN, automatic after the first manual connection) and USB wired.
 - Wireless (Wi-Fi Direct / car hotspot / local hotspot) and USB wired transports.
 - HiCar QR code and PIN embedded in the home panel; car hotspot, band and head-unit Bluetooth address configured and persisted under Settings → HiCar.
 - CarPlay can reuse the car hotspot, so older head units without Wi-Fi Direct can still connect an iPhone.
-- 2K / 1080p / 720p, 30 / 60 fps and H.264 / H.265 quick toggles; wireless defaults to 2.4 GHz first (5 GHz opt-in).
+- 2K / 1080p / 720p / custom resolution, 30 / 60 fps, H.264 / H.265 and cast DPI all use large full-width button groups on the home page; wireless defaults to 2.4 GHz first for compatibility.
 - CarLink multi-channel audio separation by default: music / navigation / ringtone / call tracks with software ducking on navigation prompts; custom channel numbers (1–20) under Settings → Audio channels.
 - Reverse touch (UIBC), steering-wheel key forwarding, audio return with a jitter buffer; for CAN-based steering wheels (e.g. Chery "wecarflow" ROMs) a built-in CAN bridge forwards keys even when the system consumes them before Android.
 - Car hotspot and Wi-Fi Direct are strictly exclusive: AP mode never issues any Wi-Fi Direct action.
@@ -287,6 +300,11 @@ If QPlay helped you, you can support it from the About screen. Every donor's nam
 - 鑫森 (2026-12-26, 3 元)
 - 眼里没水 (2026-12-27, 1 元)
 - KK（休假版） (2026-12-29, 1 元)
+- 周末愉快 (2027-01-02, 5 元)
+- 十二 (2027-01-02, 6.66 元)
+- 卢涵Rn (2027-01-02, 10 元)
+- 诩 禾 (2027-01-02, 2 元)
+- 。。。。。 (2027-01-02, 1 元)
 
 ## Credits & community
 

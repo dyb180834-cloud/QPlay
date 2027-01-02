@@ -88,7 +88,7 @@
     <string name="onb_vehicle_title">Your car</string>
     <string name="onb_vehicle_input_hint">Brand or name</string>
     <string name="onb_vehicle_help_aa">This name is sent to Android Auto. It shows in your phone\'s connection history and on the Android Auto welcome screen.</string>
-    <string name="onb_vehicle_help_sideload">Picking a real car brand also shows that brand\'s logo on the Android Auto exit button, but Android Auto then stops listing apps you installed from outside the Play Store. Keep \"Google\" or \"Open Headunit\" if you use those apps.</string>
+    <string name="onb_vehicle_help_sideload">Picking a real car brand also shows that brand\'s logo on the Android Auto exit button, but Android Auto then stops listing apps you installed from outside the Play Store. Keep \"Google\" or \"QPlay\" if you use those apps.</string>
     <string name="onb_vehicle_help_advanced">You can fine-tune your vehicle details in the Advanced tab. We do not use this data; it is only sent to Android Auto because it requires it.</string>
     <string-array name="vehicle_brands">
         <item>Google</item>
@@ -351,7 +351,7 @@
     <string name="usb_auto_connect">Auto-connect USB</string>
     <string name="usb_auto_connect_description">Automatically connect to a known USB device when the application is opened.</string>
     <string name="auto_start_bt_label">Auto-start on Bluetooth</string>
-    <string name="auto_start_bt_description">Automatically open Open Headunit when a specific Bluetooth device connects.</string>
+    <string name="auto_start_bt_description">Automatically open QPlay when a specific Bluetooth device connects.</string>
     <string name="listen_for_usb_devices_label">USB plug auto-launch</string>
     <string name="listen_for_usb_devices_description">Let the system launch QPlay automatically when a matching USB device is plugged in — USB drives and SD-card readers included. When off, background plugging neither launches the app nor proactively requests USB permission; a wired session explicitly started by the user can still request permission when needed.</string>
     <string name="usb_ignore_list_label">USB Auto-launch Ignore List</string>
@@ -373,7 +373,7 @@
     <string name="select_bt_device">Select Bluetooth Device</string>
     <string name="bt_device_not_set">Not set</string>
     <string name="auto_start_wifi_label">Auto-start on WiFi</string>
-    <string name="auto_start_wifi_description">Automatically open Open Headunit when connected to a specific WiFi SSID.</string>
+    <string name="auto_start_wifi_description">Automatically open QPlay when connected to a specific WiFi SSID.</string>
     <string name="auto_start_wifi_ssid_label">WiFi SSID</string>
     <string name="auto_start_wifi_ssid_description">Connect only when connected to this WiFi SSID</string>
     <string name="auto_start_wifi_warning">Legacy Feature: This may not work reliably on Android 8+ due to background restrictions. Ensure the app is excluded from battery optimization.</string>
@@ -382,7 +382,7 @@
     <string name="bt_permission_denied_title">Bluetooth Permission Required</string>
     <string name="bt_permission_denied_message">Bluetooth permission is required to select paired devices. Please grant it in app settings.</string>
     <string name="overlay_permission_title">Background Start Permission</string>
-    <string name="overlay_permission_description">To allow Open Headunit to open automatically when Bluetooth connects, please enable the "Display over other apps" permission in the next screen.</string>
+    <string name="overlay_permission_description">To allow QPlay to open automatically when Bluetooth connects, please enable the "Display over other apps" permission in the next screen.</string>
     <string name="open_settings">Settings</string>
     <string name="cannot_open_settings">Could not open system settings</string>
     <string name="right_hand_drive">Right-hand drive</string>
@@ -525,9 +525,7 @@
     <!-- 0.7.14 dual-QR dialog (layout cannot take format args; use the no-arg variant). -->
     <string name="update_qr_message">Scan a QR code with your phone to open the download page and get the APK, then install it on the car via USB drive or ADB. If the car has good network, tap Download and install directly (the app closes during installation — just open it again afterwards).</string>
     <string name="update_qr_github_label">GitHub releases</string>
-    <string name="update_qr_gitee_label">Gitee releases</string>
     <string name="update_qr_github_url">github.com/deku772/QPlay/releases</string>
-    <string name="update_qr_gitee_url">gitee.com/deku772/QPlay/releases</string>
     <string name="update_download">Download and install</string>
     <string name="update_later">Later</string>
     <string name="update_release_page">Release page</string>
@@ -587,7 +585,7 @@
         <b>1. Focus on the Road</b><br/>
         Operating this software while driving can be distracting and dangerous. Always prioritize safe driving and adhere to all local traffic regulations. Use this application only when it is safe to do so.<br/><br/>
         <b>2. Limitation of Liability</b><br/>
-        Open Headunit is provided "as is" without warranty of any kind. The developers assume no liability for any accidents, damage to your vehicle/device, or legal consequences arising from the use of this software.<br/><br/>
+        QPlay is provided "as is" without warranty of any kind. The developers assume no liability for any accidents, damage to your vehicle/device, or legal consequences arising from the use of this software.<br/><br/>
         <b>3. No Affiliation</b><br/>
         This project is an independent open-source initiative and is not affiliated with, endorsed by, or connected to Google LLC or the Android Auto brand.
     ]]></string>
@@ -621,7 +619,7 @@
     <string name="export_settings_downloads">Save to Downloads</string>
     <string name="export_settings_app_folder">Save to app backup folder</string>
     <string name="import_settings">Import settings</string>
-    <string name="import_settings_description">Restore settings from a Open Headunit backup</string>
+    <string name="import_settings_description">Restore settings from a QPlay backup</string>
     <string name="import_settings_choose_file">Choose backup file</string>
     <string name="import_settings_downloads">Import from Downloads</string>
     <string name="import_settings_app_folder">Import from app backup folder</string>
@@ -639,8 +637,8 @@
     <string name="no_file_picker_title">No file picker available</string>
     <string name="no_file_picker_message">This device does not have a compatible file picker. You can use Downloads or the app backup folder instead.</string>
     <string name="no_settings_backups_title">No backups found</string>
-    <string name="no_settings_backups_message">No Open Headunit backups were found in the app backup folder. Export a backup to the app backup folder first, then import it from here.</string>
-    <string name="no_settings_backups_downloads_message">No Open Headunit backups were found in Downloads. Export a backup to Downloads first, then import it from here.</string>
+    <string name="no_settings_backups_message">No QPlay backups were found in the app backup folder. Export a backup to the app backup folder first, then import it from here.</string>
+    <string name="no_settings_backups_downloads_message">No QPlay backups were found in Downloads. Export a backup to Downloads first, then import it from here.</string>
     <string name="share_settings_backup">Share settings backup</string>
     <string name="logs_exported">Logs Exported</string>
     <string name="log_saved_to">Log saved to:\n%s</string>
@@ -666,8 +664,8 @@
     <string name="reset_usb_timeout">USB device not found. Please check connection.</string>
     <string name="notification_service_running">QPlay is running</string>
     <string name="boot_loop_paused_title">Wireless start-up paused</string>
-    <string name="boot_loop_paused_generic">This device restarted three times in a row shortly after Open Headunit started wireless, so wireless was left off this time. USB still works. Open the app to turn it back on.</string>
-    <string name="boot_loop_paused_native_wifi_direct">This device restarted three times in a row shortly after Open Headunit started wireless, so wireless was left off this time. On some head units the WiFi chipset takes the whole system down when a phone joins a WiFi Direct network. Try switching Android Auto mode to the head unit hotspot. USB still works.</string>
+    <string name="boot_loop_paused_generic">This device restarted three times in a row shortly after QPlay started wireless, so wireless was left off this time. USB still works. Open the app to turn it back on.</string>
+    <string name="boot_loop_paused_native_wifi_direct">This device restarted three times in a row shortly after QPlay started wireless, so wireless was left off this time. On some head units the WiFi chipset takes the whole system down when a phone joins a WiFi Direct network. Try switching Android Auto mode to the head unit hotspot. USB still works.</string>
     <string name="notification_projection_active">Android Auto is projected</string>
     <string name="shortcut_connect_title">Connect</string>
     <string name="shortcut_connect_desc">Auto-connect to last phone</string>
@@ -976,10 +974,10 @@
     <string name="sunrise_reference_help">The reference point used to calculate sunrise and sunset. Pick your location once; it works without GPS.</string>
 
     <!-- One-time rename notice shown on the home screen. Both the old name ("Headunit Revived")
-         and the new name ("Open Headunit") are hardcoded on purpose, so the message reads clearly
+         and the new name ("DPcar") are hardcoded on purpose, so the message reads clearly
          even before the app name resource changes. -->
-    <string name="rename_notice_title">Our name is changing to Open Headunit</string>
-    <string name="rename_notice_message">Headunit Revived is growing, thanks to you, and it is turning into something of its own: Open Headunit. We are rolling the new name out over the next updates, so you may still see the old name in some places for a while.\n\nSame app, same people behind it, and all your settings stay exactly as they are.</string>
+    <string name="rename_notice_title">Our name is changing to QPlay</string>
+    <string name="rename_notice_message">Headunit Revived is growing, thanks to you, and it is turning into something of its own: QPlay. We are rolling the new name out over the next updates, so you may still see the old name in some places for a while.\n\nSame app, same people behind it, and all your settings stay exactly as they are.</string>
     <string name="rename_notice_button">Got it</string>
     <string name="byd_navigation_title">BYD HUD and instrument cluster</string>
     <string name="byd_navigation_description">Show Android Auto directions on supported BYD displays. Experimental; vehicle compatibility varies.</string>
@@ -1158,19 +1156,18 @@
     <string name="update_preparing">Verifying the package already downloaded…</string>
     <string name="about_intro">Mirror Xiaomi CarWith, OPPO Car+, vivo Jovi InCar and other ICCOA CarLink phones to the head unit. Nothing needs to be installed on the phone.</string>
     <string name="about_repo_link">QPlay repository and releases</string>
-    <string name="about_mirror_link">Gitee mirror (China)</string>
 
-    <!-- 0.5.0: rename to QPlay + credits and donation wall -->
+    <!-- 0.5.0: rename to DPcar + credits and donation wall -->
     <string name="about_thanks_title">Credits</string>
     <string name="about_thanks_body">This app stands on other people\'s work.&lt;br/&gt;Open-source projects:&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt; (andrerinas) - the upstream this fork grew from;&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt; (fython, GPL-3.0) - the CarPlay / AirPlay stack;&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt; - CarPlay / MFi reference implementation;&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt; - CarPlay runtime port;&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt; (AndyShaman) - BYD HUD reference.&lt;br/&gt;&lt;br/&gt;SDKs and libraries: ICCOA CarLink SDK (Xiaomi CarWith), Baidu CarLife SDK, BouncyCastle, jMDNS, EasyLogger, AndroidX and Material Components.&lt;br/&gt;&lt;br/&gt;CarPlay is provided by an open-source implementation. It does not use Apple MFi certified hardware; use it at your own risk.</string>
     <string name="about_donors_title">Donation wall</string>
-    <string name="about_donors_body">Every donor\'s name will be engraved here.<br/><br/>- 姜健 (2026-12-09)<br/>- 2024 (2026-12-11)<br/>- 深蓝 (2026-12-18, 30 元)<br/>- 稀饭.exe (2026-12-19, 10 元)<br/>- Xxiner (2026-12-25, 5 元)<br/>- 鑫森 (2026-12-26, 3 元)<br/>- 眼里没水 (2026-12-27, 1 元)<br/>- KK（休假版） (2026-12-29, 1 元)##DONORS##</string>
+    <string name="about_donors_body">Every donor\'s name will be engraved here.&#10;&#10;- 姜健 (2026-12-09)&#10;- 2024 (2026-12-11)&#10;- 深蓝 (2026-12-18, 30 元)&#10;- 稀饭.exe (2026-12-19, 10 元)&#10;- Xxiner (2026-12-25, 5 元)&#10;- 鑫森 (2026-12-26, 3 元)&#10;- 眼里没水 (2026-12-27, 1 元)&#10;- KK（休假版） (2026-12-29, 1 元)&#10;- 周末愉快 (2027-01-02, 5 元)&#10;- 十二 (2027-01-02, 6.66 元)&#10;- 卢涵Rn (2027-01-02, 10 元)&#10;- 诩 禾 (2027-01-02, 2 元)&#10;- 。。。。。 (2027-01-02, 1 元)##DONORS##</string>
+    
 
     <!-- 0.3.10: view device info from Settings -> Info -->
     <string name="device_info">Device info &amp; logs</string>
     <string name="device_info_description">Show head unit model, Android version, ABI, native libs, connection logs and last crash report</string>
     <string name="device_info_instructions">Feedback accepts logs only — no screenshots. Tap Copy, Share or QR below to send the log to the developer (QR restores the full log text on your phone). For connection issues, also send the log files at the logDir path below.</string>
-    <string name="device_info_qq_group">Feedback / QQ group: 1135896563 (logs only, no screenshots)</string>
     <string name="device_info_copy">Copy all</string>
     <string name="device_info_share">Share</string>
     <string name="device_info_refresh">Refresh</string>
@@ -1192,10 +1189,6 @@
     <string name="mode_hicar">HiCar</string>
     <string name="mode_carplay_desc">苹果 CarPlay（iPhone）</string>
     <!-- 模式卡副标题（0.9.11） -->
-    <string name="mode_carlink_sub">ICCOA · 小米 / OPPO / vivo</string>
-    <string name="mode_carlife_sub">百度 CarLife+ · Android</string>
-    <string name="mode_hicar_sub">华为 / 荣耀</string>
-    <string name="mode_carplay_sub">Apple CarPlay · iPhone</string>
     <string name="carlife_connecting">正在连接百度 CarLife+…</string>
     <string name="carlife_no_device">等待手机 USB 连接…</string>
     <string name="setup_hicar_title">HiCar（USB 有线，实验）</string>
@@ -1214,7 +1207,7 @@
 
     <!-- HiCar panel on the home screen (2026-12-05) -->
     <string name="hicar_panel_label">HiCar connection</string>
-    <!-- Native HiCar conflict notice: the stock car HiCar must be disabled before QPlay can take over -->
+    <!-- Native HiCar conflict notice: the stock car HiCar must be disabled before DPcar can take over -->
     <string name="hicar_native_title">Disable the car\'s built-in HiCar first</string>
     <string name="hicar_native_hint">This head unit has a stock HiCar installed. It will compete for Bluetooth and the pairing channel, so QPlay\'s HiCar will not connect. Disable the stock HiCar in the car settings, or run adb shell pm disable-user --user 0 &lt;package&gt;, then come back here.</string>
     <string name="hicar_native_detected">Stock HiCar detected: %1$s. Disable it first with adb shell pm disable-user --user 0 %1$s, then come back to connect.</string>
@@ -1225,6 +1218,7 @@
     <string name="hicar_band_5">Hotspot band: 5G</string>
     <string name="hicar_bt_address">Set car Bluetooth address</string>
     <string name="hicar_qr_desc">HiCar pairing QR code</string>
+    <string name="hicar_qr_zoom_hint">Tap to enlarge</string>
     <string name="hicar_open">Open HiCar projection</string>
     <string name="hicar_hint_common">Wireless: scan the QR code on the projection page with the phone\'s HiCar. Wired: plug in a USB data cable.</string>
     <string name="hicar_hint_car_hotspot">Car hotspot: turn the hotspot on in the car settings first; the name and password must match the fields below, and the phone must be paired with the car Bluetooth.</string>
@@ -1251,6 +1245,8 @@
     <string name="projection_swipe_to_desktop_description">开启：投屏页下滑直接回桌面；关闭：先回 QPlay 再回桌面</string>
     <string name="projection_swipe_to_desktop_on">投屏下滑将直接回桌面</string>
     <string name="projection_swipe_to_desktop_off">投屏下滑将先回 QPlay</string>
+    <string name="carlife_auto_open_projection">CarLife 无感自动进投屏</string>
+    <string name="carlife_auto_open_projection_description">开启：CarLife 一连上（含自动重连）就自动进入投屏页，之前退出过也会自动回来；关闭：仅连接建立时自动进入，手动退出后不再打扰</string>
     <string name="hicar_wifi_direct">WLAN 直连</string>
     <string name="hicar_wifi_hotspot">车机热点</string>
     <string name="hicar_vpn_title">有线连接的网络方式</string>
@@ -1301,6 +1297,30 @@
     <string name="hicar_wired_net_stack">User-space stack</string>
     <string name="hicar_wired_net_saved">Saved; takes effect on the next connection</string>
     <string name="hicar_wired_net_stack_hint">Using the user-space stack: no VPN consent needed, and it does not conflict with proxy apps on the head unit. Just plug in the USB cable.</string>
+    <string name="about_license_notice">This program is released under GNU AGPL-3.0 with no warranty; third-party notices are in THIRD_PARTY_NOTICES.md.</string>
+    <string name="category_app">App</string>
     <string name="device_profile">Vehicle model</string>
     <string name="home_profile_hint">Go to Settings → Vehicle model to adapt your head unit</string>
+    <string name="category_display">Display</string>
+    <string name="category_connect_auto">Connection &amp; automation</string>
+    <string name="category_interact">Interaction &amp; controls</string>
+    <string name="category_diag_debug">Diagnostics &amp; debugging</string>
+    <string name="category_backup_reset">Backup &amp; reset</string>
+    <string name="category_sound">Sound</string>
+    <string name="sound_settings_sub">Channel split · music ducking</string>
+
+    <string name="update_qr_gitee_label">Gitee releases</string>
+
+    <string name="update_qr_gitee_url">gitee.com/deku772/QPlay/releases</string>
+
+    <string-array name="donor_names" translatable="false">
+        <item>姜健 (2026-12-09)</item>
+        <item>2024 (2026-12-11)</item>
+        <item>深蓝 (2026-12-18, 30 元)</item>
+        <item>稀饭.exe (2026-12-19, 10 元)</item>
+        <item>Xxiner (2026-12-25, 5 元)</item>
+        <item>鑫森 (2026-12-26, 3 元)</item>
+        <item>眼里没水 (2026-12-27, 1 元)</item>
+        <item>KK（休假版） (2026-12-29, 1 元)</item>
+    </string-array>
 </resources>

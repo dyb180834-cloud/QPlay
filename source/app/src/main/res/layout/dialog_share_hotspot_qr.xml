@@ -41,7 +41,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:layout_marginBottom="16dp"
-            android:textColor="?attr/colorError"
+            android:textColor="@color/da_warn"
             android:visibility="gone"
             android:textSize="14sp"/>
 
@@ -51,7 +51,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="@string/scan_with_wireless_helper"
-            android:textColor="?attr/colorOnSurface"
+            android:textColor="@color/da_text"
             android:visibility="gone"
             android:textSize="12sp"/>
 

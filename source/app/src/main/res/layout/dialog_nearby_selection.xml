@@ -20,7 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/searching"
-            android:textColor="?android:attr/textColorSecondary"
+            android:textColor="@color/da_muted"
             android:textSize="14sp"
             android:visibility="visible"
             android:layout_marginBottom="8dp" />
@@ -49,7 +49,7 @@
             android:id="@+id/connectionProgress"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:indeterminateTint="@color/brand_teal"
+            android:indeterminateTint="@color/da_accent"
             android:indeterminateTintMode="src_in" />
 
         <TextView
@@ -58,7 +58,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/connecting_to_nearby"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="@color/da_text"
             android:textSize="16sp"
             android:gravity="center" />
     </LinearLayout>

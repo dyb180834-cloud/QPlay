@@ -1,81 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- 预览 s-row：高 86dp，标题 18sp semibold 左 / 值胶囊 16sp 右 + 箭头 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    android:background="@drawable/da_item_card"
-    android:paddingStart="20dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="16dp"
-    android:paddingBottom="16dp"
+    android:minHeight="86dp"
+    android:background="?attr/selectableItemBackground"
     android:clickable="true"
-    android:focusable="true">
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp">
 
-    <TextView
-        android:id="@+id/settingName"
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:textColor="@color/da_text"
-        android:textSize="18sp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/settingChevron"
-        tools:text="Name der Einstellung" />
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/settingValue"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="@color/da_muted"
-        android:textSize="15sp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/settingName"
-        app:layout_constraintEnd_toStartOf="@id/settingChevron"
-        tools:text="Zustand oder Wert" />
+        <TextView
+            android:id="@+id/settingName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:lineSpacingExtra="1dp"
+            android:textColor="@color/da_text"
+            android:textSize="19sp"
+            tools:text="应用语言" />
 
-    <!-- 可选描述行（descriptionResId 为 null 时隐藏） -->
-    <TextView
-        android:id="@+id/settingDescription"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginEnd="8dp"
-        android:textColor="@color/da_muted"
-        android:textSize="15sp"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/settingValue"
-        app:layout_constraintEnd_toStartOf="@id/settingChevron"
-        tools:text="Beschreibung der Einstellung"
-        tools:visibility="visible" />
+        <TextView
+            android:id="@+id/settingDescription"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:lineSpacingExtra="2dp"
+            android:textColor="@color/da_muted"
+            android:maxLines="2"
+            android:textSize="15sp"
+            android:visibility="gone"
+            tools:text="说明文字" />
+    </LinearLayout>
 
-    <TextView
-        android:id="@+id/settingChevron"
-        android:layout_width="24dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:text="›"
-        android:textSize="28sp"
-        android:textColor="@color/da_muted"
-        android:importantForAccessibility="no"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent" />
-
-    <!-- 红点徽标：仅「检查更新」在发现新版本时可见（com.qplay.app.update） -->
     <View
         android:id="@+id/settingBadge"
         android:layout_width="8dp"
         android:layout_height="8dp"
-        android:layout_marginEnd="6dp"
+        android:layout_marginStart="8dp"
         android:background="@drawable/update_badge_dot"
         android:importantForAccessibility="no"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/settingChevron"
-        app:layout_constraintTop_toTopOf="parent"
-        tools:visibility="visible" />
-</androidx.constraintlayout.widget.ConstraintLayout>
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/settingValue"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="18dp"
+        android:background="@drawable/bg_val_pill"
+        android:drawableEnd="@drawable/ic_chevron_small"
+        android:drawablePadding="8dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center_vertical"
+        android:minWidth="104dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp"
+        android:textColor="@color/da_text"
+        android:textSize="17sp"
+        tools:text="跟随系统" />
+
+    <!-- 无值行（说明型入口）：右侧 46dp 圆角箭头瓦片（预览 .s-go） -->
+    <TextView
+        android:id="@+id/settingChevron"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="12dp"
+        android:background="@drawable/bg_val_pill"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:text="›"
+        android:textColor="@color/da_muted"
+        android:textSize="22sp" />
+</LinearLayout>

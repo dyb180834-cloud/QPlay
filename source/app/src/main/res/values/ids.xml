@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 首页模式卡由代码动态 inflate（item_mode_card.xml）并赋这些 id；占位声明保证 R.id 存在 -->
+    <item name="mode_carlink" type="id" />
+    <item name="mode_carlife" type="id" />
+    <item name="mode_hicar" type="id" />
+    <item name="mode_carplay" type="id" />
+    <!-- Hero 状态区改为独立控件（配对码块 / HiCar 连接码块分开），保留 id 供旧逻辑空安全引用 -->
+    <item name="status_qr_row" type="id" />
+</resources>

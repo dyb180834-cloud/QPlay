@@ -86,10 +86,6 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
                 page = tab.tag as? DeviceInfoReport.Page ?: DeviceInfoReport.Page.CARLIFE
                 refresh()
                 scroll?.scrollTo(0, 0)
-                // 点 CarLink 日志页签也弹一次提示：无线 CarLink 已验证正常、无需反馈。
-                if (page == DeviceInfoReport.Page.CARLINK) {
-                    CarLinkSupportNotice.showOnceOnLogTab(requireContext())
-                }
             }
 
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit

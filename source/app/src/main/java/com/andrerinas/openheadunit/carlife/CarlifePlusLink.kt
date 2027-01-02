@@ -54,6 +54,14 @@ class CarlifePlusLink {
         /** 记下对端编码尺寸（仅供菜单显示），不改变跟随策略。 */
         fun onPeerSize(w: Int, h: Int) {
         }
+
+        /** 视频块 AES 解密失败被丢弃：通知下游丢半帧并关闸等下一个 IDR，绝不把密文喂解码器。 */
+        fun onVideoDecryptDrop() {
+        }
+
+        /** 0x10008 回报的协商帧率（供解码器 PTS 步长跟随）。 */
+        fun onVideoFormatFps(fps: Int) {
+        }
     }
 
     /** 连上之后我们做什么。 */
@@ -290,6 +298,17 @@ class CarlifePlusLink {
     @Volatile
     private var videoCrypto = 0
 
+    /** 0x18007 声明的期望帧率（默认 30，设置项可改）；握手时读取。 */
+    @Volatile
+    var videoFps: Int = VIDEO_FPS
+        set(value) { field = if (value in 10..120) value else VIDEO_FPS }
+
+    /** 加密视频的 padding 锁定：0=未锁定（探测期），1=PKCS5，2=NoPadding；锁定后每块只解一次。 */
+    @Volatile
+    private var videoPadMode = 0
+
+    private val videoDecryptFails = java.util.concurrent.atomic.AtomicLong()
+
     /** 密文解不开的次数，只吼前几次，免得刷屏。 */
     private var videoCryptoMiss = 0
 
@@ -359,7 +378,7 @@ class CarlifePlusLink {
         if (size[0] <= 0 || size[1] <= 0) {
             return false
         }
-        val fmt = Pb.videoEncoderInit(size[0], size[1], VIDEO_FPS, needAdapterScreen)
+        val fmt = Pb.videoEncoderInit(size[0], size[1], videoFps, needAdapterScreen)
         CpLog.i("CMD", "Resending 0x18007 mid-session: " + size[0] + "x" + size[1]
                 + " (the peer rebuilds its encoder, the stream restarts with a new SPS)")
         reply(MSG_ENCRYPT_READY, fmt, "resend video format " + size[0] + "x" + size[1])
@@ -715,6 +734,10 @@ class CarlifePlusLink {
         mdVersion = null
         videoInitPending = false
         videoFormat = null
+        // 每轮重测视频加密/padding：上一轮若锁定明文(2)或某种 padding，带到下一轮会造成整屏花屏。
+        videoCrypto = 0
+        videoPadMode = 0
+        videoCryptoMiss = 0
         seenIds.clear()
         firstRxAt.clear()
         connectedAt.clear()
@@ -1259,15 +1282,15 @@ class CarlifePlusLink {
         val w = size[0]
         val h = size[1]
         val adapter = needAdapterScreen
-        val fmt = Pb.videoEncoderInit(w, h, VIDEO_FPS, adapter)
+        val fmt = Pb.videoEncoderInit(w, h, videoFps, adapter)
         // 明文 hex 单独打一行：加密后日志里看不到载荷内容。
         CpLog.i("CMD", "0x18007 plaintext " + hex(fmt, 0, fmt.size)
-                + " = {1:" + w + ", 2:" + h + ", 3:" + VIDEO_FPS
+                + " = {1:" + w + ", 2:" + h + ", 3:" + videoFps
                 + (if (adapter) ", 9:needAdapterScreen=1" else "") + "}")
         reply(
             MSG_ENCRYPT_READY,
             fmt,
-            "encrypt ready + video format " + w + "x" + h + "@" + VIDEO_FPS
+            "encrypt ready + video format " + w + "x" + h + "@" + videoFps
                     + (if (adapter) " (needAdapterScreen=1)" else "")
         )
     }
@@ -1460,6 +1483,7 @@ class CarlifePlusLink {
         val fmt = parseVideoFormat(body)
         if (fmt != null) {
             videoFormat = fmt
+            if (fmt.size >= 3) listener?.onVideoFormatFps(fmt[2])
             // 基准用 requestedSize()（本次真正报出的尺寸），不是裸屏幕尺寸，缩放档下两者不同。
             val want = requestedSize()
             val s = screenSize
@@ -1673,7 +1697,16 @@ class CarlifePlusLink {
                 }
                 if (ch == CarlifeChannel.VIDEO) {
                     val plain = decryptVideo(f.body)
-                    if (plain != null && plain !== f.body) {
+                    if (plain == null) {
+                        // 解密失败块直接丢弃：绝不把密文喂给解码器（花屏方块主源）；丢半帧后从下一 IDR 重起步。
+                        val n = videoDecryptFails.incrementAndGet()
+                        if (n <= 5 || n % 50L == 0L) {
+                            CpLog.w("AES", "VIDEO decrypt failed, dropping chunk (" + f.body.size + "B, total fails=" + n + ")")
+                        }
+                        listener?.onVideoDecryptDrop()
+                        continue
+                    }
+                    if (plain !== f.body) {
                         f = CarlifeFrame(f.channel, f.messageId, f.timestamp, f.sequence, plain)
                     }
                 }
@@ -1703,63 +1736,73 @@ class CarlifePlusLink {
     }
 
     /**
-     * VIDEO body 解密：以起始码自适应判定密文/明文。
-     * @return 明文；不需要或解不出来时返回 null（调用方保持原样）
+     * VIDEO body 解密：以起始码自适应判定密文/明文；一旦确认加密即锁定 padding 方式，后续每块只解一次。
+     * @return 要交给解码链的字节（明文原样返回 body、密文返回解密结果）；**返回 null 表示解密失败应丢弃**。
      */
     private fun decryptVideo(body: ByteArray?): ByteArray? {
         if (body == null || body.size < 16) {
-            return null
+            return body
         }
         if (videoCrypto == 2) {
-            return null                      // 已确认明文，别再解
+            return body                      // 已确认明文，别再解
+        }
+        // 已确认加密：走锁定分支，绝不双解、绝不返回密文。
+        if (videoCrypto == 1) {
+            val key = aesKey ?: return null
+            if (body.size % 16 != 0) {
+                return if (isAnnexB(body, 0)) body else null
+            }
+            if (videoPadMode == 2) {
+                return Aes.decryptRaw(key, body)
+            }
+            // 默认 PKCS5（videoPadMode==1 或未单独锁定的边界）
+            val p = Aes.decrypt(key, body)
+            if (p != null) {
+                return p
+            }
+            if (videoPadMode == 1) {
+                return null
+            }
+            // 探测到加密的交界块尚未锁 padding：再试一次 NoPadding，都不成才丢
+            return Aes.decryptRaw(key, body)
         }
         val looksAnnexB = isAnnexB(body, 0)
-        if (videoCrypto == 0 && looksAnnexB) {
+        if (looksAnnexB) {
             videoCrypto = 2
             CpLog.i("AES", "VIDEO channel is plaintext (starts with a start code), skipping decryption")
-            return null
+            return body
         }
         val key = aesKey
         if (key == null || body.size % 16 != 0) {
-            if (videoCrypto == 0 && videoCryptoMiss++ < 3) {
+            if (videoCryptoMiss++ < 3) {
                 CpLog.w("AES", "VIDEO looks encrypted but "
                         + (if (key == null) "there is no content key yet"
                 else "its length " + body.size + "B is not a multiple of 16")
                         + ", passing this block to the decoder untouched")
             }
-            return null
+            return body
         }
-        // PKCS5 与 NoPadding 各试一次，谁解出起始码就认谁
+        // 探测期：谁解出起始码就锁谁
         val a = Aes.decrypt(key, body)
-        if (a != null && a !== body && isAnnexB(a, 0)) {
+        if (a != null && isAnnexB(a, 0)) {
             markEncrypted()
+            videoPadMode = 1
+            CpLog.i("AES", "VIDEO locked to AES/ECB/PKCS5Padding (single decrypt per chunk)")
             return a
         }
         val b = Aes.decryptRaw(key, body)
         if (b != null && isAnnexB(b, 0)) {
             markEncrypted()
-            return b
-        }
-        // 帧中间的分片不一定以起始码开头：已确认加密时无脑按 PKCS5 解
-        if (videoCrypto == 1 && a != null && a !== body) {
-            return a
-        }
-        if (videoCrypto == 1 && b != null) {
+            videoPadMode = 2
+            CpLog.i("AES", "VIDEO locked to AES/ECB/NoPadding (single decrypt per chunk)")
             return b
         }
         if (videoCryptoMiss++ < 3) {
             CpLog.w("AES", "Cannot find a start code after decrypting VIDEO (" + body.size
-                    + "B, first 16B of ciphertext " + hex(body, 0, 16) + ") - wrong key?")
-            val pk = Aes.decrypt(key, body)
-            if (pk != null && pk !== body) {
-                CpLog.w("AES", "  PKCS5 output head 16B: " + hex(pk, 0, 16))
-            }
-            val np = Aes.decryptRaw(key, body)
-            if (np != null) {
-                CpLog.w("AES", "  NoPadding output head 16B: " + hex(np, 0, 16))
-            }
+                    + "B, first 16B of ciphertext " + hex(body, 0, 16) + ") - passing unconfirmed block")
         }
-        return null
+        // 尚未确认加密的探测块：维持旧兼容行为放行（正式确认 videoCrypto==1 后不再进入）
+        return body
     }
 
     private fun markEncrypted() {
@@ -2262,8 +2305,8 @@ class CarlifePlusLink {
         /** 0x18028 模块控制：官方车机用它暂停/恢复手机音乐模块（切音源语义）。 */
         const val MSG_MODULE_CONTROL = 0x18028
 
-        /** 0x18007 声明的期望帧率，固定 60；0x10008 回报值跟它走。 */
-        const val VIDEO_FPS = 60
+        /** 0x18007 声明的默认期望帧率：30（0.9.50 起对齐官方默认；60 仅作后续可选项）。 */
+        const val VIDEO_FPS = 30
 
         /** VIDEO_INIT_DONE 的应答。 */
         const val MSG_VIDEO_ACK = 0x18009

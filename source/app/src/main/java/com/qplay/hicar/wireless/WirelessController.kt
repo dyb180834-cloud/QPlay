@@ -671,7 +671,7 @@ class WirelessController(
     /** 开始不了：用户开始的显示原因；自动进入的只记日志、界面上一行说明。 */
     private fun blocked(kind: Kind, notice: WirelessNotice, hold: AutoHold) {
         if (kind == Kind.MANUAL) return block(notice)
-        Log.i(TAG, "自动回连这次不进入等待：$hold（$notice）")
+        Log.i(TAG, "自动回连这次不进入等待：$hold（$notice）${hold.remedy?.let { "。对策：$it" } ?: ""}")
         setAutoHold(hold)
         releaseForeground()
     }
@@ -718,7 +718,7 @@ class WirelessController(
         lastWiredActive = wiredActive()
         var hold = ReconnectPolicy.hold(reconnectConditions())
         if (hold == AutoHold.READY && userStopped) hold = AutoHold.PAUSED_BY_USER
-        if (hold != state.value.autoHold) Log.i(TAG, "自动连接手机（$why）：$hold")
+        if (hold != state.value.autoHold) Log.i(TAG, "自动连接手机（$why）：$hold${hold.remedy?.let { "。对策：$it" } ?: ""}")
         setAutoHold(hold)
         releaseForeground()
     }
@@ -795,7 +795,7 @@ class WirelessController(
         }
         val hold = ReconnectPolicy.hold(reconnectConditions(forDial = true)).takeUnless { it == AutoHold.READY }
         if (hold != null) {
-            Log.i(TAG, "不拨手机（$why）：$hold")
+            Log.i(TAG, "不拨手机（$why）：$hold${hold.remedy?.let { "。对策：$it" } ?: ""}")
             setAutoHold(hold)
             return giveUp()
         }
@@ -836,7 +836,7 @@ class WirelessController(
             when {
                 attempt != null -> Log.i(TAG, "等界面时已经有连接在进行，不拨了")
                 !uiVisible() -> {
-                    Log.i(TAG, "界面没能打开（多半缺悬浮窗权限或被系统拦了），这次不拨：开不了热点")
+                    Log.i(TAG, "界面没能打开（多半缺悬浮窗权限或被系统拦了），这次不拨：开不了热点。对策：${AutoHold.UI_NOT_SHOWN.remedy}")
                     setAutoHold(AutoHold.UI_NOT_SHOWN)
                     giveUp()
                 }
@@ -862,7 +862,8 @@ class WirelessController(
         if (uiVisible()) return false
         Log.i(
             TAG,
-            "车机主动回连：界面不在前台，先带到前台（$why）" + if (overlayGranted()) "" else "；没有悬浮窗权限，多半被系统拦下",
+            "车机主动回连：界面不在前台，先带到前台（$why）" +
+                if (overlayGranted()) "" else "；没有悬浮窗权限，多半被系统拦下。对策：${AutoHold.OVERLAY_MISSING.remedy}",
         )
         try {
             app.startActivity(BootStart.surfaceIntent(app))
@@ -1410,6 +1411,7 @@ class WirelessController(
             resumeWiredWaiting()
         }
         if (current.stopReason == StopReason.SERVICE_GONE) {
+            Log.i(TAG, "前台服务被系统销毁，无线连接停了：${AutoHold.FOREGROUND_UNAVAILABLE.remedy}")
             setAutoHold(AutoHold.FOREGROUND_UNAVAILABLE)
             releaseForeground()
             return
